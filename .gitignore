@@ -1,0 +1,4 @@
+# Binaries from make build.
+/bin/
+# Chart packages and release files from a local release dry run.
+/dist/

@@ -1,0 +1,556 @@
+package trail
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+func health(t *testing.T, tail *Tail, region string) Health {
+	t.Helper()
+	for _, h := range tail.Health() {
+		if h.Region == region {
+			return h
+		}
+	}
+	t.Fatalf("no health for %s", region)
+	return Health{}
+}
+
+// kindOf is the kind of a Current error for one region, or "".
+func kindOf(err error) ErrorKind {
+	var re *RegionError
+	if errors.As(err, &re) {
+		return re.Kind
+	}
+	return ""
+}
+
+func TestStartsWithTheLookbackAndFollows(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		now := time.Now()
+		f.add("too-old", now.Add(-61*time.Minute), 0)
+		f.add("old", now.Add(-59*time.Minute), 0)
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		if kind := kindOf(tail.Current([]string{west})); kind != Behind {
+			t.Errorf("before the first read: %q, want behind", kind)
+		}
+		synctest.Wait()
+		got.onlyOnce(t, []string{"old"})
+		if err := tail.Current([]string{west}); err != nil {
+			t.Errorf("after the first read: %v", err)
+		}
+
+		// A call shows two minutes after it was made, and the next poll has it.
+		made := time.Now()
+		f.add("new", made, 2*time.Minute)
+		time.Sleep(2*time.Minute - time.Second)
+		if got.count("new") != 0 {
+			t.Error("delivered before it was visible")
+		}
+		time.Sleep(17 * time.Second)
+		got.onlyOnce(t, []string{"old", "new"})
+		if h := health(t, tail, west); h.Delivered != 2 || h.Err != nil || h.Behind || time.Since(h.LastPoll) > 15*time.Second {
+			t.Errorf("health %+v", h)
+		}
+	})
+}
+
+// An event that arrives late lies below newer ones that were read already. A
+// poll stops above it, and the re-read finds it.
+func TestLateArrival(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		var ids []string
+		for i := range 120 {
+			id := fmt.Sprintf("busy-%03d", i)
+			ids = append(ids, id)
+			f.add(id, time.Now().Add(time.Duration(i)*time.Second), time.Second)
+		}
+		f.add("late", time.Now(), 4*time.Minute)
+		_, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(4*time.Minute + 50*time.Second)
+		if got.count("late") != 0 {
+			t.Fatal("a poll found it: the test does not test the re-read")
+		}
+		time.Sleep(20 * time.Second)
+		got.onlyOnce(t, append(ids, "late"))
+	})
+}
+
+func TestDuplicatesAndMemory(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		var ids []string
+		for i := range 6 * 60 * 2 { // one every ten seconds for two hours
+			id := fmt.Sprintf("e-%04d", i)
+			ids = append(ids, id)
+			f.add(id, time.Now().Add(time.Duration(i)*10*time.Second), 90*time.Second)
+		}
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(2*time.Hour + 5*time.Minute)
+		got.onlyOnce(t, ids)
+		// Let the worker stop before looking inside it.
+		r := tail.regions[west]
+		tail.SetRegions(nil)
+		synctest.Wait()
+		// 15 minutes of events, and what came since the last prune.
+		if n := len(r.seen); n > 6*21 {
+			t.Errorf("%d events remembered", n)
+		}
+	})
+}
+
+func TestEmptyPageWithAToken(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		// Every other answer is empty and says there is more.
+		f.empty = func(n int) bool { return n%2 == 0 }
+		f.add("old", time.Now().Add(-time.Minute), 0)
+		_, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(5 * time.Second)
+		f.add("new", time.Now(), 0)
+		time.Sleep(20 * time.Second)
+		got.onlyOnce(t, []string{"old", "new"})
+	})
+}
+
+func TestThrottledPartWay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(10 * time.Second)
+
+		// Four pages come at once. The poll reads the first and then fails
+		// three times. The next poll finds its first page read already, and
+		// must not take that for the end.
+		var ids []string
+		for i := range 180 {
+			id := fmt.Sprintf("e-%03d", i)
+			ids = append(ids, id)
+			f.add(id, time.Now().Add(-time.Duration(i)*time.Second/2), 0)
+		}
+		n := len(f.requestTimes())
+		f.setFail(func(i int) error {
+			if i > n && i <= n+3 {
+				return apiError("ThrottlingException")
+			}
+			return nil
+		})
+		time.Sleep(8 * time.Second)
+		if h := health(t, tail, west); h.Err == nil || h.Err.Kind != Throttled || !h.Behind {
+			t.Errorf("health %+v, want throttled and behind", h)
+		}
+		// Still within StaleAfter.
+		if err := tail.Current([]string{west}); err != nil {
+			t.Errorf("one failure made the region stale: %v", err)
+		}
+		time.Sleep(time.Minute)
+		got.onlyOnce(t, ids)
+		if h := health(t, tail, west); h.Err != nil || h.Behind {
+			t.Errorf("health %+v, want recovered", h)
+		}
+		// 5, 10 and 20 seconds, less up to a fifth.
+		at := f.requestTimes()[n+1:]
+		for i, want := range []time.Duration{5 * time.Second, 10 * time.Second, 20 * time.Second} {
+			if d := at[i+1].Sub(at[i]); d < want*4/5 || d > want {
+				t.Errorf("wait %d was %v, want up to %v", i, d, want)
+			}
+		}
+	})
+}
+
+func TestDeniedRegion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w, e := &fakeTrail{tb: t, region: west}, &fakeTrail{tb: t, region: east}
+		denied := apiError("AccessDeniedException")
+		e.fail = func(int) error { return denied }
+		tail, got := startTail(t, Config{}, []string{west, east}, w, e)
+		start := time.Now()
+		time.Sleep(2 * time.Hour)
+
+		err := tail.Current([]string{west, east})
+		if kindOf(err) != Denied || !errors.Is(err, denied) {
+			t.Errorf("Current = %v, want denied", err)
+		}
+		if err := tail.Current([]string{west}); err != nil {
+			t.Errorf("the other region: %v", err)
+		}
+		if n := len(e.requestTimes()); n < 100 || n > 160 {
+			t.Errorf("%d requests in two hours of denials, want about one a minute", n)
+		}
+
+		// Once allowed, it reads the whole time it missed.
+		e.add("during", start.Add(5*time.Minute), time.Minute)
+		e.setFail(nil)
+		time.Sleep(70 * time.Second)
+		got.onlyOnce(t, []string{"during"})
+		if err := tail.Current([]string{west, east}); err != nil {
+			t.Errorf("after the grant: %v", err)
+		}
+
+		// A region that was read and is then denied goes stale.
+		e.setFail(func(int) error { return denied })
+		time.Sleep(80 * time.Second)
+		if kind := kindOf(tail.Current([]string{east})); kind != Denied {
+			t.Errorf("denied later: %q", kind)
+		}
+	})
+}
+
+func TestRegionSetChanges(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w, e := &fakeTrail{tb: t, region: west}, &fakeTrail{tb: t, region: east}
+		w.add("west", time.Now(), 0)
+		e.add("east", time.Now(), 0)
+		tail, got := startTail(t, Config{}, []string{west}, w, e)
+		time.Sleep(time.Minute)
+		got.onlyOnce(t, []string{"west"})
+		if kind := kindOf(tail.Current([]string{east})); kind != NotTailed {
+			t.Errorf("a region outside the set: %q", kind)
+		}
+
+		tail.SetRegions([]string{west, east})
+		time.Sleep(time.Second)
+		got.onlyOnce(t, []string{"west", "east"})
+
+		tail.SetRegions([]string{east})
+		time.Sleep(time.Second)
+		n := len(w.requestTimes())
+		time.Sleep(10 * time.Minute)
+		if len(w.requestTimes()) != n {
+			t.Error("a removed region is still read")
+		}
+		if h := tail.Health(); len(h) != 1 || h[0].Region != east {
+			t.Errorf("health %+v", h)
+		}
+
+		// Leaving and coming back at once does not double the rate: the fake
+		// checks every gap between requests.
+		for range 5 {
+			tail.SetRegions([]string{west, east})
+			time.Sleep(100 * time.Millisecond)
+			tail.SetRegions([]string{east})
+		}
+		tail.SetRegions([]string{west, east})
+		time.Sleep(time.Minute)
+		if err := tail.Current([]string{west, east}); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestSetRegionsFromDeliver(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		w, e := &fakeTrail{tb: t, region: west}, &fakeTrail{tb: t, region: east}
+		w.add("west", time.Now(), 0)
+		e.add("east", time.Now(), 0)
+		got := newSink()
+		var tail atomic.Pointer[Tail]
+		started := make(chan struct{})
+		tl, _ := startTail(t, Config{Deliver: func(ev Event) {
+			<-started
+			got.deliver(ev)
+			tail.Load().SetRegions([]string{west, east})
+			tail.Load().Health()
+		}}, []string{west}, w, e)
+		tail.Store(tl)
+		close(started)
+		time.Sleep(time.Minute)
+		got.onlyOnce(t, []string{"west", "east"})
+	})
+}
+
+func TestRewind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		now := time.Now()
+		for _, m := range []int{70, 50, 20, 5} {
+			f.add(fmt.Sprintf("m%d", m), now.Add(-time.Duration(m)*time.Minute), 0)
+		}
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(time.Minute)
+		got.onlyOnce(t, []string{"m50", "m20", "m5"})
+
+		if !tail.Rewind(west, now.Add(-20*time.Minute)) {
+			t.Error("the region is tailed")
+		}
+		if h := health(t, tail, west); !h.Behind {
+			t.Error("not behind although a rewind is to be read")
+		}
+		time.Sleep(5 * time.Second)
+		for id, want := range map[string]int{"m70": 0, "m50": 1, "m20": 2, "m5": 2} {
+			if n := got.count(id); n != want {
+				t.Errorf("%s was delivered %d times, want %d", id, n, want)
+			}
+		}
+		if h := health(t, tail, west); h.Behind {
+			t.Error("still behind after the rewind was read")
+		}
+
+		// Further back than the start, and past the end of the history.
+		tail.Rewind(west, now.Add(-365*24*time.Hour))
+		time.Sleep(5 * time.Second)
+		for id, want := range map[string]int{"m70": 1, "m50": 2, "m20": 3, "m5": 3} {
+			if n := got.count(id); n != want {
+				t.Errorf("%s was delivered %d times, want %d", id, n, want)
+			}
+		}
+		if tail.Rewind(east, now) {
+			t.Error("rewound a region that is not tailed")
+		}
+		time.Sleep(time.Hour)
+		if n := got.count("m5"); n != 3 {
+			t.Errorf("m5 came again: %d times", n)
+		}
+	})
+}
+
+// A burst is more than one poll may read. The region says so, reads on, and
+// loses nothing.
+func TestFallingBehindAndCatchingUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(10 * time.Second)
+		var ids []string
+		for i := range 5000 { // 100 pages
+			id := fmt.Sprintf("burst-%04d", i)
+			ids = append(ids, id)
+			f.add(id, time.Now().Add(-time.Duration(i)*10*time.Millisecond), 0)
+		}
+		time.Sleep(30 * time.Second)
+		if h := health(t, tail, west); !h.Behind {
+			t.Errorf("health %+v, want behind", h)
+		}
+		time.Sleep(50 * time.Second)
+		if kind := kindOf(tail.Current([]string{west})); kind != Behind {
+			t.Errorf("Current kind %q, want behind", kind)
+		}
+		// New calls are still found while it catches up.
+		f.add("new", time.Now(), 0)
+		ids = append(ids, "new")
+		time.Sleep(16 * time.Second)
+		if got.count("new") != 1 {
+			t.Error("a new event waits for the backlog")
+		}
+		time.Sleep(3 * time.Minute)
+		got.onlyOnce(t, ids)
+		if err := tail.Current([]string{west}); err != nil {
+			t.Errorf("after catching up: %v", err)
+		}
+	})
+}
+
+// More calls than the quota can read: it never claims to be current, and once
+// the rate drops it finds everything.
+func TestOverCapacity(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		var ids []string
+		for i := range 80 * 120 { // 80 a second for two minutes
+			id := fmt.Sprintf("e-%05d", i)
+			ids = append(ids, id)
+			f.add(id, time.Now().Add(time.Duration(i)*time.Second/80), time.Second)
+		}
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(2*time.Minute + 30*time.Second)
+		if kind := kindOf(tail.Current([]string{west})); kind != Behind {
+			t.Errorf("Current kind %q, want behind", kind)
+		}
+		time.Sleep(20 * time.Minute)
+		got.onlyOnce(t, ids)
+		if err := tail.Current([]string{west}); err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+func TestExpiredToken(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		var ids []string
+		for i := range 400 { // several in each second, across the page ends
+			id := fmt.Sprintf("e-%03d", i)
+			ids = append(ids, id)
+			f.add(id, time.Now().Add(-time.Duration(i)*time.Second/7), 0)
+		}
+		f.expire = func(n int) bool { return n == 3 }
+		_, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(time.Minute)
+		got.onlyOnce(t, ids)
+	})
+}
+
+func TestRequestTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west, hang: true}
+		tail, _ := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(31 * time.Second)
+		if h := health(t, tail, west); h.Err == nil || h.Err.Kind != Other || !errors.Is(h.Err, context.DeadlineExceeded) {
+			t.Errorf("health %+v", h)
+		}
+	})
+}
+
+// Random delays within the promise, random failures and empty pages: every
+// event comes exactly once.
+func TestNothingLost(t *testing.T) {
+	for seed := range uint64(8) {
+		t.Run(fmt.Sprint("seed ", seed), func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				rnd := rand.New(rand.NewPCG(seed, 0))
+				f := &fakeTrail{tb: t, region: west}
+				f.fail = func(int) error {
+					switch rnd.IntN(12) {
+					case 0:
+						return apiError("ThrottlingException")
+					case 1:
+						return errors.New("connection reset")
+					}
+					return nil
+				}
+				f.expire = func(int) bool { return rnd.IntN(12) == 0 }
+				f.empty = func(int) bool { return rnd.IntN(8) == 0 }
+				var ids []string
+				at := time.Now()
+				for i := range 2000 {
+					id := fmt.Sprintf("e-%04d", i)
+					ids = append(ids, id)
+					f.add(id, at, time.Duration(rnd.Int64N(int64(5*time.Minute))))
+					if rnd.IntN(60) == 0 {
+						at = at.Add(time.Duration(rnd.Int64N(int64(4 * time.Minute)))) // a quiet spell
+					} else {
+						at = at.Add(time.Duration(rnd.Int64N(int64(500 * time.Millisecond))))
+					}
+				}
+				tail, got := startTail(t, Config{}, []string{west}, f)
+				time.Sleep(time.Until(at) + 40*time.Minute)
+				got.onlyOnce(t, ids)
+				if t.Failed() {
+					t.Logf("health %+v", tail.Health())
+				}
+			})
+		})
+	}
+}
+
+func TestUnreadableEventIsCountedAndNotPrinted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		f.addBody("bad", time.Now(), 0, `{"requestParameters":{"password":"hunter2"`)
+		f.addBody("worse", time.Now(), 0, `{"eventName":{"password":"hunter2"}}`)
+		f.add("good", time.Now(), 0)
+		var log bytes.Buffer
+		tail, got := startTail(t, Config{Logger: slog.New(slog.NewTextHandler(&log, nil))}, []string{west}, f)
+		time.Sleep(time.Minute)
+		got.onlyOnce(t, []string{"good"})
+		if h := health(t, tail, west); h.Unreadable != 2 {
+			t.Errorf("health %+v", h)
+		}
+		synctest.Wait()
+		if s := log.String(); !strings.Contains(s, "event_id=bad") || strings.Contains(s, "hunter2") {
+			t.Errorf("log %s", s)
+		}
+	})
+}
+
+func TestNewChecksItsConfig(t *testing.T) {
+	ok := Config{Client: func(string) LookupAPI { return nil }, Deliver: func(Event) {}}
+	if _, err := New(ok); err != nil {
+		t.Error(err)
+	}
+	for name, change := range map[string]func(*Config){
+		"no client":                   func(c *Config) { c.Client = nil },
+		"no deliver":                  func(c *Config) { c.Deliver = nil },
+		"negative":                    func(c *Config) { c.PollInterval = -1 },
+		"lookback past the history":   func(c *Config) { c.Lookback = 91 * 24 * time.Hour },
+		"window within its interval":  func(c *Config) { c.RereadWindow = c.RereadInterval + 5*time.Minute },
+		"stale before the next poll":  func(c *Config) { c.StaleAfter = 20 * time.Second },
+		"backoff bounds out of order": func(c *Config) { c.MaxBackoff = time.Second },
+	} {
+		c := ok
+		change(&c)
+		if _, err := New(c); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}
+
+func TestClassify(t *testing.T) {
+	for code, want := range map[string]ErrorKind{
+		"AccessDeniedException": Denied, "UnrecognizedClientException": Denied,
+		"ThrottlingException": Throttled, "InternalFailure": Other, "ExpiredTokenException": Other,
+	} {
+		if got := classify(fmt.Errorf("operation error: %w", apiError(code))); got != want {
+			t.Errorf("%s is %s, want %s", code, got, want)
+		}
+	}
+	if got := classify(errors.New("no route")); got != Other {
+		t.Errorf("a network error is %s", got)
+	}
+}
+
+func TestRunStops(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		tail, err := New(Config{Client: func(string) LookupAPI { return f }, Deliver: func(Event) {}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		tail.SetRegions([]string{west})
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		tail.Run(ctx)
+		n := len(f.requestTimes())
+		tail.SetRegions([]string{west, east})
+		time.Sleep(time.Hour)
+		if len(f.requestTimes()) != n {
+			t.Error("requests after Run returned")
+		}
+		if !slices.IsSortedFunc(f.requestTimes(), time.Time.Compare) {
+			t.Error("the fake's clock went back")
+		}
+	})
+}
+
+// What polls leave while a gap is being read collects in one more gap.
+func TestGapsMerge(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		now := time.Now()
+		ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
+		cfg := Config{Client: func(string) LookupAPI { return nil }}
+		r := newRegion(&cfg, west, nil)
+		r.addGap(ago(60), time.Time{})
+		check := func(from, to time.Time) {
+			t.Helper()
+			if len(r.gaps) != 2 || !r.gaps[0].from.Equal(ago(60)) || !r.gaps[0].to.IsZero() {
+				t.Fatalf("the gap being read was touched: %d gaps", len(r.gaps))
+			}
+			if g := r.gaps[1]; !g.from.Equal(from) || !g.to.Equal(to) {
+				t.Errorf("gap %v to %v, want %v to %v", g.from, g.to, from, to)
+			}
+		}
+		r.addGap(ago(20), ago(10))
+		check(ago(20), ago(10))
+		r.addGap(ago(15), ago(5))
+		check(ago(20), ago(5))
+		r.addGap(ago(30), ago(12))
+		check(ago(30), ago(5))
+		r.addGap(ago(8), time.Time{})
+		check(ago(30), time.Time{})
+		r.addGap(ago(9), ago(1))
+		check(ago(30), time.Time{})
+	})
+}
