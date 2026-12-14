@@ -24,7 +24,7 @@ trim='
   | {service: $service, writes: ([$operations[].name] + ($writes - [$operations[].by[]]) | unique)}'
 
 status=0
-for service in lambda iam ssm s3 logs; do
+for service in lambda iam ssm s3 logs ec2 kms; do
   new=$(curl -fsS --retry 3 "$url/$service/$service.json" | jq "$trim")
   if [ "${1:-}" = --check ]; then
     if ! diff -u --label "$service.json, the copy" --label "$service.json, at AWS" "$dir/$service.json" - <<<"$new"; then

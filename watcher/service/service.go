@@ -30,9 +30,20 @@ type Service struct {
 	// DatedNames: the service adds a date to the names of its events, as in
 	// UpdateFunctionCode20150331v2. The date is dropped.
 	DatedNames bool
+	// Wrapped: the service records its newer calls as the XML documents that they
+	// are. The request is then the one member CreateNatGatewayRequest of the
+	// event's request, and the response is CreateNatGatewayResponse. Paths start
+	// inside it. A list is there under the name of its elements, one element
+	// stands for itself, and a string in a list is the content of an object:
+	// request.FlowLogId[].content.
+	Wrapped bool
 	// Recorded are the events that do not have the name of their API
 	// operation, by operation. The rules and lists here use the event's name.
 	Recorded map[string]string
+	// Internal are events of what the service does by itself. They are not
+	// operations of its API, and they name their objects only in the event's
+	// resources.
+	Internal []string
 
 	Rules []Rule
 	// Identities say how to read an identity whose attributes have more than
@@ -57,6 +68,9 @@ type Rule struct {
 	// Identity is where a call has each attribute of the identity, but for
 	// account_id and region, which are the event's.
 	Identity Fields
+	// Absent are the attributes that the identity of such an object does not
+	// have: some types are identified by one of several attributes.
+	Absent []string
 	// Optional are the attributes that a call may leave out. The object is then
 	// the one whose identity has none.
 	Optional []string
@@ -82,7 +96,7 @@ type Fields map[string][]From
 // From is one place to find an attribute. Of several, the first that has it
 // counts.
 type From struct {
-	// Path starts with request or response, or in Service.Identities with the
+	// Path starts with request, response or resources[], or in Service.Identities with the
 	// name of an attribute. Its steps are separated by dots, and [] takes each
 	// element of a list: request.names[]. Letter case does not matter, since
 	// CloudTrail's is not always the API's.
@@ -137,7 +151,7 @@ type compiled struct {
 }
 
 // All are the services with rules.
-func All() []Service { return []Service{lambda, iam, ssm, s3, logs} }
+func All() []Service { return []Service{lambda, iam, ssm, s3, logs, ec2, kms} }
 
 // Default is the registry of All.
 var Default = New(All())
@@ -189,7 +203,11 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 
 	var out []Object
 	named := false // some rule found what it looks for, or does not apply
-	root := map[string]any{"request": e.Request.Value(), "response": e.Response.Value()}
+	root := map[string]any{
+		"request":   s.body(e, e.Request, "Request"),
+		"response":  s.body(e, e.Response, "Response"),
+		"resources": e.Resources.Value(),
+	}
 	for _, rule := range direct {
 		if !rule.applies(root) {
 			named = true
@@ -231,6 +249,18 @@ func (s *Service) call(event string) string {
 		return recorded
 	}
 	return event
+}
+
+// body is a request or a response, without its wrapping.
+func (s *Service) body(e trail.Event, body trail.Body, suffix string) any {
+	if s.Wrapped {
+		if object, ok := body.Value().(map[string]any); ok {
+			if inner, ok := object[e.Name+suffix]; ok {
+				return inner
+			}
+		}
+	}
+	return body.Value()
 }
 
 // undated drops a date and version: UpdateFunctionCode20150331v2.

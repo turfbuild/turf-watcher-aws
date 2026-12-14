@@ -127,12 +127,19 @@ the engine's sweep keeps reading it.
 | Systems Manager | `aws_ssm_association`, `aws_ssm_document`, `aws_ssm_maintenance_window`, `aws_ssm_maintenance_window_target`, `aws_ssm_maintenance_window_task`, `aws_ssm_parameter`, `aws_ssm_patch_baseline`, `aws_ssm_patch_group`, `aws_ssm_service_setting` |
 | S3 | `aws_s3_bucket`, `aws_s3_bucket_acl`, `aws_s3_bucket_cors_configuration`, `aws_s3_bucket_lifecycle_configuration`, `aws_s3_bucket_logging`, `aws_s3_bucket_metadata_configuration`, `aws_s3_bucket_notification`, `aws_s3_bucket_ownership_controls`, `aws_s3_bucket_policy`, `aws_s3_bucket_public_access_block`, `aws_s3_bucket_server_side_encryption_configuration`, `aws_s3_bucket_versioning`, `aws_s3_bucket_website_configuration` |
 | CloudWatch Logs | `aws_cloudwatch_log_account_policy`, `aws_cloudwatch_log_anomaly_detector`, `aws_cloudwatch_log_data_protection_policy`, `aws_cloudwatch_log_delivery`, `aws_cloudwatch_log_delivery_destination`, `aws_cloudwatch_log_delivery_destination_policy`, `aws_cloudwatch_log_delivery_source`, `aws_cloudwatch_log_destination`, `aws_cloudwatch_log_destination_policy`, `aws_cloudwatch_log_group`, `aws_cloudwatch_log_index_policy`, `aws_cloudwatch_log_metric_filter`, `aws_cloudwatch_log_resource_policy`, `aws_cloudwatch_log_s3_table_integration_source`, `aws_cloudwatch_log_storage_tier_policy`, `aws_cloudwatch_log_stream`, `aws_cloudwatch_log_subscription_filter`, `aws_cloudwatch_log_transformer`, `aws_cloudwatch_query_definition` |
+| EC2 and VPC | `aws_ami_launch_permission`, `aws_default_security_group`, `aws_default_vpc`, `aws_ebs_encryption_by_default`, `aws_ebs_snapshot_block_public_access`, `aws_ebs_volume`, `aws_ebs_volume_copy`, `aws_ec2_capacity_manager`, `aws_ec2_image_block_public_access`, `aws_ec2_network_insights_access_scope`, `aws_ec2_secondary_network`, `aws_ec2_secondary_subnet`, `aws_ec2_serial_console_access`, `aws_ec2_transit_gateway_metering_policy`, `aws_ec2_transit_gateway_policy_table_entry`, `aws_ec2_transit_gateway_route`, `aws_ec2_transit_gateway_route_table_propagation`, `aws_eip`, `aws_flow_log`, `aws_instance`, `aws_internet_gateway`, `aws_key_pair`, `aws_launch_template`, `aws_nat_gateway`, `aws_network_acl`, `aws_network_acl_rule`, `aws_network_interface`, `aws_route`, `aws_route_table`, `aws_route_table_association`, `aws_security_group`, `aws_subnet`, `aws_volume_attachment`, `aws_vpc`, `aws_vpc_encryption_control`, `aws_vpc_endpoint`, `aws_vpc_endpoint_route_table_association`, `aws_vpc_security_group_egress_rule`, `aws_vpc_security_group_ingress_rule`, `aws_vpc_security_group_vpc_association` |
+| KMS | `aws_kms_alias`, `aws_kms_key` |
 
 Not covered:
 
-- **Types without an identity.** The AWS provider gives a resource identity to 582 of its 1,766
-  types (6.73.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
+- **Types without an identity.** The AWS provider gives a resource identity to 594 of its 1,775
+  types (6.75.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
   change to a function's URL is found by the sweep and not by the watcher.
+- **Changes through something else.** A call is matched to the objects that it names. Some EC2 calls
+  name only a part of what they change. Detaching an Elastic IP names an association and not the
+  address. Security groups changed on a network interface are not matched to its instance, nor is a
+  volume's new size. Tags of a key pair go by its ID, and the identity has its name. The sweep finds
+  these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.

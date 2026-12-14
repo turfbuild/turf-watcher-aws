@@ -198,7 +198,7 @@ watch_set() {
        {identity: $r, types: ["aws_iam_role"], resource_version: $rr},
        {identity: $g, types: ["aws_cloudwatch_log_group"]},
        {identity: $x, types: ["aws_lambda_function"]},
-       {identity: $u, types: ["aws_vpc"]}]}')"
+       {identity: $u, types: ["aws_example"]}]}')"
 }
 
 ada='{"type":"IAMUser","arn":"arn:aws:iam::111122223333:user/ada"}'
@@ -267,7 +267,7 @@ await 30 "the engine's token reaches it as a bearer token" \
   rq '[.posts[].headers.Authorization[0]] | length > 0 and all(startswith("Bearer ey"))'
 await 30 "heartbeats arrive (at least 2)" rq '[.posts[].events[] | select(.type == "build.turf.heartbeat")] | length >= 2'
 await 30 "an object of another account is uncovered, with the reason" uncovered "$id_foreign" '.reason == "another account"'
-await 30 "an object whose type has no rule is uncovered, with the reason" uncovered "$id_unmapped" '.reason == "no rule for aws_vpc"'
+await 30 "an object whose type has no rule is uncovered, with the reason" uncovered "$id_unmapped" '.reason == "no rule for aws_example"'
 
 log "signals"
 call "$ada" lambda UpdateFunctionConfiguration20150331v2 us-west-2 '{"functionName":"hello"}'

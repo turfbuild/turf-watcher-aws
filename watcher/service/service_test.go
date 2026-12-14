@@ -49,7 +49,7 @@ func TestEveryWriteIsAccountedFor(t *testing.T) {
 	for _, s := range All() {
 		var reference struct{ Writes []string }
 		readJSON(t, "testdata/reference/"+s.name()+".json", &reference)
-		if len(reference.Writes) < 50 {
+		if len(reference.Writes) < 40 {
 			t.Fatalf("%s: the reference has %d writes", s.name(), len(reference.Writes))
 		}
 		inRule := map[string]bool{}
@@ -72,6 +72,15 @@ func TestEveryWriteIsAccountedFor(t *testing.T) {
 		}
 		for _, recorded := range s.Recorded {
 			known[recorded] = true
+		}
+		for _, event := range s.Internal {
+			if known[event] {
+				t.Errorf("%s: %s is an operation", s.name(), event)
+			}
+			known[event] = true
+			if !inRule[event] && reasons[event] == "" {
+				t.Errorf("%s: %s has no rule, and no reason for that", s.name(), event)
+			}
 		}
 		for call := range maps.Keys(inRule) {
 			if !known[call] {
@@ -123,7 +132,12 @@ func TestEveryIdentityIsAccountedFor(t *testing.T) {
 					t.Errorf("%s: a rule has %s, and the identity has %v", r.Type, name, attrs)
 				}
 			}
-			if len(r.Calls) > 0 && len(r.Identity) != len(want) {
+			for _, name := range r.Absent {
+				if _, ok := want[name]; !ok || r.Identity[name] != nil {
+					t.Errorf("%s: a rule has %s as absent, and the identity has %v", r.Type, name, attrs)
+				}
+			}
+			if len(r.Calls) > 0 && len(r.Identity)+len(r.Absent) != len(want) {
 				t.Errorf("%s: a rule for %v has only a part of the identity, %v", r.Type, r.Calls, attrs)
 			}
 		}
@@ -155,7 +169,7 @@ func TestRulesAreWellFormed(t *testing.T) {
 			}
 		}
 		for _, r := range s.Rules {
-			check(r.Type, r.Identity, "request", "response")
+			check(r.Type, r.Identity, "request", "response", "resources[]")
 			for _, calls := range [][]string{r.Calls, r.GoesWith, r.Seen} {
 				if !slices.IsSorted(calls) || len(slices.Compact(slices.Clone(calls))) != len(calls) {
 					t.Errorf("%s: calls out of order or repeated: %v", r.Type, calls)

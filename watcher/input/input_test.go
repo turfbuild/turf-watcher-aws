@@ -112,7 +112,7 @@ func typeOf(identity string) string {
 	case identity == role:
 		return "aws_iam_role"
 	}
-	return "aws_vpc"
+	return "aws_example"
 }
 
 func set(identities ...string) watcher.WatchSet {
@@ -396,7 +396,7 @@ func TestUncovered(t *testing.T) {
 			return out
 		}
 		want := map[string]string{
-			foreign: "another account", vpc: "no rule for aws_vpc", `[]`: "the identity is not a JSON object",
+			foreign: "another account", vpc: "no rule for aws_example", `[]`: "the identity is not a JSON object",
 			role: "AWS denies the watcher the CloudTrail event history of us-east-1",
 		}
 		if got := resync(); !maps.Equal(got, want) {

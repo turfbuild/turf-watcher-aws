@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"net/netip"
 	"strconv"
 	"strings"
 )
@@ -37,8 +38,12 @@ func at(root map[string]any, path string) ([]string, bool) {
 				next = append(next, v)
 				continue
 			}
-			list, _ := v.([]any)
-			next = append(next, list...)
+			// A list of one that was XML is the element itself.
+			if list, ok := v.([]any); ok {
+				next = append(next, list...)
+			} else {
+				next = append(next, v)
+			}
 		}
 		found = next
 	}
@@ -118,6 +123,17 @@ const (
 	// PatchBaseline is a patch baseline's ID, from the ID or the ARN, which is
 	// how the baselines that AWS owns are given.
 	PatchBaseline Format = "PatchBaseline"
+	// CIDR is an address range in its canonical form, in which EC2 keeps it
+	// whatever form the call had: 100.68.0.18/18 is 100.68.0.0/18.
+	CIDR Format = "CIDR"
+	// SecurityGroupOfARN and so on are the ID in the ARN of that kind of
+	// object.
+	SecurityGroupOfARN    Format = "SecurityGroupOfARN"
+	RouteTableOfARN       Format = "RouteTableOfARN"
+	NetworkACLOfARN       Format = "NetworkACLOfARN"
+	NetworkInterfaceOfARN Format = "NetworkInterfaceOfARN"
+	// KeyID is a KMS key's ID, from the ID or the ARN.
+	KeyID Format = "KeyID"
 )
 
 var formats = map[Format]func(string) string{
@@ -144,6 +160,19 @@ var formats = map[Format]func(string) string{
 	CapacityProvider: func(s string) string { return nameOrARN(s, "lambda", "capacity-provider:") },
 	LogGroup:         func(s string) string { return upTo(nameOrARN(s, "logs", "log-group:"), ":") },
 	PatchBaseline:    func(s string) string { return nameOrARN(s, "ssm", "patchbaseline/") },
+
+	SecurityGroupOfARN:    func(s string) string { return ofARN(s, "ec2", "security-group/") },
+	RouteTableOfARN:       func(s string) string { return ofARN(s, "ec2", "route-table/") },
+	NetworkACLOfARN:       func(s string) string { return ofARN(s, "ec2", "network-acl/") },
+	NetworkInterfaceOfARN: func(s string) string { return ofARN(s, "ec2", "network-interface/") },
+	KeyID:                 func(s string) string { return nameOrARN(s, "kms", "key/") },
+	CIDR: func(s string) string {
+		p, err := netip.ParsePrefix(s)
+		if err != nil {
+			return ""
+		}
+		return p.Masked().String()
+	},
 
 	AnomalyDetectorARN: func(s string) string {
 		if ofARN(s, "logs", "anomaly-detector:") == "" {

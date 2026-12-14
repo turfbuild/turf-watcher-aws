@@ -93,9 +93,53 @@ func TestMatch(t *testing.T) {
 	}
 }
 
+// Identities as the engine keeps them, with nulls, numbers and booleans, against
+// calls on their objects and on their neighbours.
+func TestMatchEC2(t *testing.T) {
+	const at = `{"account_id":"111122223333","region":"us-west-2",`
+	ix := match.NewIndex(service.Default, []match.Item{
+		0:  item(at+`"id":"i-1"}`, "aws_instance"),
+		1:  item(at+`"id":"vpc-1"}`, "aws_vpc"),
+		2:  item(at+`"id":"rtb-1"}`, "aws_route_table"),
+		3:  item(at+`"route_table_id":"rtb-1","destination_cidr_block":"0.0.0.0/0","destination_ipv6_cidr_block":null,"destination_prefix_list_id":null}`, "aws_route"),
+		4:  item(at+`"route_table_id":"rtb-1","destination_cidr_block":"","destination_ipv6_cidr_block":"::/0","destination_prefix_list_id":""}`, "aws_route"),
+		5:  item(at+`"network_acl_id":"acl-1","rule_number":100,"egress":false,"protocol":"tcp"}`, "aws_network_acl_rule"),
+		6:  item(at+`"network_acl_id":"acl-1","rule_number":100,"egress":true,"protocol":"6"}`, "aws_network_acl_rule"),
+		7:  item(at+`"image_id":"ami-1","group":"all","launch_permission_account_id":null,"organization_arn":null,"organizational_unit_arn":null}`, "aws_ami_launch_permission"),
+		8:  item(at+`"image_id":"ami-1","group":null,"launch_permission_account_id":"444455556666","organization_arn":null,"organizational_unit_arn":null}`, "aws_ami_launch_permission"),
+		9:  item(`{"account_id":"111122223333","region":"us-west-2"}`, "aws_ebs_encryption_by_default"),
+		10: item(`{"account_id":"111122223333","region":"us-west-2"}`, "aws_ec2_serial_console_access"),
+		11: item(at+`"vpc_endpoint_id":"vpce-1","route_table_id":"rtb-1"}`, "aws_vpc_endpoint_route_table_association"),
+		12: item(at+`"device_name":"/dev/sdf","instance_id":"i-1","volume_id":"vol-1"}`, "aws_volume_attachment"),
+	}, match.Scope{})
+	for _, tt := range []struct {
+		call, request string
+		want          []int
+	}{
+		{"CreateTags", `{"resourcesSet":{"items":[{"resourceId":"i-1"},{"resourceId":"rtb-1"},{"resourceId":"i-9"}]}}`, []int{0, 2}},
+		{"DeleteRoute", `{"routeTableId":"rtb-1","destinationCidrBlock":"0.0.0.0/0"}`, []int{2, 3}},
+		{"DeleteRoute", `{"routeTableId":"rtb-1","destinationIpv6CidrBlock":"::/0"}`, []int{2, 4}},
+		{"DeleteRoute", `{"routeTableId":"rtb-1","destinationCidrBlock":"10.0.0.0/8"}`, []int{2}},
+		{"DeleteRouteTable", `{"routeTableId":"rtb-1"}`, []int{2, 3, 4, 11}},
+		{"ReplaceNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":100,"egress":false,"aclProtocol":"6"}`, []int{5}},
+		{"DeleteNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":100,"egress":true}`, []int{6}},
+		{"DeleteNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":101,"egress":true}`, nil},
+		{"DeleteNetworkAcl", `{"networkAclId":"acl-1"}`, []int{5, 6}},
+		{"ModifyImageAttribute", `{"imageId":"ami-1","launchPermission":{"remove":{"items":[{"userId":"444455556666"}]}}}`, []int{8}},
+		{"ResetImageAttribute", `{"imageId":"ami-1"}`, []int{7, 8}},
+		{"DisableEbsEncryptionByDefault", `{"DisableEbsEncryptionByDefaultRequest":""}`, []int{9}},
+		{"TerminateInstances", `{"instancesSet":{"items":[{"instanceId":"i-1"}]}}`, []int{0, 12}},
+		{"DeleteVpcEndpoints", `{"DeleteVpcEndpointsRequest":{"VpcEndpointId":{"tag":1,"content":"vpce-1"}}}`, []int{11}},
+	} {
+		if got := matches(ix, wrote(t, "ec2", tt.call, west, tt.request)); !slices.Equal(got, tt.want) {
+			t.Errorf("%s %s: matched %v, want %v", tt.call, tt.request, got, tt.want)
+		}
+	}
+}
+
 func TestUncovered(t *testing.T) {
 	items := []match.Item{
-		item(`{"account_id":"111122223333","region":"us-west-2","id":"vpc-1"}`, "aws_vpc"),
+		item(`{"account_id":"111122223333","region":"us-west-2","id":"vpc-1"}`, "aws_example"),
 		item(`{"account_id":"444455556666","region":"ap-south-1","function_name":"hello"}`, "aws_lambda_function"),
 		item(`{"arn":"arn:aws:iam::444455556666:policy/p"}`, "aws_iam_policy"),
 		item(`[]`, "aws_iam_policy"),
@@ -108,7 +152,7 @@ func TestUncovered(t *testing.T) {
 	}
 	ix := match.NewIndex(service.Default, items, match.Scope{Account: account, Partition: "aws-us-gov"})
 	for i, want := range []string{
-		"no rule for aws_vpc", match.ReasonOtherAccount, match.ReasonOtherAccount, match.ReasonNotObject, match.ReasonNoRegion, match.ReasonNoTypes,
+		"no rule for aws_example", match.ReasonOtherAccount, match.ReasonOtherAccount, match.ReasonNotObject, match.ReasonNoRegion, match.ReasonNoTypes,
 		"no rule for aws_s3_object: CloudTrail's event history has no calls on objects", "no rule for aws_s3_bucket_new", "",
 	} {
 		if got := ix.Uncovered(i); got != want {
@@ -134,7 +178,7 @@ func TestPartition(t *testing.T) {
 		`{"arn":"arn:aws-us-gov:iam::111122223333:policy/p"}`:        "us-gov-west-1",
 		`{"account_id":"111122223333","name":"another","path":null}`: "us-east-1",
 	} {
-		ix := match.NewIndex(service.Default, []match.Item{role, item(identity, "aws_vpc")}, match.Scope{})
+		ix := match.NewIndex(service.Default, []match.Item{role, item(identity, "aws_example")}, match.Scope{})
 		if got := ix.Region(0); got != want {
 			t.Errorf("with %s: %s, want %s", identity, got, want)
 		}
@@ -146,7 +190,7 @@ func TestTyped(t *testing.T) {
 	if match.NewIndex(service.Default, []match.Item{old}, match.Scope{}).Typed() {
 		t.Error("an item without types counts")
 	}
-	if !match.NewIndex(service.Default, []match.Item{old, item(`{}`, "aws_vpc")}, match.Scope{}).Typed() {
+	if !match.NewIndex(service.Default, []match.Item{old, item(`{}`, "aws_example")}, match.Scope{}).Typed() {
 		t.Error("one item with types does not count")
 	}
 }
