@@ -1,0 +1,29 @@
+name: Service reference
+
+# AWS adds calls to its services. The rules are checked against copies of AWS's
+# own list of them, and this fails when a copy is out of date: run
+# hack/service-reference.sh, map what is new, and commit both. A failed
+# scheduled run notifies whoever last changed the cron.
+
+on:
+  schedule:
+    - cron: '41 7 * * MON'
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash # -eo pipefail
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Public pages. No credentials.
+      - run: hack/service-reference.sh --check
