@@ -206,25 +206,44 @@ func DefaultIgnore() []Ignore {
 	}
 }
 
-// changesNothing reports whether a record is dropped before delivery: a failed
-// call, a read, something that is not a call, or a call on the ignore list.
+// Drop says why an event was not delivered.
+type Drop string
+
+const (
+	// Failed: the call was refused or failed, and so changed nothing.
+	Failed Drop = "failed"
+	// Ignored: a read, something that is not a call, or a call on the ignore
+	// list.
+	Ignored Drop = "ignored"
+	// Unreadable: the record could not be decoded.
+	Unreadable Drop = "unreadable"
+)
+
+// drop answers why a record changes nothing and is dropped before delivery,
+// or "".
 //
 // Events of type AwsServiceEvent stay in. A service acting by itself does
 // change managed objects: the deletion of a VPC takes its default security
 // group and main route table with it, and only such an event names them. An
 // event type that is not known here stays in as well.
-func (r *record) changesNothing(ignore []Ignore) bool {
-	if r.ErrorCode != "" || r.ReadOnly == true || r.ReadOnly == "true" {
-		return true
+func (r *record) drop(ignore []Ignore) Drop {
+	if r.ErrorCode != "" {
+		return Failed
+	}
+	if r.ReadOnly == true || r.ReadOnly == "true" {
+		return Ignored
 	}
 	switch r.EventType {
 	case "AwsConsoleSignIn", "AwsCloudTrailInsight", "AwsVpceEvents":
-		return true
+		return Ignored
 	}
 	if r.EventSource == "signin.amazonaws.com" {
-		return true
+		return Ignored
 	}
-	return slices.ContainsFunc(ignore, func(i Ignore) bool {
+	if slices.ContainsFunc(ignore, func(i Ignore) bool {
 		return i.Source == r.EventSource && i.Name == r.EventName && (!i.OnlyByService || r.byService())
-	})
+	}) {
+		return Ignored
+	}
+	return ""
 }

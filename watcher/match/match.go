@@ -49,17 +49,26 @@ type key struct{ region, value string }
 const (
 	// ReasonNoValues: the identity is only an account and a region.
 	ReasonNoValues = "the identity names only an account and a region, so no event can be told to concern it"
+	// ReasonOtherAccount: the object is in an account other than the scope's.
+	ReasonOtherAccount = "another account"
 	// ReasonNotObject: the identity could not be read.
 	ReasonNotObject = "the identity is not a JSON object"
 )
 
+// Scope says which account's events an index is for. Both are optional.
+type Scope struct {
+	// Account makes the items of any other account unmatchable.
+	Account string
+	// Partition decides the region of identities that name none, such as an
+	// IAM role's. When it is empty, the first identity that does name a region
+	// or an ARN decides for the rest, and "aws" when none does.
+	Partition string
+}
+
 // NewIndex indexes a watch set's identities. The index answers with positions
 // in this slice.
-//
-// partition decides the region of identities that name none, such as an IAM
-// role's. When it is empty, the first identity that does name a region or an
-// ARN decides for the rest, and "aws" when none does.
-func NewIndex(identities []string, partition string) *Index {
+func NewIndex(identities []string, scope Scope) *Index {
+	partition := scope.Partition
 	ix := &Index{items: make([]item, len(identities)), byValue: make(map[key][]int, len(identities))}
 
 	parsed := make([]identity, len(identities))
@@ -83,6 +92,10 @@ func NewIndex(identities []string, partition string) *Index {
 			continue
 		}
 		it.account, it.region = id.account, id.regionIn(partition)
+		if scope.Account != "" && it.account != "" && it.account != scope.Account {
+			it.unmatchable = ReasonOtherAccount
+			continue
+		}
 		if len(id.values) == 0 {
 			it.unmatchable = ReasonNoValues
 			continue

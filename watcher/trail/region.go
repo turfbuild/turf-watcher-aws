@@ -73,7 +73,7 @@ func newRegion(cfg *Config, name string, p *pacer) *region {
 		pacer:  p,
 		wake:   make(chan struct{}, 1),
 		seen:   map[string]time.Time{},
-		health: Health{Region: name, Behind: true},
+		health: Health{Region: name, Added: time.Now(), Behind: true},
 	}
 }
 
@@ -262,16 +262,18 @@ func (r *region) take(ctx context.Context, s *span, events []types.Event) (fresh
 		fresh++
 
 		rec, err := decodeRecord(aws.ToString(raw.CloudTrailEvent))
-		if err == nil && rec.changesNothing(r.cfg.Ignore) {
-			r.count(&r.health.Dropped)
-			continue
+		if err == nil {
+			if why := rec.drop(r.cfg.Ignore); why != "" {
+				r.dropped(&r.health.Dropped, why)
+				continue
+			}
 		}
 		var ev Event
 		if err == nil {
 			ev, err = rec.event()
 		}
 		if err != nil {
-			r.count(&r.health.Unreadable)
+			r.dropped(&r.health.Unreadable, Unreadable)
 			r.cfg.Logger.Warn("skipped an event that cannot be read", "region", r.name, "event_id", id, "error", err)
 			continue
 		}
@@ -279,6 +281,13 @@ func (r *region) take(ctx context.Context, s *span, events []types.Event) (fresh
 		r.count(&r.health.Delivered)
 	}
 	return fresh
+}
+
+func (r *region) dropped(n *uint64, why Drop) {
+	r.count(n)
+	if r.cfg.Dropped != nil {
+		r.cfg.Dropped(r.name, why)
+	}
 }
 
 func (r *region) count(n *uint64) {

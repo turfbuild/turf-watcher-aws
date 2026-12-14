@@ -39,7 +39,7 @@ func loadFixtures(tb testing.TB) fixtures {
 		f.types = append(f.types, strings.TrimPrefix(it.Type, "aws_"))
 		identities = append(identities, string(it.Identity))
 	}
-	f.index = match.NewIndex(identities, "")
+	f.index = match.NewIndex(identities, match.Scope{})
 
 	var records []json.RawMessage
 	readJSON(tb, "../testdata/events.json", &records)

@@ -41,13 +41,13 @@ func TestFixturesDropped(t *testing.T) {
 	}
 	for _, r := range fixtureRecords(t) {
 		want := dropped[r.EventName] || r.ErrorCode != ""
-		if got := r.changesNothing(DefaultIgnore()); got != want {
+		if got := r.drop(DefaultIgnore()) != ""; got != want {
 			t.Errorf("%s (error %q) dropped %v, want %v", r.EventName, r.ErrorCode, got, want)
 		}
 	}
 }
 
-func TestChangesNothing(t *testing.T) {
+func TestDrop(t *testing.T) {
 	tests := []struct {
 		name, body string
 		want       bool
@@ -77,12 +77,12 @@ func TestChangesNothing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := r.changesNothing(DefaultIgnore()); got != tt.want {
+		if got := r.drop(DefaultIgnore()) != ""; got != tt.want {
 			t.Errorf("%s: dropped %v, want %v", tt.name, got, tt.want)
 		}
 	}
 	r := record{EventSource: "logs.amazonaws.com", EventName: "CreateLogStream"}
-	if r.changesNothing([]Ignore{}) {
+	if r.drop([]Ignore{}) != "" {
 		t.Error("an empty list still drops")
 	}
 }

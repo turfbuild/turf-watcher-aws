@@ -56,6 +56,9 @@ type Config struct {
 	// Deliver takes one event. Required. Regions deliver at the same time, so
 	// it must be safe for that. A region reads no further until it returns.
 	Deliver func(Event)
+	// Dropped, when not nil, hears of each event that is not delivered. Like
+	// Deliver, it must be safe to call from several regions at once.
+	Dropped func(region string, why Drop)
 
 	// Lookback is how far back a region is read when it is first tailed.
 	// Default 1 h, at most 90 days.
@@ -260,6 +263,8 @@ func (t *Tail) Current(regions []string) error {
 // Health is the state of one region.
 type Health struct {
 	Region string
+	// Added is when the region joined the set.
+	Added time.Time
 	// LastPoll is when the last poll that succeeded began. Zero is never.
 	LastPoll time.Time
 	// CurrentAt is the last time as of which everything that Event history

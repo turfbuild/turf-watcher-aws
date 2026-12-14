@@ -238,7 +238,7 @@ func TestMatch(t *testing.T) {
 			e := event(t, region, tt.request, tt.response, tt.arns...)
 			items := slices.Concat(tt.match, tt.not)
 			var got []string
-			for _, i := range match.NewIndex(items, "").Match(e) {
+			for _, i := range match.NewIndex(items, match.Scope{}).Match(e) {
 				got = append(got, items[i])
 			}
 			if !slices.Equal(got, tt.match) {
@@ -282,7 +282,7 @@ func TestPartitionOfTheWatchSet(t *testing.T) {
 	ix := match.NewIndex([]string{
 		`{"account_id":"111122223333","name":"deployer"}`,
 		`{"account_id":"111122223333","region":"us-gov-east-1","id":"vpc-1"}`,
-	}, "")
+	}, match.Scope{})
 	if got := ix.Regions(); !slices.Equal(got, []string{"us-gov-east-1", "us-gov-west-1"}) {
 		t.Errorf("regions %v", got)
 	}
@@ -294,7 +294,7 @@ func TestAccountOfAnIdentityWithoutOne(t *testing.T) {
 		`{"arn":"arn:aws:sns:us-west-2:444455556666:alerts"}`,
 		`{"queue_url":"https://sqs.us-west-2.amazonaws.com/444455556666/jobs"}`,
 		`{"target":"arn:aws:sns:us-west-2:111122223333:alerts","via":"arn:aws:sns:us-west-2:444455556666:alerts"}`,
-	}, "")
+	}, match.Scope{})
 	e := event(t, "us-west-2", `{"a":"arn:aws:sns:us-west-2:111122223333:alerts","b":"arn:aws:sns:us-west-2:444455556666:alerts",
 		"c":"https://sqs.us-west-2.amazonaws.com/444455556666/jobs"}`, "")
 	// The last names two accounts, so either may be its own.
@@ -309,7 +309,7 @@ func TestUnmatchable(t *testing.T) {
 		`not json`,
 		`{"account_id":"111122223333","region":"us-west-2","id":"vpc-1"}`,
 		`{"account_id":"111122223333","region":"eu-west-1","name":"","path":null}`,
-	}, "")
+	}, match.Scope{})
 	for i, want := range []string{match.ReasonNoValues, match.ReasonNotObject, "", match.ReasonNoValues} {
 		if got := ix.Unmatchable(i); got != want {
 			t.Errorf("item %d: %q, want %q", i, got, want)
@@ -321,6 +321,23 @@ func TestUnmatchable(t *testing.T) {
 	}
 	if got := ix.Region(0); got != "eu-west-1" {
 		t.Errorf("region of item 0: %q", got)
+	}
+}
+
+func TestScope(t *testing.T) {
+	ix := match.NewIndex([]string{
+		`{"account_id":"444455556666","region":"eu-west-1","id":"vpc-1"}`,
+		`{"arn":"arn:aws:sns:eu-west-1:444455556666:alerts"}`,
+		`{"account_id":"111122223333","name":"deployer"}`,
+		`{"arn":"arn:aws:s3:::assets"}`,
+	}, match.Scope{Account: "111122223333", Partition: match.PartitionGovCloud})
+	for i, want := range []string{match.ReasonOtherAccount, match.ReasonOtherAccount, "", ""} {
+		if got := ix.Unmatchable(i); got != want {
+			t.Errorf("item %d: %q, want %q", i, got, want)
+		}
+	}
+	if got := ix.Regions(); !slices.Equal(got, []string{"us-east-1", "us-gov-west-1"}) {
+		t.Errorf("regions %v", got)
 	}
 }
 
@@ -352,7 +369,7 @@ func TestLargeEventIsBounded(t *testing.T) {
 	if d := time.Since(start); d > 5*time.Second {
 		t.Errorf("took %v", d)
 	}
-	if got := match.NewIndex([]string{`{"region":"us-west-2","id":"last"}`}, "").Match(e); len(got) != 1 {
+	if got := match.NewIndex([]string{`{"region":"us-west-2","id":"last"}`}, match.Scope{}).Match(e); len(got) != 1 {
 		t.Error("the last value of a large event was not found")
 	}
 }
@@ -380,14 +397,14 @@ func BenchmarkNewIndex50k(b *testing.B) {
 	items := watchSet(50_000)
 	b.ReportAllocs()
 	for b.Loop() {
-		match.NewIndex(items, "")
+		match.NewIndex(items, match.Scope{})
 	}
 }
 
 // The fixtures' events in turn, their values already taken, against 50,000
 // items.
 func BenchmarkMatch50k(b *testing.B) {
-	ix := match.NewIndex(watchSet(50_000), "")
+	ix := match.NewIndex(watchSet(50_000), match.Scope{})
 	f := loadFixtures(b)
 	b.ReportAllocs()
 	i := 0
@@ -399,7 +416,7 @@ func BenchmarkMatch50k(b *testing.B) {
 
 // One event that matches a function and its permission, from its JSON on.
 func BenchmarkValuesAndMatch50k(b *testing.B) {
-	ix := match.NewIndex(watchSet(50_000), "")
+	ix := match.NewIndex(watchSet(50_000), match.Scope{})
 	request := json.RawMessage(`{"functionName":"fn-4242","statementId":"AllowPublicFunctionUrl"}`)
 	b.ReportAllocs()
 	for b.Loop() {
