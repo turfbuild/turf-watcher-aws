@@ -1,6 +1,11 @@
 package service
 
-import "testing"
+import (
+	"encoding/json"
+	"slices"
+	"strings"
+	"testing"
+)
 
 func TestEC2Events(t *testing.T) {
 	const (
@@ -140,5 +145,55 @@ func TestEC2Tags(t *testing.T) {
 	}
 	if outcome != Mapped || !got["aws_instance i-1"] || !got["aws_vpc vpc-1"] || !got["aws_ec2_transit_gateway_metering_policy vpc-1"] {
 		t.Errorf("%s: %v", outcome, got)
+	}
+}
+
+// testdata/ec2-refused.json has calls with made-up IDs, made as dry runs and
+// refused. Nothing was written, but CloudTrail records the request of such a
+// call in the form that it always has. Every rule finds in it what it looks for
+// in a request.
+func TestEC2RecordedRequests(t *testing.T) {
+	// What these calls leave to the response, or say in one of several ways.
+	elsewhere := map[string]bool{
+		"DetachVolume aws_instance":                      true,
+		"DetachVolume aws_volume_attachment":             true,
+		"ModifyImageAttribute aws_ami_launch_permission": true,
+	}
+	var records []json.RawMessage
+	readJSON(t, "testdata/ec2-refused.json", &records)
+	if len(records) < 80 {
+		t.Fatalf("%d records", len(records))
+	}
+	for _, raw := range records {
+		e := event(t, string(raw))
+		if _, outcome := Default.Resolve(e); outcome != Mapped && e.Name != "DetachVolume" {
+			t.Errorf("%s: %s", e.Name, outcome)
+		}
+		root := map[string]any{"request": ec2.body(e, e.Request, "Request")}
+		rules := 0
+		for _, r := range ec2.Rules {
+			if !slices.Contains(slices.Concat(r.Calls, r.GoesWith), e.Name) {
+				continue
+			}
+			rules++
+			for name, from := range r.Identity {
+				asks := slices.ContainsFunc(from, func(f From) bool { return strings.HasPrefix(f.Path, "request.") })
+				if found, _ := values(root, from); asks && len(found) == 0 && !slices.Contains(r.Optional, name) &&
+					!slices.Contains(r.GoesWith, e.Name) && !elsewhere[e.Name+" "+r.Type] {
+					t.Errorf("%s: %s of %s is not in the request", e.Name, name, r.Type)
+				}
+			}
+		}
+		if rules == 0 {
+			t.Errorf("%s has no rule", e.Name)
+		}
+	}
+	if got, want := objects(t, string(records[slices.IndexFunc(records, func(r json.RawMessage) bool {
+		return strings.Contains(string(r), `"eventName":"ModifyImageAttribute"`)
+	})])), lines(
+		"ami_launch_permission image_id=ami-0123456789abcdef0 launch_permission_account_id=111122223333",
+		"ami_launch_permission image_id=ami-0123456789abcdef0 organization_arn=arn:aws:organizations::111122223333:organization/o-abcdefghij",
+	); got != want {
+		t.Errorf("ModifyImageAttribute wrote\n%s\nwant\n%s", got, want)
 	}
 }
