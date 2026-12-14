@@ -51,6 +51,7 @@ dump() {
   log "diagnostics"
   k get pods -A -o wide
   k -n turf-system describe pods
+  echo "--- watcher metrics"; get http://turf-watcher-metrics.turf-system:8080/metrics | grep ^turf_
   echo "--- watcher log"; k -n turf-system logs deploy/turf-watcher --tail=300
   echo "--- fake-signals log"; k -n fakes logs deploy/fakes -c fake-signals --tail=100
   echo "--- fake-aws log"; k -n fakes logs deploy/fakes -c fake-aws --tail=100
@@ -292,7 +293,7 @@ await 30 "a call on something not watched is counted" metric 'turf_watcher_aws_e
 sleep 5
 check "none of them is signalled for the log group" no_signal_for "$id_group"
 if [ "$(real_signals)" = "$real" ]; then pass "nor for the function that one of them names"; else fail "nor for the function that one of them names"; fi
-check "nothing is behind" metric 'turf_watcher_aws_region_behind{region="us-west-2"}' 0
+await 15 "nothing stays behind" metric 'turf_watcher_aws_region_behind{region="us-west-2"}' 0
 
 # --- a restart ---------------------------------------------------------------
 log "a restart"

@@ -373,6 +373,25 @@ func TestFallingBehindAndCatchingUp(t *testing.T) {
 	})
 }
 
+// While a poll can read all that is new, the region is never behind, not for a
+// moment.
+func TestNotBehindInTheSteadyState(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		for i := range 1800 {
+			f.add(fmt.Sprint(i), time.Now().Add(time.Duration(i)*2*time.Second), time.Duration(i%240)*time.Second)
+		}
+		tail, _ := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(5 * time.Second)
+		for range 20 * 60 * 10 {
+			if h := health(t, tail, west); h.Behind {
+				t.Fatalf("behind at %v", time.Now())
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+}
+
 // More calls than the quota can read: it never claims to be current, and once
 // the rate drops it finds everything.
 func TestOverCapacity(t *testing.T) {
