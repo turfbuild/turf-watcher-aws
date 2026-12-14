@@ -1,0 +1,9 @@
+# A cluster outside EKS: the role is assumed with a projected token.
+engine:
+  url: https://engine.example.com
+sources: [prod]
+aws:
+  account: "111122223333"
+  region: us-gov-west-1
+  roleArn: arn:aws-us-gov:iam::111122223333:role/turf-watcher
+  tokenExpirationSeconds: 1800

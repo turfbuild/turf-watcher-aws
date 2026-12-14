@@ -1,0 +1,36 @@
+Turf watcher for AWS feeds {{ if eq (len .Values.sources) 1 }}drift source{{ else }}drift sources{{ end }} {{ join ", " .Values.sources }} at
+{{ .Values.engine.url }}.
+
+AWS: {{ if .Values.aws.roleArn -}}
+it assumes {{ .Values.aws.roleArn }}
+with a token for sts.amazonaws.com. The role must trust this subject:
+{{- else if index .Values.serviceAccount.annotations "eks.amazonaws.com/role-arn" -}}
+it assumes {{ index .Values.serviceAccount.annotations "eks.amazonaws.com/role-arn" }}
+through IRSA. The role must trust this subject:
+{{- else -}}
+it takes the credentials that the AWS SDK finds. With EKS Pod Identity,
+associate a role with this service account:
+{{- end }}
+
+  {{ include "turf-watcher.subject" . }}
+
+The role needs cloudtrail:LookupEvents and nothing else.
+
+The engine: the watcher sends a service account token as its bearer token. If a
+proxy is in front of the engine, admit it there, to these sources' Post and
+WatchSet paths only:
+
+  subject:  {{ include "turf-watcher.subject" . }}
+  audience: {{ include "turf-watcher.audience" . }}
+  issuer:   kubectl get --raw /.well-known/openid-configuration
+  keys:     kubectl get --raw /openid/v1/jwks
+
+Check that it is ready:
+
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "turf-watcher.fullname" . }}
+
+The pod is not ready while a source is not registered at the engine, the token is
+refused, or AWS does not let it read a region that a watched object is in. The
+reason is in its log:
+
+  kubectl -n {{ .Release.Namespace }} logs deployment/{{ include "turf-watcher.fullname" . }}

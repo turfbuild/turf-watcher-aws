@@ -1,0 +1,29 @@
+# IRSA, two sources for one account, metrics with a ServiceMonitor, and a pinned
+# digest.
+engine:
+  url: https://engine.example.com
+  scopes: false
+sources: [prod, prod-us-east-1]
+providers:
+  - registry.terraform.io/hashicorp/aws
+ownPrincipals:
+  - arn:aws:iam::111122223333:role/ci/turf
+  - arn:aws:iam::111122223333:oidc-provider/turf.example.com
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/turf-watcher
+token:
+  audience: https://signals.example.com
+  expirationSeconds: 7200
+image:
+  digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+metrics:
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: prometheus
+extraArgs:
+  - --lookback=6h
+extraEnv:
+  - name: TURF_WATCHER_LOG_LEVEL
+    value: debug

@@ -1,0 +1,111 @@
+# Turf watcher for AWS.
+#
+# Two values are required: engine.url and sources. The watcher also needs to
+# sign in to AWS: see aws and serviceAccount.annotations. It runs as one replica
+# with a fixed security context; see templates/deployment.yaml.
+
+engine:
+  # Required. The URL the watcher posts to: the Turf engine's ingress, or the
+  # authenticating proxy in front of it, http(s)://host[:port]. Use https unless
+  # the hop is private.
+  url: ""
+  # The engine's URL shape. true (the engine's default) posts to
+  # /restate/scope/<source>/call/turf.Signals/<source>/...; false posts to
+  # /turf.Signals/<source>/..., for an engine run with scopes off.
+  scopes: true
+
+# Required. The drift sources this watcher feeds, as registered at the engine
+# (turf-engine drift source add <name>): one for each provider configuration
+# that a workspace binds, all for the same AWS account. Lower-case letters,
+# digits and '-', at most 36 characters.
+sources: []
+
+# The provider types to watch for, as the drift sources are registered with
+# them. A bare hashicorp/aws means registry.opentofu.org/hashicorp/aws; a state
+# Terraform wrote names registry.terraform.io/hashicorp/aws.
+providers:
+  - hashicorp/aws
+
+# Callers whose changes are the provider's own, and so are not drift. Each is
+# the ARN of an IAM role, with its path, which stands for all of its sessions;
+# the ARN of one user or session; or the ARN of an IAM OIDC provider, for every
+# session it federated. Empty reports every change. A change by one of these is
+# never read, so list only what nothing but Turf uses.
+ownPrincipals: []
+
+aws:
+  # The AWS account watched. Empty asks AWS whose credentials these are.
+  account: ""
+  # AWS_REGION: where to sign in, not what to watch. The watch set says what is
+  # watched. Empty is us-east-1, unless the cluster sets AWS_REGION. Needed in
+  # the aws-us-gov and aws-cn partitions.
+  region: ""
+  # The IAM role to assume with a token of this chart's service account, on a
+  # cluster that has neither EKS Pod Identity nor IRSA. IAM must trust the
+  # cluster's issuer: see examples/iam-role. Leave it empty on EKS.
+  roleArn: ""
+  # That token's lifetime. At least 600.
+  tokenExpirationSeconds: 3600
+
+# The projected service account token the watcher sends the engine as its bearer
+# token. A proxy verifies it against this cluster's issuer and this audience.
+token:
+  # The token's audience. Empty takes engine.url.
+  audience: ""
+  # The token's lifetime. The kubelet replaces it before it expires, and the
+  # watcher reads the file on every request. At least 600.
+  expirationSeconds: 3600
+
+image:
+  repository: ghcr.io/turfbuild/turf-watcher-aws
+  # Empty takes the chart's appVersion.
+  tag: ""
+  # When set (sha256:...), the image is pulled by digest. A released chart
+  # carries the digest of the image released with it.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# The watcher has no Role and no token for the Kubernetes API.
+serviceAccount:
+  # Create the service account. With false, name an existing one below.
+  create: true
+  # Empty takes the release's full name.
+  name: ""
+  # For IRSA: eks.amazonaws.com/role-arn. EKS Pod Identity needs none.
+  annotations: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+podAnnotations: {}
+podLabels: {}
+priorityClassName: ""
+
+# Extra command-line flags, for tuning (turf-watcher-aws --help), for example
+# --lookback=6h.
+extraArgs: []
+# Extra environment variables: TURF_WATCHER_*, HTTPS_PROXY or the AWS SDK's.
+extraEnv: []
+
+metrics:
+  # Serve Prometheus metrics on port 8080 at /metrics, with a Service.
+  enabled: true
+  service:
+    port: 8080
+  serviceMonitor:
+    # Create a Prometheus Operator ServiceMonitor for the metrics Service.
+    enabled: false
+    interval: 30s
+    labels: {}
+
+nameOverride: ""
+fullnameOverride: ""
