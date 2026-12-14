@@ -7,6 +7,8 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
+# TEMPORARY, until the library is published: go.mod replaces it with ../turf-watcher-go.
+COPY --from=library . /turf-watcher-go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
