@@ -1,81 +1,77 @@
-// Package match answers which watched objects an AWS API call may concern.
-//
-// An object is known only by its resource identity, a JSON object such as
-//
-//	{"account_id":"111122223333","region":"us-west-2","function_name":"hello"}
-//
-// with no resource type. An event concerns it when the account and region are
-// the same and every other value of the identity appears somewhere among the
-// event's values. There is no table of services or calls. An event therefore
-// also matches objects it only mentions: creating a subnet matches its VPC.
-// That costs a read that finds nothing. Missing a change would be worse.
+// Package match finds the watched objects that a call wrote. It is an index
+// from a resource type and the attributes of an identity to the items of a watch
+// set. Comparison is exact. What a call wrote is package service's to say.
 package match
 
 import (
+	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
+	"strings"
+
+	"github.com/turfbuild/turf-watcher-aws/watcher/service"
 )
 
-// Event is the part of a CloudTrail event that matching needs.
-type Event struct {
-	// Account is the account that recorded the event (recipientAccountId).
+// Item is one item of a watch set.
+type Item struct {
+	// Identity is its identity, a JSON object.
+	Identity string
+	// Types are the resource types that hold the identity.
+	Types []string
+}
+
+// Scope says which account's calls an index is for. Both are optional.
+type Scope struct {
+	// Account makes the items of any other account uncovered.
 	Account string
-	// Region is where it was recorded (awsRegion).
-	Region string
-	Values Values
+	// Partition is where global services are looked for. When it is empty, the
+	// first identity that names a region or an ARN decides, and "aws" when none
+	// does.
+	Partition string
 }
 
 // Index holds one watch set. It is read-only once built, so any number of
 // goroutines may use it.
 type Index struct {
-	items   []item
-	regions []string
-	// byValue finds the items of a region by one of their values, the one that
-	// the fewest of the region's items have. Every item is in it once.
-	byValue map[key][]int
+	items    []item
+	regions  []string
+	anyTypes bool
+	// exact finds items by type, region and the whole identity.
+	exact map[string][]int
+	// having finds them by type, region and one attribute, for the types that a
+	// call can take along with something else.
+	having map[attribute][]int
 }
 
 type item struct {
 	account, region string
-	// values must all be in the event. The first is the item's key.
-	values []string
-	// unmatchable says why no event can match, or is empty.
-	unmatchable string
+	uncovered       string
+	// attributes are the identity's by type, as the rules read them.
+	attributes map[string]map[string]string
 }
 
-type key struct{ region, value string }
+type attribute struct{ typ, region, name, value string }
 
-// Reasons an item is unmatchable.
+// Why an item is uncovered, beside service.Registry.Covered.
 const (
-	// ReasonNoValues: the identity is only an account and a region.
-	ReasonNoValues = "the identity names only an account and a region, so no event can be told to concern it"
-	// ReasonOtherAccount: the object is in an account other than the scope's.
 	ReasonOtherAccount = "another account"
-	// ReasonNotObject: the identity could not be read.
-	ReasonNotObject = "the identity is not a JSON object"
+	ReasonNotObject    = "the identity is not a JSON object"
+	ReasonNoRegion     = "the identity names no region"
+	ReasonNoTypes      = "the engine names no resource type for it"
 )
 
-// Scope says which account's events an index is for. Both are optional.
-type Scope struct {
-	// Account makes the items of any other account unmatchable.
-	Account string
-	// Partition decides the region of identities that name none, such as an
-	// IAM role's. When it is empty, the first identity that does name a region
-	// or an ARN decides for the rest, and "aws" when none does.
-	Partition string
-}
+// NewIndex indexes a watch set. The index answers with positions in it.
+func NewIndex(rules *service.Registry, items []Item, scope Scope) *Index {
+	ix := &Index{items: make([]item, len(items)), exact: make(map[string][]int, len(items)), having: map[attribute][]int{}}
 
-// NewIndex indexes a watch set's identities. The index answers with positions
-// in this slice.
-func NewIndex(identities []string, scope Scope) *Index {
 	partition := scope.Partition
-	ix := &Index{items: make([]item, len(identities)), byValue: make(map[key][]int, len(identities))}
-
-	parsed := make([]identity, len(identities))
-	for i, s := range identities {
-		id, err := parseIdentity(s)
+	parsed := make([]identity, len(items))
+	for i, it := range items {
+		ix.anyTypes = ix.anyTypes || len(it.Types) > 0
+		id, err := parse(it.Identity)
 		if err != nil {
-			ix.items[i].unmatchable = ReasonNotObject
+			ix.items[i].uncovered = ReasonNotObject
 			continue
 		}
 		parsed[i] = id
@@ -85,86 +81,176 @@ func NewIndex(identities []string, scope Scope) *Index {
 	}
 
 	regions := map[string]struct{}{}
-	count := make(map[key]int, len(identities))
-	for i, id := range parsed {
-		it := &ix.items[i]
-		if it.unmatchable != "" {
+	for i, it := range items {
+		x, id := &ix.items[i], parsed[i]
+		if x.uncovered != "" {
 			continue
 		}
-		it.account, it.region = id.account, id.regionIn(partition)
-		if scope.Account != "" && it.account != "" && it.account != scope.Account {
-			it.unmatchable = ReasonOtherAccount
+		x.account, x.region = id.account, id.region
+		if scope.Account != "" && x.account != "" && x.account != scope.Account {
+			x.uncovered = ReasonOtherAccount
 			continue
 		}
-		if len(id.values) == 0 {
-			it.unmatchable = ReasonNoValues
+		if len(it.Types) == 0 {
+			x.uncovered = ReasonNoTypes
 			continue
 		}
-		it.values = id.values
-		regions[it.region] = struct{}{}
-		for j, v := range it.values {
-			if d, ok := domainName(v); ok {
-				it.values[j] = d
+		x.attributes = make(map[string]map[string]string, len(it.Types))
+		for _, typ := range it.Types {
+			if why := rules.Covered(typ); why != "" {
+				// The object is watched for its other types all the same.
+				x.uncovered = why
+				continue
 			}
-			count[key{it.region, it.values[j]}]++
-		}
-	}
-
-	for i := range ix.items {
-		it := &ix.items[i]
-		if it.unmatchable != "" {
-			continue
-		}
-		rarest := 0
-		for j, v := range it.values {
-			if count[key{it.region, v}] < count[key{it.region, it.values[rarest]}] {
-				rarest = j
+			if x.region == "" && rules.Global(typ) {
+				x.region = globalRegion(partition)
+			}
+			if x.region == "" {
+				x.uncovered = ReasonNoRegion
+				continue
+			}
+			attrs := rules.Identity(typ, id.attributes)
+			x.attributes[typ] = attrs
+			regions[x.region] = struct{}{}
+			k := key(typ, x.region, attrs)
+			ix.exact[k] = append(ix.exact[k], i)
+			if !rules.Partial(typ) {
+				continue
+			}
+			for name, value := range attrs {
+				a := attribute{typ, x.region, name, value}
+				ix.having[a] = append(ix.having[a], i)
 			}
 		}
-		it.values[0], it.values[rarest] = it.values[rarest], it.values[0]
-		k := key{it.region, it.values[0]}
-		ix.byValue[k] = append(ix.byValue[k], i)
 	}
 	ix.regions = slices.Sorted(maps.Keys(regions))
 	return ix
 }
 
-// Match answers the positions of the items that an event may concern, in
-// ascending order. Objects that share an identity all match.
-func (ix *Index) Match(e Event) []int {
+func key(typ, region string, attrs map[string]string) string {
+	var b strings.Builder
+	b.WriteString(typ + "\x00" + region)
+	for _, name := range slices.Sorted(maps.Keys(attrs)) {
+		b.WriteString("\x00" + name + "\x00" + attrs[name])
+	}
+	return b.String()
+}
+
+// Match answers the items that these objects are, in ascending order, for
+// objects that a call in this account and region wrote.
+func (ix *Index) Match(account, region string, objects []service.Object) []int {
 	var found []int
-	for v := range e.Values.set {
-		for _, i := range ix.byValue[key{e.Region, v}] {
-			if ix.items[i].concerns(e) {
+	for _, o := range objects {
+		candidates := ix.exact[key(o.Type, region, o.Attributes)]
+		if o.Partial {
+			candidates = ix.partial(region, o)
+		}
+		for _, i := range candidates {
+			if a := ix.items[i].account; a == "" || a == account {
 				found = append(found, i)
 			}
 		}
 	}
 	slices.Sort(found)
-	return found
+	return slices.Compact(found)
 }
 
-// concerns checks what the index did not: the account and the other values.
-func (it *item) concerns(e Event) bool {
-	if it.account != "" && it.account != e.Account {
-		return false
-	}
-	for _, v := range it.values[1:] {
-		if !e.Values.has(v) {
-			return false
+// partial answers the items that have all of an object's attributes.
+func (ix *Index) partial(region string, o service.Object) []int {
+	var fewest []int
+	first := true
+	for name, value := range o.Attributes {
+		if with := ix.having[attribute{o.Type, region, name, value}]; first || len(with) < len(fewest) {
+			fewest, first = with, false
 		}
 	}
-	return true
+	var out []int
+	for _, i := range fewest {
+		attrs := ix.items[i].attributes[o.Type]
+		all := true
+		for name, value := range o.Attributes {
+			all = all && attrs[name] == value
+		}
+		if all {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
-// Regions are the regions whose events can match an item, sorted. An
-// unmatchable item adds none.
+// Regions are the regions in which a call can write an item, sorted.
 func (ix *Index) Regions() []string { return slices.Clone(ix.regions) }
 
-// Region is the region of one item, as function Region answers it. It is empty
-// for an identity that could not be read.
+// Region is an item's region, or "" when no call can write it.
 func (ix *Index) Region(i int) string { return ix.items[i].region }
 
-// Unmatchable answers why no event can ever match an item, or "" when one can.
-// Such an item is not covered.
-func (ix *Index) Unmatchable(i int) string { return ix.items[i].unmatchable }
+// Uncovered says why some write of an item would be missed, or "".
+func (ix *Index) Uncovered(i int) string { return ix.items[i].uncovered }
+
+// Typed reports whether any item names its resource types. An engine that names
+// none is older than the types.
+func (ix *Index) Typed() bool { return ix.anyTypes }
+
+// identity is what an identity says about where its object is, and the rest.
+type identity struct {
+	// account, region and partition are empty when it does not say.
+	account, region, partition string
+	attributes                 map[string]any
+}
+
+func parse(identityJSON string) (identity, error) {
+	dec := json.NewDecoder(strings.NewReader(identityJSON))
+	dec.UseNumber()
+	var id identity
+	if err := dec.Decode(&id.attributes); err != nil || id.attributes == nil {
+		return identity{}, errors.New(ReasonNotObject)
+	}
+	id.account, _ = id.attributes["account_id"].(string)
+	id.region, _ = id.attributes["region"].(string)
+	delete(id.attributes, "account_id")
+	delete(id.attributes, "region")
+	// An identity without them has them in its ARN, when it is one.
+	for _, name := range slices.Sorted(maps.Keys(id.attributes)) {
+		s, _ := id.attributes[name].(string)
+		p := strings.SplitN(s, ":", 6)
+		if len(p) < 6 || p[0] != "arn" {
+			continue
+		}
+		if id.partition == "" {
+			id.partition = p[1]
+		}
+		if id.region == "" {
+			id.region = p[3]
+		}
+		// The account of a policy that AWS owns is "aws".
+		if id.account == "" && p[4] != "aws" {
+			id.account = p[4]
+		}
+	}
+	if id.partition == "" && id.region != "" {
+		id.partition = partitionOf(id.region)
+	}
+	return id, nil
+}
+
+func partitionOf(region string) string {
+	switch {
+	case strings.HasPrefix(region, "us-gov-"):
+		return "aws-us-gov"
+	case strings.HasPrefix(region, "cn-"):
+		return "aws-cn"
+	}
+	return "aws"
+}
+
+// globalRegion is where a partition records the calls to its global services,
+// such as IAM.
+func globalRegion(partition string) string {
+	switch partition {
+	case "aws-us-gov":
+		return "us-gov-west-1"
+	case "aws-cn":
+		return "cn-north-1"
+	}
+	return "us-east-1"
+}

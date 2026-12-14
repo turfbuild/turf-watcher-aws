@@ -48,6 +48,7 @@ type region struct {
 	polled, rereadAt time.Time
 	failures         int
 	retryAt          time.Time
+	clipped          bool
 
 	mu       sync.Mutex
 	health   Health
@@ -62,7 +63,8 @@ type span struct {
 	token *string
 	// oldest is the time of the oldest event read so far.
 	oldest time.Time
-	began  time.Time
+	// due is when a re-read was, and began when its first page was asked for.
+	due, began time.Time
 }
 
 func newRegion(cfg *Config, name string, p *pacer) *region {
@@ -106,7 +108,7 @@ func (r *region) run(ctx context.Context) {
 		r.applyRewind()
 		now := time.Now()
 		if r.reread == nil && !now.Before(r.nextReread) {
-			r.reread = &span{from: r.lateFrom(r.rereadAt), began: now}
+			r.reread = &span{from: r.lateFrom(r.rereadAt), due: now}
 			r.nextReread = now.Add(r.cfg.RereadInterval)
 		}
 		switch {
@@ -121,7 +123,7 @@ func (r *region) run(ctx context.Context) {
 			}
 		case r.reread != nil:
 			if r.step(ctx, r.reread) {
-				r.rereadAt, r.reread = r.reread.began, nil
+				r.rereadAt, r.reread, r.clipped = r.reread.began, nil, false
 			}
 		default:
 			next := r.nextPoll
@@ -188,6 +190,10 @@ func (r *region) step(ctx context.Context, s *span) bool {
 func (r *region) lookup(ctx context.Context, s *span) (*cloudtrail.LookupEventsOutput, error) {
 	if err := r.pacer.wait(ctx); err != nil {
 		return nil, err
+	}
+	if s.token == nil {
+		// Not later: the pages of one read have the same range.
+		s.from, s.began = r.within(s.from), time.Now()
 	}
 	in := &cloudtrail.LookupEventsInput{
 		LookupAttributes: []types.LookupAttribute{{
@@ -263,7 +269,7 @@ func (r *region) take(ctx context.Context, s *span, events []types.Event) (fresh
 
 		rec, err := decodeRecord(aws.ToString(raw.CloudTrailEvent))
 		if err == nil {
-			if why := rec.drop(r.cfg.Ignore); why != "" {
+			if why := rec.drop(); why != "" {
 				r.dropped(&r.health.Dropped, why)
 				continue
 			}
@@ -302,10 +308,22 @@ func (r *region) lateFrom(t time.Time) time.Time {
 	return t.Add(r.cfg.RereadInterval - r.cfg.RereadWindow)
 }
 
-func (r *region) addGap(from, to time.Time) {
-	if oldest := time.Now().Add(time.Minute - maxHistory); from.Before(oldest) {
-		from = oldest
+// within bounds how far back a read goes, and says so when it leaves something
+// out, once until a re-read is done.
+func (r *region) within(from time.Time) time.Time {
+	oldest := time.Now().Add(-r.cfg.MaxReplay)
+	if !from.Before(oldest) {
+		return from
 	}
+	if !r.clipped {
+		r.clipped = true
+		r.cfg.Logger.Warn("not reading the region's event history as far back as it is unread",
+			"region", r.name, "unread_since", from, "reading_from", oldest)
+	}
+	return oldest
+}
+
+func (r *region) addGap(from, to time.Time) {
 	if len(r.gaps) < 2 {
 		r.gaps = append(r.gaps, &span{from: from, to: to})
 		return
@@ -365,7 +383,7 @@ func (r *region) updateHealth() {
 	defer r.mu.Unlock()
 	// A re-read that outlasts its interval means that late events are not
 	// being found in time.
-	late := r.reread != nil && time.Since(r.reread.began) > r.cfg.RereadInterval
+	late := r.reread != nil && time.Since(r.reread.due) > r.cfg.RereadInterval
 	r.health.Behind = len(r.gaps) > 0 || late || !r.rewindTo.IsZero()
 	if !r.health.Behind {
 		r.health.CurrentAt = r.polled

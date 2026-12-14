@@ -1,393 +1,169 @@
 package match_test
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
-	"time"
 
 	"github.com/turfbuild/turf-watcher-aws/watcher/match"
+	"github.com/turfbuild/turf-watcher-aws/watcher/service"
+	"github.com/turfbuild/turf-watcher-aws/watcher/trail"
 )
 
-func event(tb testing.TB, region, request, response string, arns ...string) match.Event {
-	tb.Helper()
-	v, err := match.NewValues(json.RawMessage(request), json.RawMessage(response), arns)
+const (
+	account = "111122223333"
+	west    = "us-west-2"
+	east    = "us-east-1"
+)
+
+func item(identity string, types ...string) match.Item {
+	return match.Item{Identity: identity, Types: types}
+}
+
+// wrote is a call, as the tail hands it over.
+func wrote(t testing.TB, source, name, region, request string) trail.Event {
+	t.Helper()
+	e, err := trail.Decode(fmt.Sprintf(`{"eventID":"e","eventTime":"2026-11-20T07:07:17Z","eventSource":"%s.amazonaws.com",
+		"eventName":%q,"awsRegion":%q,"recipientAccountId":%q,"requestParameters":%s}`, source, name, region, account, request))
 	if err != nil {
-		tb.Fatal(err)
+		t.Fatal(err)
 	}
-	return match.Event{Account: "111122223333", Region: region, Values: v}
+	return e
+}
+
+func matches(ix *match.Index, e trail.Event) []int {
+	objects, _ := service.Default.Resolve(e)
+	return ix.Match(e.Account, e.Region, objects)
 }
 
 func TestMatch(t *testing.T) {
 	const (
-		function      = `{"account_id":"111122223333","region":"us-west-2","function_name":"hello"}`
-		permission    = `{"account_id":"111122223333","region":"us-west-2","function_name":"hello","statement_id":"url","qualifier":null}`
-		permissionOn  = `{"account_id":"111122223333","region":"us-west-2","function_name":"hello","statement_id":"url","qualifier":"live"}`
-		role          = `{"account_id":"111122223333","name":"deployer"}`
-		attachment    = `{"account_id":"111122223333","role":"deployer","policy_arn":"arn:aws:iam::aws:policy/ReadOnlyAccess"}`
-		parameter     = `{"account_id":"111122223333","region":"us-west-2","name":"/app/db/host"}`
-		flatParameter = `{"account_id":"111122223333","region":"us-west-2","name":"host"}`
-		logGroup      = `{"account_id":"111122223333","region":"us-west-2","name":"/aws/lambda/hello"}`
-		queue         = `{"url":"https://sqs.us-west-2.amazonaws.com/111122223333/jobs"}`
-		topic         = `{"arn":"arn:aws:sns:us-west-2:111122223333:alerts"}`
-		record        = `{"account_id":"111122223333","zone_id":"Z1EXAMPLE","name":"www.example.com","type":"A","set_identifier":""}`
-		wildcard      = `{"account_id":"111122223333","zone_id":"Z1EXAMPLE","name":"*.example.com","type":"A","set_identifier":null}`
-		service       = `{"account_id":"111122223333","region":"us-west-2","cluster":"main","name":"web"}`
-		taskDef       = `{"account_id":"111122223333","region":"us-west-2","family":"web","revision":7}`
-		aclRule       = `{"account_id":"111122223333","region":"us-west-2","network_acl_id":"acl-1","rule_number":100,"egress":false,"protocol":"6"}`
-		group         = `{"account_id":"111122223333","region":"us-west-2","id":"sg-0aB"}`
-		certificate   = `{"account_id":"111122223333","region":"us-west-2"}`
-		bucketARN     = `{"arn":"arn:aws:s3:::assets","region":"us-west-2"}`
+		hello      = `{"account_id":"111122223333","function_name":"hello","region":"us-west-2"}`
+		permission = `{"account_id":"111122223333","function_name":"hello","qualifier":null,"region":"us-west-2","statement_id":"s3"}`
+		onAlias    = `{"account_id":"111122223333","function_name":"hello","qualifier":"live","region":"us-west-2","statement_id":"s3"}`
+		other      = `{"account_id":"111122223333","function_name":"hello","qualifier":"","region":"us-west-2","statement_id":"sns"}`
 	)
-	tests := []struct {
-		name              string
-		region            string // us-west-2 when empty
-		request, response string
-		arns              []string
-		match, not        []string
+	items := []match.Item{
+		0:  item(hello, "aws_lambda_function"),
+		1:  item(permission, "aws_lambda_permission"),
+		2:  item(onAlias, "aws_lambda_permission"),
+		3:  item(other, "aws_lambda_permission"),
+		4:  item(`{"account_id":"111122223333","function_name":"hello","region":"eu-west-1"}`, "aws_lambda_function"),
+		5:  item(`{"account_id":"444455556666","function_name":"hello","region":"us-west-2"}`, "aws_lambda_function"),
+		6:  item(`{"account_id":"111122223333","name":"hello","region":"us-west-2"}`, "aws_ssm_parameter"),
+		7:  item(`{"account_id":"111122223333","name":"hello"}`, "aws_iam_role"),
+		8:  item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket", "aws_s3_bucket_versioning"),
+		9:  item(`{"account_id":"111122223333","bucket":"c","region":"us-west-2"}`, "aws_s3_bucket_policy"),
+		10: item(`{"arn":"arn:aws:iam::111122223333:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS"}`, "aws_iam_service_linked_role"),
+		11: item(`{"log_group_arn":"arn:aws:logs:us-west-2:111122223333:log-group:g"}`, "aws_cloudwatch_log_transformer"),
+		12: item(`{"account_id":"111122223333"}`, "aws_iam_outbound_web_identity_federation"),
+		13: item(`{"account_id":"111122223333","layer_name":"deps","region":"us-west-2","version":4}`, "aws_lambda_layer_version"),
+		14: item(`{"account_id":"111122223333","function_name":"arn:aws:lambda:us-west-2:111122223333:function:hello","name":"live","region":"us-west-2"}`, "aws_lambda_alias"),
+		15: item(`{"account_id":"111122223333","function_name":"hello","region":"us-west-2"}`, "aws_lambda_function"),
+	}
+	ix := match.NewIndex(service.Default, items, match.Scope{})
+	for _, tt := range []struct {
+		name, source, call, region, request string
+		want                                []int
 	}{
-		{
-			name:    "a function by name",
-			request: `{"functionName":"hello"}`,
-			match:   []string{function}, not: []string{permission, logGroup},
-		},
-		{
-			name:    "a function by ARN",
-			request: `{"functionName":"arn:aws:lambda:us-west-2:111122223333:function:hello"}`,
-			match:   []string{function},
-		},
-		{
-			name:    "a function by an ARN with a version",
-			request: `{"functionName":"arn:aws:lambda:us-west-2:111122223333:function:hello:3"}`,
-			match:   []string{function},
-		},
-		{
-			name:    "a function by a partial ARN",
-			request: `{"functionName":"111122223333:function:hello"}`,
-			match:   []string{function},
-		},
-		{
-			name:    "a function by a partial ARN with an alias",
-			request: `{"functionName":"111122223333:function:hello:live"}`,
-			match:   []string{function},
-		},
-		{
-			name:    "a function by name and version",
-			request: `{"functionName":"hello:$LATEST"}`,
-			match:   []string{function},
-		},
-		{
-			name:    "a function whose name only starts the same",
-			request: `{"functionName":"hello-2","description":"replaces hello"}`,
-			arns:    []string{"arn:aws:lambda:us-west-2:111122223333:function:hello-2"},
-			not:     []string{function, permission, logGroup},
-		},
-		{
-			name:    "the same function name in another region",
-			region:  "us-east-1",
-			request: `{"functionName":"hello"}`,
-			not:     []string{function},
-		},
-		{
-			name:    "a permission, and its function",
-			request: `{"functionName":"hello","statementId":"url","action":"lambda:InvokeFunctionUrl"}`,
-			match:   []string{function, permission}, not: []string{permissionOn},
-		},
-		{
-			name:    "a permission on an alias",
-			request: `{"functionName":"hello","statementId":"url","qualifier":"live"}`,
-			match:   []string{function, permission, permissionOn},
-		},
-		{
-			name:    "a permission on an alias inside the function's name",
-			request: `{"functionName":"hello:live","statementId":"url"}`,
-			match:   []string{function, permission, permissionOn},
-		},
-		{
-			name:    "a role, where IAM records",
-			region:  "us-east-1",
-			request: `{"roleName":"deployer"}`,
-			match:   []string{role}, not: []string{attachment},
-		},
-		{
-			name:    "a role that a regional call mentions",
-			request: `{"role":"arn:aws:iam::111122223333:role/deployer"}`,
-			not:     []string{role},
-		},
-		{
-			name:    "a role's policy attachment, whose policy AWS owns",
-			region:  "us-east-1",
-			request: `{"roleName":"deployer","policyArn":"arn:aws:iam::aws:policy/ReadOnlyAccess"}`,
-			match:   []string{role, attachment},
-		},
-		{
-			name:    "a role with a path, by ARN",
-			region:  "us-east-1",
-			request: `{"resourceArn":"arn:aws:iam::111122223333:role/ci/deployer"}`,
-			match:   []string{role},
-		},
-		{
-			name:    "a parameter by name",
-			request: `{"name":"/app/db/host"}`,
-			match:   []string{parameter}, not: []string{flatParameter},
-		},
-		{
-			name:  "a parameter by ARN",
-			arns:  []string{"arn:aws:ssm:us-west-2:111122223333:parameter/app/db/host"},
-			match: []string{parameter, flatParameter},
-		},
-		{
-			name:  "a parameter without a path by ARN",
-			arns:  []string{"arn:aws:ssm:us-west-2:111122223333:parameter/host"},
-			match: []string{flatParameter}, not: []string{parameter},
-		},
-		{
-			name:    "a log group by the ARN that covers its streams",
-			request: `{"resourceArn":"arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/hello:*"}`,
-			match:   []string{logGroup},
-		},
-		{
-			name:    "a log group's path is not a function",
-			request: `{"logGroupName":"/aws/lambda/hello"}`,
-			match:   []string{logGroup}, not: []string{function},
-		},
-		{
-			name:    "a queue by URL, which holds its region and account",
-			request: `{"queueUrl":"https://sqs.us-west-2.amazonaws.com/111122223333/jobs","attributes":{"DelaySeconds":"5"}}`,
-			match:   []string{queue},
-		},
-		{
-			name:    "a queue's name in another region",
-			region:  "us-east-1",
-			request: `{"queueUrl":"https://sqs.us-east-1.amazonaws.com/111122223333/jobs"}`,
-			not:     []string{queue},
-		},
-		{
-			name:    "a topic by ARN, which holds its region and account",
-			request: `{"topicArn":"arn:aws:sns:us-west-2:111122223333:alerts"}`,
-			match:   []string{topic},
-		},
-		{
-			name:   "a record, with the zone and the name as Route 53 spells them",
-			region: "us-east-1",
-			request: `{"hostedZoneId":"/hostedzone/Z1EXAMPLE","changeBatch":{"changes":[
-				{"action":"UPSERT","resourceRecordSet":{"name":"WWW.example.com.","type":"A"}}]}}`,
-			match: []string{record}, not: []string{wildcard},
-		},
-		{
-			name:   "a wildcard record, escaped",
-			region: "us-east-1",
-			request: `{"hostedZoneId":"Z1EXAMPLE","changeBatch":{"changes":[
-				{"action":"UPSERT","resourceRecordSet":{"name":"\\052.example.com.","type":"A"}}]}}`,
-			match: []string{wildcard}, not: []string{record},
-		},
-		{
-			name:    "a record of another zone",
-			region:  "us-east-1",
-			request: `{"hostedZoneId":"Z2EXAMPLE","name":"www.example.com","type":"A"}`,
-			not:     []string{record},
-		},
-		{
-			name:    "a service by an ARN that also names its cluster",
-			request: `{"resourceArn":"arn:aws:ecs:us-west-2:111122223333:service/main/web"}`,
-			match:   []string{service},
-		},
-		{
-			name:    "a number",
-			request: `{"family":"web"}`, response: `{"taskDefinition":{"family":"web","revision":7.0}}`,
-			match: []string{taskDef}, not: []string{service},
-		},
-		{
-			name:    "a boolean",
-			request: `{"networkAclId":"acl-1","ruleNumber":100,"egress":false,"aclProtocol":"6"}`,
-			match:   []string{aclRule},
-		},
-		{
-			name:    "the other direction's rule",
-			request: `{"networkAclId":"acl-1","ruleNumber":100,"egress":true,"aclProtocol":"6"}`,
-			not:     []string{aclRule},
-		},
-		{
-			name:    "an ID in another case is another ID",
-			request: `{"groupId":"sg-0ab"}`,
-			not:     []string{group},
-		},
-		{
-			name:    "an identity that names nothing never matches",
-			request: `{"certificateIdentifier":"rds-ca","accountId":"111122223333","region":"us-west-2"}`,
-			not:     []string{certificate},
-		},
-		{
-			name:  "an ARN with no account",
-			arns:  []string{"arn:aws:s3:::assets"},
-			match: []string{bucketARN},
-		},
-		{
-			name: "null bodies", request: `null`, response: `null`,
-			not: []string{function, certificate},
-		},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			region := tt.region
-			if region == "" {
-				region = "us-west-2"
-			}
-			e := event(t, region, tt.request, tt.response, tt.arns...)
-			items := slices.Concat(tt.match, tt.not)
-			var got []string
-			for _, i := range match.NewIndex(items, match.Scope{}).Match(e) {
-				got = append(got, items[i])
-			}
-			if !slices.Equal(got, tt.match) {
-				t.Errorf("matched\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(tt.match, "\n"))
-			}
-		})
-	}
-}
-
-func TestRegion(t *testing.T) {
-	tests := []struct{ identity, partition, want string }{
-		{`{"account_id":"111122223333","region":"eu-west-1","id":"vpc-1"}`, "", "eu-west-1"},
-		{`{"arn":"arn:aws:sns:ap-southeast-2:111122223333:alerts"}`, "", "ap-southeast-2"},
-		{`{"arn":"arn:aws:sns:ap-southeast-2:111122223333:alerts","region":"us-west-2"}`, "", "us-west-2"},
-		{`{"url":"https://sqs.eu-west-1.amazonaws.com/111122223333/jobs"}`, "", "eu-west-1"},
-		{`{"url":"https://sqs.cn-northwest-1.amazonaws.com.cn/111122223333/jobs"}`, "", "cn-northwest-1"},
-		{`{"url":"https://us-gov-west-1.queue.amazonaws.com/111122223333/jobs"}`, "", "us-gov-west-1"},
-		{`{"url":"https://eu-west-1.example.com/111122223333/jobs"}`, "", "us-east-1"},
-		{`{"account_id":"111122223333","name":"deployer"}`, "", "us-east-1"},
-		{`{"account_id":"111122223333","name":"deployer"}`, match.PartitionGovCloud, "us-gov-west-1"},
-		{`{"account_id":"111122223333","name":"deployer"}`, match.PartitionChina, "cn-north-1"},
-		{`{"arn":"arn:aws-us-gov:iam::111122223333:policy/p"}`, "", "us-gov-west-1"},
-		{`{"arn":"arn:aws-cn:iam::111122223333:policy/p"}`, match.PartitionAWS, "cn-north-1"},
-		{`{"account_id":"111122223333","region":null,"name":"deployer"}`, "", "us-east-1"},
-	}
-	for _, tt := range tests {
-		got, err := match.Region(tt.identity, tt.partition)
-		if err != nil || got != tt.want {
-			t.Errorf("Region(%s, %q) = %q, %v, want %q", tt.identity, tt.partition, got, err, tt.want)
+		{"by name", "lambda", "UpdateFunctionCode20150331v2", west, `{"functionName":"hello"}`, []int{0, 15}},
+		{"another region", "lambda", "UpdateFunctionCode20150331v2", "eu-west-1", `{"functionName":"hello"}`, []int{4}},
+		{"a region with nothing", "lambda", "UpdateFunctionCode20150331v2", east, `{"functionName":"hello"}`, nil},
+		{"another name", "lambda", "UpdateFunctionCode20150331v2", west, `{"functionName":"hello2","description":"hello"}`, nil},
+		{"another type with the name", "ssm", "PutParameter", west, `{"name":"hello"}`, []int{6}},
+		{"a global service", "iam", "TagRole", east, `{"roleName":"hello"}`, []int{7}},
+		{"a permission, and not its function", "lambda", "AddPermission20150331v2", west, `{"functionName":"hello","statementId":"s3"}`, []int{1}},
+		{"a permission on an alias", "lambda", "RemovePermission20150331v2", west, `{"functionName":"hello:live","statementId":"s3"}`, []int{2}},
+		{"what goes with a function", "lambda", "DeleteFunction20150331", west, `{"functionName":"hello"}`, []int{0, 1, 2, 3, 14, 15}},
+		{"what goes with a version", "lambda", "DeleteFunction20150331", west, `{"functionName":"hello","qualifier":"live"}`, []int{0, 2, 15}},
+		{"types that share an identity", "s3", "PutBucketVersioning", west, `{"bucketName":"b"}`, []int{8}},
+		{"a type that the call does not write", "s3", "PutBucketVersioning", west, `{"bucketName":"c"}`, nil},
+		{"an identity that is an ARN", "iam", "DeleteServiceLinkedRole", east, `{"roleName":"AWSServiceRoleForECS"}`, []int{10}},
+		{"an ARN that the call does not have", "logs", "PutTransformer", west, `{"logGroupIdentifier":"g"}`, []int{11}},
+		{"one in each account", "iam", "EnableOutboundWebIdentityFederation", east, `null`, []int{12}},
+		{"a number", "lambda", "DeleteLayerVersion20181031", west, `{"layerName":"deps","versionNumber":4}`, []int{13}},
+		{"a function given by ARN in the configuration", "lambda", "UpdateAlias20150331", west, `{"functionName":"hello","name":"live"}`, []int{14}},
+	} {
+		if got := matches(ix, wrote(t, tt.source, tt.call, tt.region, tt.request)); !slices.Equal(got, tt.want) {
+			t.Errorf("%s: matched %v, want %v", tt.name, got, tt.want)
 		}
 	}
-	for _, bad := range []string{"", "null", "[]", `"x"`} {
-		if got, err := match.Region(bad, ""); err == nil {
-			t.Errorf("Region(%q) = %q, want an error", bad, got)
-		}
-	}
-}
-
-// The region of one item can tell the partition of those that name none.
-func TestPartitionOfTheWatchSet(t *testing.T) {
-	ix := match.NewIndex([]string{
-		`{"account_id":"111122223333","name":"deployer"}`,
-		`{"account_id":"111122223333","region":"us-gov-east-1","id":"vpc-1"}`,
-	}, match.Scope{})
-	if got := ix.Regions(); !slices.Equal(got, []string{"us-gov-east-1", "us-gov-west-1"}) {
+	if got := ix.Regions(); !slices.Equal(got, []string{"eu-west-1", east, west}) {
 		t.Errorf("regions %v", got)
 	}
 }
 
-func TestAccountOfAnIdentityWithoutOne(t *testing.T) {
-	ix := match.NewIndex([]string{
-		`{"arn":"arn:aws:sns:us-west-2:111122223333:alerts"}`,
-		`{"arn":"arn:aws:sns:us-west-2:444455556666:alerts"}`,
-		`{"queue_url":"https://sqs.us-west-2.amazonaws.com/444455556666/jobs"}`,
-		`{"target":"arn:aws:sns:us-west-2:111122223333:alerts","via":"arn:aws:sns:us-west-2:444455556666:alerts"}`,
-	}, match.Scope{})
-	e := event(t, "us-west-2", `{"a":"arn:aws:sns:us-west-2:111122223333:alerts","b":"arn:aws:sns:us-west-2:444455556666:alerts",
-		"c":"https://sqs.us-west-2.amazonaws.com/444455556666/jobs"}`, "")
-	// The last names two accounts, so either may be its own.
-	if got := ix.Match(e); !slices.Equal(got, []int{0, 3}) {
+func TestUncovered(t *testing.T) {
+	items := []match.Item{
+		item(`{"account_id":"111122223333","region":"us-west-2","id":"vpc-1"}`, "aws_vpc"),
+		item(`{"account_id":"444455556666","region":"ap-south-1","function_name":"hello"}`, "aws_lambda_function"),
+		item(`{"arn":"arn:aws:iam::444455556666:policy/p"}`, "aws_iam_policy"),
+		item(`[]`, "aws_iam_policy"),
+		item(`{"account_id":"111122223333","function_name":"hello"}`, "aws_lambda_function"),
+		item(`{"account_id":"111122223333","region":"us-west-2","function_name":"hello"}`),
+		item(`{"account_id":"111122223333","region":"us-west-2","bucket":"b","key":"k"}`, "aws_s3_object"),
+		// Watched for the one type all the same.
+		item(`{"account_id":"111122223333","region":"us-west-2","bucket":"b"}`, "aws_s3_bucket", "aws_s3_bucket_new"),
+		item(`{"account_id":"111122223333","name":"deployer"}`, "aws_iam_role"),
+	}
+	ix := match.NewIndex(service.Default, items, match.Scope{Account: account, Partition: "aws-us-gov"})
+	for i, want := range []string{
+		"no rule for aws_vpc", match.ReasonOtherAccount, match.ReasonOtherAccount, match.ReasonNotObject, match.ReasonNoRegion, match.ReasonNoTypes,
+		"no rule for aws_s3_object: CloudTrail's event history has no calls on objects", "no rule for aws_s3_bucket_new", "",
+	} {
+		if got := ix.Uncovered(i); got != want {
+			t.Errorf("item %d: %q, want %q", i, got, want)
+		}
+	}
+	if got := matches(ix, wrote(t, "s3", "PutBucketTagging", west, `{"bucketName":"b"}`)); !slices.Equal(got, []int{7}) {
 		t.Errorf("matched %v", got)
 	}
-}
-
-func TestUnmatchable(t *testing.T) {
-	ix := match.NewIndex([]string{
-		`{"account_id":"111122223333","region":"eu-west-1"}`,
-		`not json`,
-		`{"account_id":"111122223333","region":"us-west-2","id":"vpc-1"}`,
-		`{"account_id":"111122223333","region":"eu-west-1","name":"","path":null}`,
-	}, match.Scope{})
-	for i, want := range []string{match.ReasonNoValues, match.ReasonNotObject, "", match.ReasonNoValues} {
-		if got := ix.Unmatchable(i); got != want {
-			t.Errorf("item %d: %q, want %q", i, got, want)
-		}
-	}
-	// No event can match in eu-west-1, so it is not worth tailing.
-	if got := ix.Regions(); !slices.Equal(got, []string{"us-west-2"}) {
-		t.Errorf("regions %v", got)
-	}
-	if got := ix.Region(0); got != "eu-west-1" {
-		t.Errorf("region of item 0: %q", got)
-	}
-}
-
-func TestScope(t *testing.T) {
-	ix := match.NewIndex([]string{
-		`{"account_id":"444455556666","region":"eu-west-1","id":"vpc-1"}`,
-		`{"arn":"arn:aws:sns:eu-west-1:444455556666:alerts"}`,
-		`{"account_id":"111122223333","name":"deployer"}`,
-		`{"arn":"arn:aws:s3:::assets"}`,
-	}, match.Scope{Account: "111122223333", Partition: match.PartitionGovCloud})
-	for i, want := range []string{match.ReasonOtherAccount, match.ReasonOtherAccount, "", ""} {
-		if got := ix.Unmatchable(i); got != want {
-			t.Errorf("item %d: %q, want %q", i, got, want)
-		}
-	}
-	if got := ix.Regions(); !slices.Equal(got, []string{"us-east-1", "us-gov-west-1"}) {
+	// Regions where nothing can match are not worth reading.
+	if got := ix.Regions(); !slices.Equal(got, []string{"us-gov-west-1", west}) {
 		t.Errorf("regions %v", got)
 	}
 }
 
-func TestValuesPrintNoContent(t *testing.T) {
-	e := event(t, "us-west-2", `{"password":"hunter2"}`, "")
-	for _, s := range []string{fmt.Sprint(e), fmt.Sprintf("%+v", e), fmt.Sprintf("%#v", e)} {
-		if strings.Contains(s, "hunter2") {
-			t.Errorf("printed %s", s)
+// One identity that names a region tells the partition of those that do not.
+func TestPartition(t *testing.T) {
+	role := item(`{"account_id":"111122223333","name":"deployer"}`, "aws_iam_role")
+	for identity, want := range map[string]string{
+		`{"region":"us-gov-east-1","id":"x"}`:                        "us-gov-west-1",
+		`{"region":"cn-northwest-1","id":"x"}`:                       "cn-north-1",
+		`{"region":"eu-west-1","id":"x"}`:                            "us-east-1",
+		`{"arn":"arn:aws-us-gov:iam::111122223333:policy/p"}`:        "us-gov-west-1",
+		`{"account_id":"111122223333","name":"another","path":null}`: "us-east-1",
+	} {
+		ix := match.NewIndex(service.Default, []match.Item{role, item(identity, "aws_vpc")}, match.Scope{})
+		if got := ix.Region(0); got != want {
+			t.Errorf("with %s: %s, want %s", identity, got, want)
 		}
 	}
-	_, err := match.NewValues(json.RawMessage(`{"password":"hunter2`), nil, nil)
-	if err == nil || strings.Contains(err.Error(), "hunter2") {
-		t.Errorf("error %v", err)
+}
+
+func TestTyped(t *testing.T) {
+	old := item(`{"account_id":"111122223333","name":"deployer"}`)
+	if match.NewIndex(service.Default, []match.Item{old}, match.Scope{}).Typed() {
+		t.Error("an item without types counts")
+	}
+	if !match.NewIndex(service.Default, []match.Item{old, item(`{}`, "aws_vpc")}, match.Scope{}).Typed() {
+		t.Error("one item with types does not count")
 	}
 }
 
-// An event of CloudTrail's largest size, made of nothing but separators.
-func TestLargeEventIsBounded(t *testing.T) {
-	long := `"` + strings.Repeat("/:", 1000) + `"`
-	parts := make([]string, 0, 128)
-	for i := range 128 {
-		parts = append(parts, fmt.Sprintf(`"arn:aws:x:::%d%s`, i, long[1:]))
-	}
-	start := time.Now()
-	e := event(t, "us-west-2", `[`+strings.Join(parts, ",")+`,"last"]`, "")
-	if n := e.Values.Len(); n > 128*4*64 {
-		t.Errorf("%d values", n)
-	}
-	if d := time.Since(start); d > 5*time.Second {
-		t.Errorf("took %v", d)
-	}
-	if got := match.NewIndex([]string{`{"region":"us-west-2","id":"last"}`}, match.Scope{}).Match(e); len(got) != 1 {
-		t.Error("the last value of a large event was not found")
-	}
-}
-
-// watchSet is n items of the kinds and proportions of a large fleet, in five
-// regions.
-func watchSet(n int) []string {
-	regions := []string{"us-east-1", "us-east-2", "us-west-2", "eu-west-1", "eu-central-1"}
-	out := make([]string, 0, n)
+// watchSet is n items of a large fleet, in five regions.
+func watchSet(n int) []match.Item {
+	regions := []string{east, "us-east-2", west, "eu-west-1", "eu-central-1"}
+	out := make([]match.Item, 0, n)
 	for i := 0; len(out) < n; i++ {
 		at := fmt.Sprintf(`"account_id":"111122223333","region":"%s"`, regions[i%len(regions)])
 		out = append(out,
-			fmt.Sprintf(`{%s,"function_name":"fn-%d"}`, at, i),
-			// Every one of these shares its statement, as a module's would.
-			fmt.Sprintf(`{%s,"function_name":"fn-%d","statement_id":"AllowPublicFunctionUrl","qualifier":null}`, at, i),
-			fmt.Sprintf(`{%s,"name":"/aws/lambda/fn-%d"}`, at, i),
-			fmt.Sprintf(`{"account_id":"111122223333","role":"role-%d","policy_arn":"arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"}`, i),
-			fmt.Sprintf(`{"account_id":"111122223333","zone_id":"Z1EXAMPLE","name":"h%d.example.com","type":"A","set_identifier":null}`, i),
+			item(fmt.Sprintf(`{%s,"function_name":"fn-%d"}`, at, i), "aws_lambda_function"),
+			// Every one of these has the same statement, as a module's would.
+			item(fmt.Sprintf(`{%s,"function_name":"fn-%d","statement_id":"AllowPublicFunctionUrl","qualifier":null}`, at, i), "aws_lambda_permission"),
+			item(fmt.Sprintf(`{%s,"name":"/aws/lambda/fn-%d"}`, at, i), "aws_cloudwatch_log_group"),
+			item(fmt.Sprintf(`{"account_id":"111122223333","role":"role-%d","policy_arn":"arn:aws:iam::aws:policy/ReadOnlyAccess"}`, i), "aws_iam_role_policy_attachment"),
+			item(fmt.Sprintf(`{"account_id":"111122223333","name":"role-%d"}`, i), "aws_iam_role"),
 		)
 	}
 	return out[:n]
@@ -397,56 +173,23 @@ func BenchmarkNewIndex50k(b *testing.B) {
 	items := watchSet(50_000)
 	b.ReportAllocs()
 	for b.Loop() {
-		match.NewIndex(items, match.Scope{})
+		match.NewIndex(service.Default, items, match.Scope{})
 	}
 }
 
-// The fixtures' events in turn, their values already taken, against 50,000
-// items.
+// From a decoded event to the items, in 50,000.
 func BenchmarkMatch50k(b *testing.B) {
-	ix := match.NewIndex(watchSet(50_000), match.Scope{})
-	f := loadFixtures(b)
-	b.ReportAllocs()
-	i := 0
-	for b.Loop() {
-		ix.Match(f.events[i%len(f.events)].Event)
-		i++
-	}
-}
-
-// One event that matches a function and its permission, from its JSON on.
-func BenchmarkValuesAndMatch50k(b *testing.B) {
-	ix := match.NewIndex(watchSet(50_000), match.Scope{})
-	request := json.RawMessage(`{"functionName":"fn-4242","statementId":"AllowPublicFunctionUrl"}`)
-	b.ReportAllocs()
-	for b.Loop() {
-		v, err := match.NewValues(request, nil, []string{"arn:aws:lambda:us-west-2:111122223333:function:fn-4242"})
-		if err != nil {
-			b.Fatal(err)
-		}
-		if n := len(ix.Match(match.Event{Account: "111122223333", Region: "us-west-2", Values: v})); n != 2 {
-			b.Fatalf("%d matches", n)
-		}
-	}
-}
-
-// The largest real event of the fixtures, which launched an instance.
-func BenchmarkValuesRunInstances(b *testing.B) {
-	var records []struct {
-		EventName                           string
-		RequestParameters, ResponseElements json.RawMessage
-	}
-	readJSON(b, "../testdata/events.json", &records)
-	i := slices.IndexFunc(records, func(r struct {
-		EventName                           string
-		RequestParameters, ResponseElements json.RawMessage
-	}) bool {
-		return r.EventName == "RunInstances"
-	})
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := match.NewValues(records[i].RequestParameters, records[i].ResponseElements, nil); err != nil {
-			b.Fatal(err)
-		}
+	ix := match.NewIndex(service.Default, watchSet(50_000), match.Scope{})
+	for name, e := range map[string]trail.Event{
+		"exact":     wrote(b, "lambda", "RemovePermission20150331v2", west, `{"functionName":"fn-4242","statementId":"AllowPublicFunctionUrl"}`),
+		"goes with": wrote(b, "lambda", "DeleteFunction20150331", west, `{"functionName":"fn-4242"}`),
+		"unmatched": wrote(b, "lambda", "UpdateFunctionCode20150331v2", west, `{"functionName":"elsewhere"}`),
+	} {
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				matches(ix, e)
+			}
+		})
 	}
 }

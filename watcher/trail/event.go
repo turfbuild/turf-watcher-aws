@@ -1,19 +1,16 @@
 package trail
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
-
-	"github.com/turfbuild/turf-watcher-aws/watcher/match"
 )
 
-// Event is one successful write that CloudTrail recorded. It keeps what
-// matching and reporting need and nothing else of the record.
+// Event is one successful write that CloudTrail recorded.
 type Event struct {
 	ID string
 	// Time is when the call was made. CloudTrail records whole seconds.
@@ -22,13 +19,42 @@ type Event struct {
 	// UpdateFunctionConfiguration20150331v2.
 	Source, Name string
 	Caller       Caller
-	// Event has the account, the region and the values to match. The values
-	// come from the call's bodies: drop the event once it is matched, and log
-	// nothing from them. They print as a count.
-	match.Event
+	// Account and Region are where the call was recorded.
+	Account, Region string
+	// Request and Response are the call's bodies. Drop the event once they were
+	// read, and log nothing from them.
+	Request, Response Body
 }
 
-// LogValue leaves the values out.
+// Body is the request or the response of a call, decoded. It is content, so it
+// does not print itself.
+type Body struct{ value any }
+
+// Value is the decoded JSON, with numbers as json.Number. It is nil when the
+// record has none.
+func (b Body) Value() any { return b.value }
+
+// String names no content.
+func (b Body) String() string { return "(not shown)" }
+
+// GoString names no content.
+func (b Body) GoString() string { return b.String() }
+
+func decodeBody(raw json.RawMessage) (Body, error) {
+	if len(raw) == 0 {
+		return Body{}, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var b Body
+	if err := dec.Decode(&b.value); err != nil {
+		// The decoder's error can quote the body, so it is not passed on.
+		return Body{}, fmt.Errorf("a body of %d bytes is not JSON", len(raw))
+	}
+	return b, nil
+}
+
+// LogValue leaves the bodies out.
 func (e Event) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("id", e.ID),
@@ -81,13 +107,10 @@ type record struct {
 	RecipientAccountID string `json:"recipientAccountId"`
 	ReadOnly           any    `json:"readOnly"`
 	ErrorCode          string `json:"errorCode"`
-	UserAgent          string `json:"userAgent"`
-	SourceIPAddress    string `json:"sourceIPAddress"`
 
 	UserIdentity struct {
 		ARN            string `json:"arn"`
 		AccountID      string `json:"accountId"`
-		Type           string `json:"type"`
 		InvokedBy      string `json:"invokedBy"`
 		SessionContext struct {
 			SessionIssuer struct {
@@ -102,9 +125,6 @@ type record struct {
 
 	RequestParameters json.RawMessage `json:"requestParameters"`
 	ResponseElements  json.RawMessage `json:"responseElements"`
-	Resources         []struct {
-		ARN string `json:"ARN"`
-	} `json:"resources"`
 }
 
 // decodeRecord keeps the decoder's error to itself: it can quote the body.
@@ -121,11 +141,11 @@ func decodeRecord(body string) (record, error) {
 }
 
 func (r *record) event() (Event, error) {
-	arns := make([]string, 0, len(r.Resources))
-	for _, res := range r.Resources {
-		arns = append(arns, res.ARN)
+	request, err := decodeBody(r.RequestParameters)
+	if err != nil {
+		return Event{}, err
 	}
-	values, err := match.NewValues(r.RequestParameters, r.ResponseElements, arns)
+	response, err := decodeBody(r.ResponseElements)
 	if err != nil {
 		return Event{}, err
 	}
@@ -147,63 +167,15 @@ func (r *record) event() (Event, error) {
 			FederatedProvider: r.UserIdentity.SessionContext.WebIDFederationData.FederatedProvider,
 			InvokedBy:         r.UserIdentity.InvokedBy,
 		},
-		Event: match.Event{Account: account, Region: r.AWSRegion, Values: values},
+		Account:  account,
+		Region:   r.AWSRegion,
+		Request:  request,
+		Response: response,
 	}
 	if issuer := r.UserIdentity.SessionContext.SessionIssuer; issuer.Type == "Role" {
 		e.Caller.Role = issuer.ARN
 	}
 	return e, nil
-}
-
-// byService reports whether an AWS service made the call, for itself or on
-// somebody's behalf. Most such calls say so in invokedBy. Some carry only the
-// service's source address or the user agent of AWS's own code: Lambda retires
-// a grant as the function's role, with neither a principal of its own nor
-// invokedBy.
-func (r *record) byService() bool {
-	return r.UserIdentity.InvokedBy != "" ||
-		r.UserIdentity.Type == "AWSService" ||
-		r.SourceIPAddress == "AWS Internal" ||
-		strings.HasSuffix(r.SourceIPAddress, ".amazonaws.com") ||
-		strings.HasPrefix(r.UserAgent, "aws-internal/")
-}
-
-// Ignore is a call that is dropped because it changes nothing that a
-// configuration holds.
-type Ignore struct {
-	// Source and Name are the call's eventSource and eventName, exactly.
-	Source, Name string
-	// OnlyByService limits the rule to calls that an AWS service made.
-	OnlyByService bool
-	// Reason says why, for a reader of the list.
-	Reason string
-}
-
-// DefaultIgnore is the list that a Tail uses when it is given none. It is
-// short on purpose: a call that might change something stays in.
-func DefaultIgnore() []Ignore {
-	return []Ignore{
-		{
-			Source: "logs.amazonaws.com", Name: "CreateLogStream",
-			Reason: "every cold start of a function creates one, and it would match the log group each time",
-		},
-		{
-			Source: "kms.amazonaws.com", Name: "CreateGrant", OnlyByService: true,
-			Reason: "services create short-lived grants to use a key, and they would match the key",
-		},
-		{
-			Source: "kms.amazonaws.com", Name: "RetireGrant", OnlyByService: true,
-			Reason: "services retire the grants they created",
-		},
-		{
-			Source: "ssm.amazonaws.com", Name: "RegisterManagedInstance",
-			Reason: "the agent on an instance registers itself, and it would match the instance",
-		},
-		{
-			Source: "ec2.amazonaws.com", Name: "SharedSnapshotVolumeCreated",
-			Reason: "it tells a shared snapshot's owner of a volume made from it, which changes nothing of the owner's",
-		},
-	}
 }
 
 // Drop says why an event was not delivered.
@@ -212,21 +184,20 @@ type Drop string
 const (
 	// Failed: the call was refused or failed, and so changed nothing.
 	Failed Drop = "failed"
-	// Ignored: a read, something that is not a call, or a call on the ignore
-	// list.
+	// Ignored: a read, or something that is not a call.
 	Ignored Drop = "ignored"
 	// Unreadable: the record could not be decoded.
 	Unreadable Drop = "unreadable"
 )
 
-// drop answers why a record changes nothing and is dropped before delivery,
-// or "".
+// drop answers why a record is dropped before delivery, or "": it is no
+// successful write. Whether a write matters is for the rules to say.
 //
 // Events of type AwsServiceEvent stay in. A service acting by itself does
-// change managed objects: the deletion of a VPC takes its default security
-// group and main route table with it, and only such an event names them. An
-// event type that is not known here stays in as well.
-func (r *record) drop(ignore []Ignore) Drop {
+// change objects: the deletion of a VPC takes its default security group and
+// main route table with it, and only such an event names them. An event type
+// that is not known here stays in as well.
+func (r *record) drop() Drop {
 	if r.ErrorCode != "" {
 		return Failed
 	}
@@ -240,10 +211,14 @@ func (r *record) drop(ignore []Ignore) Drop {
 	if r.EventSource == "signin.amazonaws.com" {
 		return Ignored
 	}
-	if slices.ContainsFunc(ignore, func(i Ignore) bool {
-		return i.Source == r.EventSource && i.Name == r.EventName && (!i.OnlyByService || r.byService())
-	}) {
-		return Ignored
-	}
 	return ""
+}
+
+// Decode reads one CloudTrail record, whether or not a Tail would deliver it.
+func Decode(record string) (Event, error) {
+	r, err := decodeRecord(record)
+	if err != nil {
+		return Event{}, err
+	}
+	return r.event()
 }

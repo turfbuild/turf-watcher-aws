@@ -61,8 +61,12 @@ type Config struct {
 	Dropped func(region string, why Drop)
 
 	// Lookback is how far back a region is read when it is first tailed.
-	// Default 1 h, at most 90 days.
+	// Default 1 h.
 	Lookback time.Duration
+	// MaxReplay bounds how far back anything is read: after a Rewind, or when a
+	// region could not be read for long. What is older is left out, with a
+	// warning. Default 24 h, at least Lookback and at most 90 days.
+	MaxReplay time.Duration
 	// PollInterval is the time between polls for new events. Default 15 s.
 	PollInterval time.Duration
 	// RereadInterval is the time between re-reads for late events. Default
@@ -85,9 +89,6 @@ type Config struct {
 	// up to date. Default 1 min. It must leave room for two polls.
 	StaleAfter time.Duration
 
-	// Ignore lists the calls to drop. Nil means DefaultIgnore. An empty list
-	// drops none.
-	Ignore []Ignore
 	// Logger defaults to slog's. No request or response body is logged.
 	Logger *slog.Logger
 }
@@ -102,6 +103,7 @@ func (c *Config) setDefaults() error {
 		def   time.Duration
 	}{
 		{"Lookback", &c.Lookback, time.Hour},
+		{"MaxReplay", &c.MaxReplay, max(24*time.Hour, c.Lookback)},
 		{"PollInterval", &c.PollInterval, 15 * time.Second},
 		{"RereadInterval", &c.RereadInterval, 5 * time.Minute},
 		{"RereadWindow", &c.RereadWindow, 15 * time.Minute},
@@ -119,17 +121,16 @@ func (c *Config) setDefaults() error {
 		}
 	}
 	switch {
-	case c.Lookback > maxHistory:
-		return errors.New("trail: Lookback is more than 90 days")
+	case c.MaxReplay > maxHistory:
+		return errors.New("trail: MaxReplay is more than 90 days")
+	case c.MaxReplay < c.Lookback:
+		return errors.New("trail: MaxReplay is less than Lookback")
 	case c.RereadWindow <= c.RereadInterval:
 		return errors.New("trail: RereadWindow must be more than RereadInterval, or late events are lost")
 	case c.StaleAfter < 2*c.PollInterval:
 		return errors.New("trail: StaleAfter must be at least twice PollInterval")
 	case c.MaxBackoff < c.MinBackoff:
 		return errors.New("trail: MaxBackoff is less than MinBackoff")
-	}
-	if c.Ignore == nil {
-		c.Ignore = DefaultIgnore()
 	}
 	if c.Logger == nil {
 		c.Logger = slog.Default()
@@ -220,9 +221,8 @@ func (t *Tail) SetRegions(names []string) {
 }
 
 // Rewind reads a region again from a time, and delivers the events since then
-// again. It is for a caller that may have lost what was delivered. Event
-// history ends 90 days back, and a rewind to before that starts there. It
-// reports whether the region is tailed.
+// again. It is for a caller that may have lost what was delivered. It goes
+// no further back than MaxReplay. It reports whether the region is tailed.
 func (t *Tail) Rewind(region string, to time.Time) bool {
 	t.mu.Lock()
 	r, ok := t.regions[region]

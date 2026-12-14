@@ -1,0 +1,215 @@
+package service
+
+import (
+	"encoding/json"
+	"strconv"
+	"strings"
+)
+
+// values answers what the first place that has a value has there, in its format.
+// there says whether any place had one, even in a format for something else.
+func values(root map[string]any, from []From) (out []string, there bool) {
+	for _, f := range from {
+		raw, ok := at(root, f.Path)
+		there = there || ok
+		for _, s := range raw {
+			if s = f.Format.read(s); s != "" {
+				out = append(out, s)
+			}
+		}
+		if len(out) > 0 {
+			return out, true
+		}
+	}
+	return nil, there
+}
+
+// at answers the scalars at a path, as text, and whether there is one.
+func at(root map[string]any, path string) ([]string, bool) {
+	found := []any{root}
+	for step := range strings.SplitSeq(path, ".") {
+		name, each := strings.CutSuffix(step, "[]")
+		var next []any
+		for _, x := range found {
+			object, _ := x.(map[string]any)
+			v := member(object, name)
+			if !each {
+				next = append(next, v)
+				continue
+			}
+			list, _ := v.([]any)
+			next = append(next, list...)
+		}
+		found = next
+	}
+	var out []string
+	for _, x := range found {
+		if s := scalar(x); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, len(out) > 0
+}
+
+// member is an object's member by name, in any letter case.
+func member(object map[string]any, name string) any {
+	if v, ok := object[name]; ok {
+		return v
+	}
+	for k, v := range object {
+		if strings.EqualFold(k, name) {
+			return v
+		}
+	}
+	return nil
+}
+
+// scalar is the text of a string, number or boolean, and "" for anything else.
+func scalar(x any) string {
+	switch x := x.(type) {
+	case string:
+		return x
+	case json.Number:
+		return x.String()
+	case bool:
+		return strconv.FormatBool(x)
+	}
+	return ""
+}
+
+// Format names a spelling that AWS documents, and reads one attribute out of
+// it. A value that is something else reads as "".
+type Format string
+
+const (
+	// FunctionName is a Lambda function's name, from any form that the API
+	// takes as FunctionName: the name, its ARN, or the ARN from the account on,
+	// each with or without a qualifier.
+	FunctionName Format = "FunctionName"
+	// FunctionQualifier is the qualifier in the same forms: a version or an
+	// alias.
+	FunctionQualifier Format = "FunctionQualifier"
+	// FunctionNameOfARN is the function in a Lambda resource's ARN, if it is
+	// one's.
+	FunctionNameOfARN Format = "FunctionNameOfARN"
+	// EventSourceMappingOfARN, CapacityProviderOfARN and so on are the name or
+	// ID in the ARN of that kind of object.
+	EventSourceMappingOfARN  Format = "EventSourceMappingOfARN"
+	CapacityProviderOfARN    Format = "CapacityProviderOfARN"
+	LogGroupOfARN            Format = "LogGroupOfARN"
+	LogDestinationOfARN      Format = "LogDestinationOfARN"
+	DeliveryOfARN            Format = "DeliveryOfARN"
+	DeliverySourceOfARN      Format = "DeliverySourceOfARN"
+	DeliveryDestinationOfARN Format = "DeliveryDestinationOfARN"
+	BucketOfARN              Format = "BucketOfARN"
+	// LayerName, CapacityProvider and LogGroup are the name, from the name or
+	// the ARN, where the API takes either.
+	LayerName        Format = "LayerName"
+	CapacityProvider Format = "CapacityProvider"
+	LogGroup         Format = "LogGroup"
+	// AnomalyDetectorARN is an ARN, if it is an anomaly detector's.
+	AnomalyDetectorARN Format = "AnomalyDetectorARN"
+	// RoleOfARN is the name at the end of an IAM role's ARN. A role's name is
+	// unique in its account, whatever its path.
+	RoleOfARN Format = "RoleOfARN"
+	// ServiceSetting is the ID of a Systems Manager service setting, such as
+	// /ssm/parameter-store/high-throughput-enabled, from the ID or the ARN.
+	ServiceSetting Format = "ServiceSetting"
+	// PatchBaseline is a patch baseline's ID, from the ID or the ARN, which is
+	// how the baselines that AWS owns are given.
+	PatchBaseline Format = "PatchBaseline"
+)
+
+var formats = map[Format]func(string) string{
+	FunctionName:      func(s string) string { name, _ := function(s); return name },
+	FunctionQualifier: func(s string) string { _, qualifier := function(s); return qualifier },
+	FunctionNameOfARN: func(s string) string { return upTo(ofARN(s, "lambda", "function:"), ":") },
+
+	EventSourceMappingOfARN:  func(s string) string { return ofARN(s, "lambda", "event-source-mapping:") },
+	CapacityProviderOfARN:    func(s string) string { return ofARN(s, "lambda", "capacity-provider:") },
+	LogGroupOfARN:            func(s string) string { return upTo(ofARN(s, "logs", "log-group:"), ":") },
+	LogDestinationOfARN:      func(s string) string { return ofARN(s, "logs", "destination:") },
+	DeliveryOfARN:            func(s string) string { return ofARN(s, "logs", "delivery:") },
+	DeliverySourceOfARN:      func(s string) string { return ofARN(s, "logs", "delivery-source:") },
+	DeliveryDestinationOfARN: func(s string) string { return ofARN(s, "logs", "delivery-destination:") },
+	// arn:aws:s3:::bucket. S3's other ARNs name a region and an account.
+	BucketOfARN: func(s string) string {
+		if p := strings.Split(s, ":"); len(p) == 6 && p[3] == "" && p[4] == "" {
+			return upTo(ofARN(s, "s3", ""), "/")
+		}
+		return ""
+	},
+
+	LayerName:        func(s string) string { return upTo(nameOrARN(s, "lambda", "layer:"), ":") },
+	CapacityProvider: func(s string) string { return nameOrARN(s, "lambda", "capacity-provider:") },
+	LogGroup:         func(s string) string { return upTo(nameOrARN(s, "logs", "log-group:"), ":") },
+	PatchBaseline:    func(s string) string { return nameOrARN(s, "ssm", "patchbaseline/") },
+
+	AnomalyDetectorARN: func(s string) string {
+		if ofARN(s, "logs", "anomaly-detector:") == "" {
+			return ""
+		}
+		return s
+	},
+	RoleOfARN: func(s string) string {
+		path := ofARN(s, "iam", "role/")
+		return path[strings.LastIndexByte(path, '/')+1:]
+	},
+	ServiceSetting: func(s string) string {
+		if id := ofARN(s, "ssm", "servicesetting/"); id != "" {
+			return "/" + id
+		}
+		if isARN(s) {
+			return ""
+		}
+		return s
+	},
+}
+
+func (f Format) read(s string) string {
+	if f == "" {
+		return s
+	}
+	return formats[f](s)
+}
+
+// function splits my-function:v1,
+// arn:aws:lambda:us-west-2:111122223333:function:my-function:v1 and
+// 111122223333:function:my-function:v1.
+func function(s string) (name, qualifier string) {
+	if isARN(s) {
+		s = ofARN(s, "lambda", "function:")
+	} else if account, rest, ok := strings.Cut(s, ":function:"); ok && len(account) == 12 && digits(account) {
+		s = rest
+	}
+	name, qualifier, _ = strings.Cut(s, ":")
+	return name, qualifier
+}
+
+func isARN(s string) bool { return strings.HasPrefix(s, "arn:") }
+
+// ofARN is what follows a prefix in the resource part of a service's ARN,
+// arn:partition:service:region:account:resource, or "" for any other ARN.
+func ofARN(s, service, prefix string) string {
+	p := strings.SplitN(s, ":", 6)
+	if len(p) < 6 || p[0] != "arn" || p[2] != service {
+		return ""
+	}
+	name, ok := strings.CutPrefix(p[5], prefix)
+	if !ok {
+		return ""
+	}
+	return name
+}
+
+func nameOrARN(s, service, prefix string) string {
+	if isARN(s) {
+		return ofARN(s, service, prefix)
+	}
+	return s
+}
+
+func upTo(s, separator string) string {
+	s, _, _ = strings.Cut(s, separator)
+	return s
+}

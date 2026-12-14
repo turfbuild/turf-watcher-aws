@@ -208,6 +208,27 @@ func TestDeniedRegion(t *testing.T) {
 	})
 }
 
+// What is unread for longer than MaxReplay is left out, with one warning.
+func TestMaxReplay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		var log bytes.Buffer
+		_, got := startTail(t, Config{MaxReplay: 6 * time.Hour, Logger: slog.New(slog.NewTextHandler(&log, nil))}, []string{west}, f)
+		time.Sleep(time.Minute)
+		f.setFail(func(int) error { return apiError("AccessDeniedException") })
+		f.add("lost", time.Now().Add(time.Hour), 0)
+		f.add("kept", time.Now().Add(6*time.Hour), 0)
+		time.Sleep(10 * time.Hour)
+		f.setFail(nil)
+		time.Sleep(5 * time.Minute)
+		got.onlyOnce(t, []string{"kept"})
+		synctest.Wait()
+		if n := strings.Count(log.String(), "as far back as it is unread"); n != 1 {
+			t.Errorf("%d warnings", n)
+		}
+	})
+}
+
 func TestRegionSetChanges(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		w, e := &fakeTrail{tb: t, region: west}, &fakeTrail{tb: t, region: east}
@@ -298,7 +319,7 @@ func TestRewind(t *testing.T) {
 			t.Error("still behind after the rewind was read")
 		}
 
-		// Further back than the start, and past the end of the history.
+		// Further back than the start, and than it may go.
 		tail.Rewind(west, now.Add(-365*24*time.Hour))
 		time.Sleep(5 * time.Second)
 		for id, want := range map[string]int{"m70": 1, "m50": 2, "m20": 3, "m5": 3} {
@@ -475,7 +496,8 @@ func TestNewChecksItsConfig(t *testing.T) {
 		"no client":                   func(c *Config) { c.Client = nil },
 		"no deliver":                  func(c *Config) { c.Deliver = nil },
 		"negative":                    func(c *Config) { c.PollInterval = -1 },
-		"lookback past the history":   func(c *Config) { c.Lookback = 91 * 24 * time.Hour },
+		"replay past the history":     func(c *Config) { c.MaxReplay = 91 * 24 * time.Hour },
+		"replay less than lookback":   func(c *Config) { c.MaxReplay = time.Minute },
 		"window within its interval":  func(c *Config) { c.RereadWindow = c.RereadInterval + 5*time.Minute },
 		"stale before the next poll":  func(c *Config) { c.StaleAfter = 20 * time.Second },
 		"backoff bounds out of order": func(c *Config) { c.MaxBackoff = time.Second },
@@ -530,7 +552,7 @@ func TestGapsMerge(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		now := time.Now()
 		ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
-		cfg := Config{Client: func(string) LookupAPI { return nil }}
+		cfg := Config{Client: func(string) LookupAPI { return nil }, MaxReplay: 24 * time.Hour}
 		r := newRegion(&cfg, west, nil)
 		r.addGap(ago(60), time.Time{})
 		check := func(from, to time.Time) {

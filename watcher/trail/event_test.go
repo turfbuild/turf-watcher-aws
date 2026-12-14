@@ -2,6 +2,7 @@ package trail
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"os"
 	"strings"
@@ -10,7 +11,7 @@ import (
 
 func fixtureRecords(t *testing.T) []record {
 	t.Helper()
-	b, err := os.ReadFile("../testdata/events.json")
+	b, err := os.ReadFile("testdata/events.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,19 +31,16 @@ func fixtureRecords(t *testing.T) []record {
 }
 
 func TestFixturesDropped(t *testing.T) {
-	// Everything not listed here is delivered.
-	dropped := map[string]bool{
-		"CreateLogStream":             true,
-		"CreateGrant":                 true, // Lambda made it, as the caller
-		"RetireGrant":                 true, // one by KMS itself, one by Lambda as the function's role
-		"RegisterManagedInstance":     true,
-		"SharedSnapshotVolumeCreated": true,
-		"ConsoleLogin":                true,
-	}
 	for _, r := range fixtureRecords(t) {
-		want := dropped[r.EventName] || r.ErrorCode != ""
-		if got := r.drop(DefaultIgnore()) != ""; got != want {
-			t.Errorf("%s (error %q) dropped %v, want %v", r.EventName, r.ErrorCode, got, want)
+		want := Drop("")
+		switch {
+		case r.ErrorCode != "":
+			want = Failed
+		case r.EventName == "ConsoleLogin":
+			want = Ignored
+		}
+		if got := r.drop(); got != want {
+			t.Errorf("%s (error %q) dropped %q, want %q", r.EventName, r.ErrorCode, got, want)
 		}
 	}
 }
@@ -62,28 +60,15 @@ func TestDrop(t *testing.T) {
 		{"a sign-in", `{"eventType":"AwsConsoleSignIn"}`, true},
 		{"a role switch", `{"eventType":"AwsServiceEvent","eventSource":"signin.amazonaws.com","eventName":"SwitchRole"}`, true},
 		{"an insight", `{"eventType":"AwsCloudTrailInsight"}`, true},
-		{
-			"a person's grant", `{"eventSource":"kms.amazonaws.com","eventName":"CreateGrant","sourceIPAddress":"192.0.2.1",
-				"userIdentity":{"type":"IAMUser","arn":"arn:aws:iam::111122223333:user/ada"}}`, false,
-		},
-		{
-			"a service's grant, by address", `{"eventSource":"kms.amazonaws.com","eventName":"CreateGrant",
-				"sourceIPAddress":"lambda.amazonaws.com","userIdentity":{"type":"IAMUser"}}`, true,
-		},
-		{"another service's log stream", `{"eventSource":"example.amazonaws.com","eventName":"CreateLogStream"}`, false},
 	}
 	for _, tt := range tests {
 		r, err := decodeRecord(tt.body)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := r.drop(DefaultIgnore()) != ""; got != tt.want {
+		if got := r.drop() != ""; got != tt.want {
 			t.Errorf("%s: dropped %v, want %v", tt.name, got, tt.want)
 		}
-	}
-	r := record{EventSource: "logs.amazonaws.com", EventName: "CreateLogStream"}
-	if r.drop([]Ignore{}) != "" {
-		t.Error("an empty list still drops")
 	}
 }
 
@@ -146,7 +131,7 @@ func TestCallers(t *testing.T) {
 	}
 }
 
-func TestEventLogsNoValues(t *testing.T) {
+func TestEventPrintsNoContent(t *testing.T) {
 	r, err := decodeRecord(`{"eventID":"e1","eventTime":"2026-11-20T07:07:17Z","requestParameters":{"password":"hunter2"}}`)
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +142,8 @@ func TestEventLogsNoValues(t *testing.T) {
 	}
 	var b strings.Builder
 	slog.New(slog.NewTextHandler(&b, nil)).Info("x", "event", e)
-	slog.New(slog.NewJSONHandler(&b, nil)).Info("x", "event", e, "values", e.Values)
+	slog.New(slog.NewJSONHandler(&b, nil)).Info("x", "event", e, "request", e.Request)
+	_, _ = fmt.Fprintf(&b, "%v %+v %#v", e, e, e)
 	if s := b.String(); !strings.Contains(s, "e1") || strings.Contains(s, "hunter2") {
 		t.Errorf("log %s", s)
 	}

@@ -1,0 +1,339 @@
+// Package service knows which AWS API calls write which Terraform resources,
+// one file for each AWS service.
+//
+// A rule names a resource type, the calls that write an object of it, and where
+// in a call the attributes of the object's identity are. The watcher builds an
+// identity from a call and looks it up. It never searches an event for names,
+// and there is no rule for "anything else": a type or a call without a rule is
+// reported as such.
+//
+// The rules are plain data, so that a program can write and check them. What
+// data cannot say is in the formats: a few named functions, each for a spelling
+// that AWS documents.
+package service
+
+import (
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/turfbuild/turf-watcher-aws/watcher/trail"
+)
+
+// Service is what is known of one AWS service.
+type Service struct {
+	// Source is its eventSource in CloudTrail.
+	Source string
+	// Global: the service's calls are recorded in the partition's global
+	// region, and its identities name no region.
+	Global bool
+	// DatedNames: the service adds a date to the names of its events, as in
+	// UpdateFunctionCode20150331v2. The date is dropped.
+	DatedNames bool
+	// Recorded are the events that do not have the name of their API
+	// operation, by operation. The rules and lists here use the event's name.
+	Recorded map[string]string
+
+	Rules []Rule
+	// Identities say how to read an identity whose attributes have more than
+	// one spelling, or are not what a call names. Paths start in the identity.
+	// A type that is not here is read as it is.
+	Identities map[string]Fields
+
+	// Without are the types that have an identity and no rule, with the
+	// reason.
+	Without map[string]string
+	// NotMapped are calls that write something no rule covers, by reason.
+	NotMapped map[string][]string
+	// Ignored are calls that change nothing a configuration holds, by reason.
+	Ignored map[string][]string
+}
+
+// Rule says which calls write an object of one type, and how they name it. A
+// type may have several.
+type Rule struct {
+	// Type is the Terraform resource type.
+	Type string
+	// Identity is where a call has each attribute of the identity, but for
+	// account_id and region, which are the event's.
+	Identity Fields
+	// Optional are the attributes that a call may leave out. The object is then
+	// the one whose identity has none.
+	Optional []string
+	// When are values that a call must have, by path: a call that writes
+	// several kinds of object says which one.
+	When map[string]string
+	// Unless are places where a call must have nothing: it then writes only a
+	// part of what it names.
+	Unless []From
+	// Calls write the one object they name.
+	Calls []string
+	// GoesWith are calls that name a parent and take the object along. They
+	// match every object that has the attributes the call does name.
+	GoesWith []string
+	// Seen are the calls among these that a real event in testdata has. The
+	// others are drawn from the API's model.
+	Seen []string
+}
+
+// Fields are the attributes of an identity.
+type Fields map[string][]From
+
+// From is one place to find an attribute. Of several, the first that has it
+// counts.
+type From struct {
+	// Path starts with request or response, or in Service.Identities with the
+	// name of an attribute. Its steps are separated by dots, and [] takes each
+	// element of a list: request.names[]. Letter case does not matter, since
+	// CloudTrail's is not always the API's.
+	Path string
+	// Format reads the attribute out of the value there. Empty takes it as it
+	// is.
+	Format Format
+}
+
+// Object is an object that a call wrote.
+type Object struct {
+	Type string
+	// Attributes are the identity's, without account_id and region and without
+	// any that is null.
+	Attributes map[string]string
+	// Partial: the call named only these attributes, and wrote every object
+	// that has them.
+	Partial bool
+}
+
+// Outcome is what the rules say of a call.
+type Outcome string
+
+const (
+	// Mapped: a rule has the call.
+	Mapped Outcome = "mapped"
+	// Unnamed: a rule has the call, and the event does not name the object
+	// where the rule looks. The rule is wrong, or the event is cut short.
+	Unnamed Outcome = "unnamed"
+	// NoRule: the service has rules, and neither they nor its lists have the
+	// call.
+	NoRule Outcome = "no_rule"
+	// Ignored: the service's lists say why there is nothing to do.
+	Ignored Outcome = "ignored"
+	// OtherService: no rules for this service.
+	OtherService Outcome = "other_service"
+)
+
+// Registry is a set of services.
+type Registry struct {
+	services map[string]*compiled
+	types    map[string]*Service
+	takenBy  map[string]bool // types with a GoesWith
+	without  map[string]string
+}
+
+type compiled struct {
+	*Service
+	rules   map[string][]*Rule // by call
+	partial map[string][]*Rule // by call that goes with
+	ignored map[string]bool
+}
+
+// All are the services with rules.
+func All() []Service { return []Service{lambda, iam, ssm, s3, logs} }
+
+// Default is the registry of All.
+var Default = New(All())
+
+// New makes a registry.
+func New(services []Service) *Registry {
+	r := &Registry{services: map[string]*compiled{}, types: map[string]*Service{}, takenBy: map[string]bool{}, without: map[string]string{}}
+	for i := range services {
+		s := &services[i]
+		c := &compiled{Service: s, rules: map[string][]*Rule{}, partial: map[string][]*Rule{}, ignored: map[string]bool{}}
+		for j := range s.Rules {
+			rule := &s.Rules[j]
+			r.types[rule.Type] = s
+			for _, call := range rule.Calls {
+				c.rules[call] = append(c.rules[call], rule)
+			}
+			for _, call := range rule.GoesWith {
+				c.partial[call] = append(c.partial[call], rule)
+				r.takenBy[rule.Type] = true
+			}
+		}
+		for _, lists := range []map[string][]string{s.NotMapped, s.Ignored} {
+			for _, calls := range lists {
+				for _, call := range calls {
+					c.ignored[call] = true
+				}
+			}
+		}
+		maps.Copy(r.without, s.Without)
+		r.services[s.Source] = c
+	}
+	return r
+}
+
+// Resolve answers the objects that a call wrote.
+func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
+	s := r.services[e.Source]
+	if s == nil {
+		return nil, OtherService
+	}
+	name := s.call(e.Name)
+	direct, partial := s.rules[name], s.partial[name]
+	if len(direct)+len(partial) == 0 {
+		if s.ignored[name] {
+			return nil, Ignored
+		}
+		return nil, NoRule
+	}
+
+	var out []Object
+	named := false // some rule found what it looks for, or does not apply
+	root := map[string]any{"request": e.Request.Value(), "response": e.Response.Value()}
+	for _, rule := range direct {
+		if !rule.applies(root) {
+			named = true
+			continue
+		}
+		attrs, ok := rule.read(root)
+		if !ok {
+			continue
+		}
+		named = true
+		for _, a := range attrs {
+			out = append(out, Object{Type: rule.Type, Attributes: a})
+		}
+	}
+	for _, rule := range partial {
+		if !rule.applies(root) {
+			named = true
+			continue
+		}
+		for _, a := range product(root, rule.Identity) {
+			if len(a) > 0 {
+				named = true
+				out = append(out, Object{Type: rule.Type, Attributes: a, Partial: true})
+			}
+		}
+	}
+	if !named {
+		return nil, Unnamed
+	}
+	return out, Mapped
+}
+
+// call is the event's name as the rules have it.
+func (s *Service) call(event string) string {
+	if s.DatedNames {
+		event = undated(event)
+	}
+	if recorded, ok := s.Recorded[event]; ok {
+		return recorded
+	}
+	return event
+}
+
+// undated drops a date and version: UpdateFunctionCode20150331v2.
+func undated(name string) string {
+	s := name
+	if i := strings.LastIndexByte(s, 'v'); i > 0 && digits(s[i+1:]) {
+		s = s[:i]
+	}
+	if n := len(s) - 8; n > 0 && digits(s[n:]) {
+		return s[:n]
+	}
+	return name
+}
+
+func digits(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
+
+func (r *Rule) applies(root map[string]any) bool {
+	for path, want := range r.When {
+		if got, _ := at(root, path); !slices.Equal(got, []string{want}) {
+			return false
+		}
+	}
+	found, _ := values(root, r.Unless)
+	return len(found) == 0
+}
+
+// read answers the identities that a call names: several if a field has several
+// values. ok is false when a field that is not optional is not there. A value
+// that is there in a format for another kind of object yields none.
+func (r *Rule) read(root map[string]any) (out []map[string]string, ok bool) {
+	for name, from := range r.Identity {
+		if _, there := values(root, from); !there && !slices.Contains(r.Optional, name) {
+			return nil, false
+		}
+	}
+	for _, a := range product(root, r.Identity) {
+		whole := true
+		for name := range r.Identity {
+			whole = whole && (a[name] != "" || slices.Contains(r.Optional, name))
+		}
+		if whole {
+			out = append(out, a)
+		}
+	}
+	return out, true
+}
+
+// product answers the attributes found, once for each combination of values.
+func product(root map[string]any, fields Fields) []map[string]string {
+	out := []map[string]string{{}}
+	for name, from := range fields {
+		found, _ := values(root, from)
+		if len(found) == 0 {
+			continue
+		}
+		var next []map[string]string
+		for _, a := range out {
+			for _, v := range found {
+				b := maps.Clone(a)
+				b[name] = v
+				next = append(next, b)
+			}
+		}
+		out = next
+	}
+	return out
+}
+
+// Covered answers "" for a type that has a rule, and otherwise why it has none.
+func (r *Registry) Covered(typ string) string {
+	if r.types[typ] != nil {
+		return ""
+	}
+	if why := r.without[typ]; why != "" {
+		return "no rule for " + typ + ": " + why
+	}
+	return "no rule for " + typ
+}
+
+// Partial reports whether some call takes a type's objects along, so that
+// Resolve may answer only a part of their identity.
+func (r *Registry) Partial(typ string) bool { return r.takenBy[typ] }
+
+// Global reports whether a type's calls are recorded in the partition's global
+// region.
+func (r *Registry) Global(typ string) bool { return r.types[typ] != nil && r.types[typ].Global }
+
+// Identity reads the attributes of an identity in the form in which Resolve
+// answers them. Attributes that are null or empty are left out.
+func (r *Registry) Identity(typ string, attributes map[string]any) map[string]string {
+	out := map[string]string{}
+	if s := r.types[typ]; s != nil && s.Identities[typ] != nil {
+		for name, from := range s.Identities[typ] {
+			if found, _ := values(attributes, from); len(found) > 0 {
+				out[name] = found[0]
+			}
+		}
+		return out
+	}
+	for name, v := range attributes {
+		if s := scalar(v); s != "" {
+			out[name] = s
+		}
+	}
+	return out
+}

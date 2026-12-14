@@ -1,0 +1,216 @@
+package service
+
+import (
+	"encoding/json"
+	"maps"
+	"os"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/turfbuild/turf-watcher-aws/watcher/trail"
+)
+
+func readJSON(t *testing.T, path string, into any) {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, into); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
+
+func (s *Service) name() string { return strings.TrimSuffix(s.Source, ".amazonaws.com") }
+
+// reasons are why a service's calls have no rule, by call.
+func (s *Service) reasons(t *testing.T) map[string]string {
+	out := map[string]string{}
+	for _, lists := range []map[string][]string{s.NotMapped, s.Ignored} {
+		for why, calls := range lists {
+			if why == "" {
+				t.Errorf("%s: calls with no reason: %v", s.name(), calls)
+			}
+			for _, call := range calls {
+				if out[call] != "" {
+					t.Errorf("%s: %s is listed twice", s.name(), call)
+				}
+				out[call] = why
+			}
+		}
+	}
+	return out
+}
+
+// Every call of a service that writes is in a rule or has a reason not to be.
+// The calls are AWS's own list: see hack/service-reference.sh.
+func TestEveryWriteIsAccountedFor(t *testing.T) {
+	for _, s := range All() {
+		var reference struct{ Writes []string }
+		readJSON(t, "testdata/reference/"+s.name()+".json", &reference)
+		if len(reference.Writes) < 50 {
+			t.Fatalf("%s: the reference has %d writes", s.name(), len(reference.Writes))
+		}
+		inRule := map[string]bool{}
+		for _, r := range s.Rules {
+			for _, call := range slices.Concat(r.Calls, r.GoesWith) {
+				inRule[call] = true
+			}
+		}
+		reasons := s.reasons(t)
+		known := map[string]bool{}
+		for _, operation := range reference.Writes {
+			call := s.call(operation)
+			known[call] = true
+			if !inRule[call] && reasons[call] == "" {
+				t.Errorf("%s: %s has no rule, and no reason for that", s.name(), call)
+			}
+			if inRule[call] && reasons[call] != "" {
+				t.Errorf("%s: %s is in a rule and is listed as %q", s.name(), call, reasons[call])
+			}
+		}
+		for _, recorded := range s.Recorded {
+			known[recorded] = true
+		}
+		for call := range maps.Keys(inRule) {
+			if !known[call] {
+				t.Errorf("%s: a rule has %s, which AWS does not list", s.name(), call)
+			}
+		}
+		for call := range reasons {
+			if !known[call] {
+				t.Errorf("%s: %s is listed, and not by AWS", s.name(), call)
+			}
+		}
+	}
+}
+
+// Every type that the provider gives an identity has a rule or a reason not to,
+// and a rule reads exactly the attributes that the identity has.
+func TestEveryIdentityIsAccountedFor(t *testing.T) {
+	var identities map[string][]string
+	readJSON(t, "testdata/reference/identities.json", &identities)
+	ruled := map[string]bool{}
+	for _, s := range All() {
+		for typ := range s.Identities {
+			if identities[typ] == nil {
+				t.Errorf("%s is read and has no identity", typ)
+			}
+		}
+		for _, r := range s.Rules {
+			ruled[r.Type] = true
+			attrs, ok := identities[r.Type]
+			if !ok {
+				t.Errorf("a rule for %s, which has no identity", r.Type)
+				continue
+			}
+			arn := len(attrs) == 1 && strings.HasSuffix(attrs[0], "arn")
+			if s.Global && slices.Contains(attrs, "region") || !s.Global && !arn && !slices.Contains(attrs, "region") {
+				t.Errorf("%s: the service is global %v, and the identity has %v", r.Type, s.Global, attrs)
+			}
+			want := s.Identities[r.Type]
+			if want == nil {
+				want = Fields{}
+				for _, a := range attrs {
+					if a != "account_id" && a != "region" {
+						want[a] = nil
+					}
+				}
+			}
+			for name := range r.Identity {
+				if _, ok := want[name]; !ok {
+					t.Errorf("%s: a rule has %s, and the identity has %v", r.Type, name, attrs)
+				}
+			}
+			if len(r.Calls) > 0 && len(r.Identity) != len(want) {
+				t.Errorf("%s: a rule for %v has only a part of the identity, %v", r.Type, r.Calls, attrs)
+			}
+		}
+	}
+	for typ := range identities {
+		if why := Default.Covered(typ); ruled[typ] != (why == "") || !ruled[typ] && !strings.Contains(why, ": ") {
+			t.Errorf("%s has no rule and no reason: %q", typ, why)
+		}
+	}
+}
+
+// The rules are data, so a mistake in them does not fail to compile.
+func TestRulesAreWellFormed(t *testing.T) {
+	for _, s := range All() {
+		check := func(typ string, fields Fields, roots ...string) {
+			for name, from := range fields {
+				if len(from) == 0 {
+					t.Errorf("%s: nowhere to find %s", typ, name)
+				}
+				for _, f := range from {
+					root, _, _ := strings.Cut(f.Path, ".")
+					if len(roots) > 0 && !slices.Contains(roots, root) || f.Path == "" {
+						t.Errorf("%s: path %q", typ, f.Path)
+					}
+					if f.Format != "" && formats[f.Format] == nil {
+						t.Errorf("%s: format %q", typ, f.Format)
+					}
+				}
+			}
+		}
+		for _, r := range s.Rules {
+			check(r.Type, r.Identity, "request", "response")
+			for _, calls := range [][]string{r.Calls, r.GoesWith, r.Seen} {
+				if !slices.IsSorted(calls) || len(slices.Compact(slices.Clone(calls))) != len(calls) {
+					t.Errorf("%s: calls out of order or repeated: %v", r.Type, calls)
+				}
+			}
+			for _, name := range r.Optional {
+				if r.Identity[name] == nil {
+					t.Errorf("%s: %s is optional and not there", r.Type, name)
+				}
+			}
+			for _, call := range r.Seen {
+				if !slices.Contains(slices.Concat(r.Calls, r.GoesWith), call) {
+					t.Errorf("%s: %s was seen and is not in the rule", r.Type, call)
+				}
+			}
+		}
+		for typ, fields := range s.Identities {
+			check(typ, fields)
+		}
+	}
+}
+
+// event decodes a CloudTrail record as the tail does.
+func event(t *testing.T, record string) trail.Event {
+	t.Helper()
+	e, err := trail.Decode(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// The README lists the covered types.
+func TestReadmeListsTheTypes(t *testing.T) {
+	b, err := os.ReadFile("../../README.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, _ := strings.Cut(string(b), "| Service | Resource types |")
+	table, _, _ := strings.Cut(after, "\n\n")
+	var listed []string
+	for i, s := range strings.Split(table, "`") {
+		if i%2 == 1 {
+			listed = append(listed, s)
+		}
+	}
+	var ruled []string
+	for _, s := range All() {
+		for _, r := range s.Rules {
+			ruled = append(ruled, r.Type)
+		}
+	}
+	slices.Sort(listed)
+	slices.Sort(ruled)
+	if ruled = slices.Compact(ruled); !slices.Equal(listed, ruled) {
+		t.Errorf("the README lists\n%v\nand the rules have\n%v", listed, ruled)
+	}
+}
