@@ -390,8 +390,8 @@ func TestUncovered(t *testing.T) {
 		if c := s.causes(); !slices.Equal(c, []feed.Cause{feed.Startup}) {
 			t.Errorf("resyncs %v", c)
 		}
-		resync := func() map[string]string {
-			items, post := in.Resync(t.Context(), feed.ResyncRequest{Reasons: []feed.Reason{startup}})
+		resync := func(why ...feed.Reason) map[string]string {
+			items, post := in.Resync(t.Context(), feed.ResyncRequest{Reasons: why})
 			out := map[string]string{}
 			for _, it := range items {
 				out[it.IdentityJSON] = it.Reason
@@ -413,6 +413,13 @@ func TestUncovered(t *testing.T) {
 		}
 		if got := resync(); !maps.Equal(got, want) {
 			t.Errorf("resync %v\nwant   %v", got, want)
+		}
+		// The engine may hold what a watcher before this one could not see, so
+		// the first report has the rest too.
+		first := maps.Clone(want)
+		first[hello] = "in sight at "
+		if got := resync(startup); !maps.Equal(got, first) {
+			t.Errorf("the first resync %v\nwant             %v", got, first)
 		}
 		if n := f.Calls().Lookups["eu-west-1"]; n != 0 {
 			t.Error("read another account's region")

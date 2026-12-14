@@ -272,15 +272,19 @@ func (in *Input) Resync(_ context.Context, req feed.ResyncRequest) ([]watcher.Re
 	if in.index == nil {
 		return nil, false
 	}
-	return in.uncoveredLocked(a.sightLocked(time.Now()))
+	return in.coverageLocked(a.sightLocked(time.Now()), req.Has(feed.Startup))
 }
 
-// uncoveredLocked answers the items that no signal would come for, with the
+// coverageLocked answers the items that no signal would come for, with the
 // reason, and those that once were among them and are in sight again, at the
 // last version known. The engine keeps what it was told of an item until it is
 // told otherwise. It is told so every time, since the input does not hear
 // whether a report got through.
-func (in *Input) uncoveredLocked(seen map[string]sight) (items []watcher.ResyncItem, post bool) {
+//
+// At a startup it answers every item. The engine may hold a word from the
+// watcher that ran before this one, which had no rule for a type, or no leave to
+// read a region.
+func (in *Input) coverageLocked(seen map[string]sight, startup bool) (items []watcher.ResyncItem, post bool) {
 	for i, x := range in.order {
 		why := in.index.Uncovered(i)
 		if why == "" {
@@ -290,7 +294,7 @@ func (in *Input) uncoveredLocked(seen map[string]sight) (items []watcher.ResyncI
 		case why != "":
 			x.told = true
 			items = append(items, watcher.ResyncItem{Object: x.object, Uncovered: true, Reason: why})
-		case x.told:
+		case x.told || startup:
 			items = append(items, watcher.ResyncItem{Object: x.object, ResourceVersion: x.version})
 		}
 	}

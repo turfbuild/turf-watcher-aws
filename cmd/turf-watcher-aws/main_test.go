@@ -133,7 +133,8 @@ func TestRun(t *testing.T) {
 	if s := engine.Signals()[0]; s.Object != function || !reflect.DeepEqual(s.Managers, []string{"arn:aws:iam::111122223333:user/ada"}) || s.ResourceVersion == "" {
 		t.Errorf("signal %+v", s)
 	}
-	want := []watcher.ResyncItem{{Object: foreign, Uncovered: true, Reason: "another account"}}
+	want := []watcher.ResyncItem{{Object: function, ResourceVersion: engine.Signals()[0].ResourceVersion},
+		{Object: foreign, Uncovered: true, Reason: "another account"}}
 	if got := engine.Resyncs()[0].Items; !reflect.DeepEqual(got, want) {
 		t.Errorf("resync %+v", got)
 	}

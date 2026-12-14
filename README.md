@@ -36,7 +36,7 @@ set up.
    the regions that those objects are in, finds the calls that wrote one of them, and posts a
    signal with the object's type and identity and who made the call. Every 30 seconds it posts a
    heartbeat, and it reports the objects it cannot watch as **uncovered**, which leaves them
-   to the engine's own sweep.
+   to the engine's own sweep. Its first report also lists the ones it can.
 
 There is nothing to configure about what is watched. The watch set says it.
 
