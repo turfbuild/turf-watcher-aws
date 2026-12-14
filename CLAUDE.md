@@ -47,6 +47,9 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    cases of the test.
 3. A value with a spelling of its own (a name, an ARN, `name:version`) takes a `Format`. Add one only
    for a form that AWS documents, and say where it is used.
+   What is true of a whole service is a field of `Service`: `DatedNames`, `Recorded`, `Wrapped` (EC2's
+   XML) and `Internal` (events of what a service does by itself, which name their objects only in
+   `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
 4. A new service also goes into `All`, `hack/service-reference.sh` and
    `testdata/reference/identities.json`, and needs a list of every call that writes: in a rule, in
    `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.

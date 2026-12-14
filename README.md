@@ -138,8 +138,8 @@ Not covered:
 - **Changes through something else.** A call is matched to the objects that it names. Some EC2 calls
   name only a part of what they change. Detaching an Elastic IP names an association and not the
   address. Security groups changed on a network interface are not matched to its instance, nor is a
-  volume's new size. Tags of a key pair go by its ID, and the identity has its name. The sweep finds
-  these.
+  volume's new size. Tags of a key pair go by its ID, and the identity has its name. Deleting a
+  security group does not name the rules that are resources of their own. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.
