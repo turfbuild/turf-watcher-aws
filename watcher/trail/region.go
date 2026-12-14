@@ -312,7 +312,9 @@ func (r *region) lateFrom(t time.Time) time.Time {
 // out, once until a re-read is done.
 func (r *region) within(from time.Time) time.Time {
 	oldest := time.Now().Add(-r.cfg.MaxReplay)
-	if !from.Before(oldest) {
+	// A first read asks for exactly the limit, a moment ago. That loses nothing
+	// worth a warning.
+	if !from.Before(oldest.Add(-time.Minute)) {
 		return from
 	}
 	if !r.clipped {

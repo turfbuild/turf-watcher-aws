@@ -595,3 +595,14 @@ func TestGapsMerge(t *testing.T) {
 		check(ago(30), time.Time{})
 	})
 }
+
+// A lookback as long as the replay limit is read in full and without a warning.
+func TestLookbackAtTheReplayLimitDoesNotWarn(t *testing.T) {
+	var log bytes.Buffer
+	r := &region{name: "us-west-2", cfg: &Config{MaxReplay: 48 * time.Hour, Logger: slog.New(slog.NewTextHandler(&log, nil))}}
+	from := time.Now().Add(-48 * time.Hour)
+	time.Sleep(2 * time.Millisecond)
+	if got := r.within(from); !got.Equal(from) || log.Len() > 0 {
+		t.Fatalf("within(%v) = %v, logged %q", from, got, log.String())
+	}
+}
