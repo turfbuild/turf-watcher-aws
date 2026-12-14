@@ -180,12 +180,15 @@ ready() { [ "$(pod_field 'status.conditions[?(@.type=="Ready")].status')" = True
 not_ready() { [ "$(pod_field 'status.conditions[?(@.type=="Ready")].status')" = False ]; }
 
 
-id_function='{"function_name":"hello","region":"us-west-2","account_id":"111122223333"}'
-id_parameter='{"account_id":"111122223333","name":"/app/level","region":"us-west-2"}'
-id_role='{"account_id":"111122223333","name":"deployer"}'
-id_group='{"account_id":"111122223333","name":"/aws/lambda/hello","region":"us-west-2"}'
-id_foreign='{"account_id":"444455556666","function_name":"hello","region":"us-west-2"}'
-id_unmapped='{"account_id":"111122223333","id":"vpc-1","region":"us-west-2"}'
+# The watched objects, as a message names them.
+object() { printf '{"resource_type":"%s","identity":%s}' "$1" "$2"; }
+id_function=$(object aws_lambda_function '{"function_name":"hello","region":"us-west-2","account_id":"111122223333"}')
+id_parameter=$(object aws_ssm_parameter '{"account_id":"111122223333","name":"/app/level","region":"us-west-2"}')
+id_role=$(object aws_iam_role '{"account_id":"111122223333","name":"deployer"}')
+id_group=$(object aws_cloudwatch_log_group '{"account_id":"111122223333","name":"/aws/lambda/hello","region":"us-west-2"}')
+id_foreign=$(object aws_lambda_function '{"account_id":"444455556666","function_name":"hello","region":"us-west-2"}')
+# No rule for its type, and the parameter's identity.
+id_unmapped=$(object aws_example '{"account_id":"111122223333","name":"/app/level","region":"us-west-2"}')
 rv_function='' rv_parameter='' rv_role=''
 # The watch set, with the versions that the engine was last told.
 watch_set() {
@@ -193,12 +196,7 @@ watch_set() {
     --argjson f "$id_function" --arg rf "$rv_function" --argjson p "$id_parameter" --arg rp "$rv_parameter" --argjson r "$id_role" --arg rr "$rv_role" \
     --argjson g "$id_group" --argjson x "$id_foreign" --argjson u "$id_unmapped" \
     '{provider: $provider, items: [
-       {identity: $f, types: ["aws_lambda_function"], resource_version: $rf},
-       {identity: $p, types: ["aws_ssm_parameter"], resource_version: $rp},
-       {identity: $r, types: ["aws_iam_role"], resource_version: $rr},
-       {identity: $g, types: ["aws_cloudwatch_log_group"]},
-       {identity: $x, types: ["aws_lambda_function"]},
-       {identity: $u, types: ["aws_example"]}]}')"
+       $f + {resource_version: $rf}, $p + {resource_version: $rp}, $r + {resource_version: $rr}, $g, $x, $u]}')"
 }
 
 ada='{"type":"IAMUser","arn":"arn:aws:iam::111122223333:user/ada"}'
@@ -214,17 +212,17 @@ call() {
        requestParameters: ($params + {note: "e2e-request-content"})} + (if $error == "" then {} else {errorCode: $error} end)]')"
 }
 
-# jq over what the fake engine received. Identities are compared as compact JSON
+# jq over what the fake engine received. Objects are compared as compact JSON
 # text, key order included: they must come back exactly as given.
 rq() { received | jq -e "$@"; }
 signals='[.posts[].events[] | select(.type == "build.turf.signal") | .data + {at: .time}]'
-signal_has() { # identity, jq condition on .data
-  rq --arg id "$1" "$signals | any(.[]; (.identity | tojson) == \$id and ($2))"
+signal_has() { # object, jq condition on .data
+  rq --arg id "$1" "$signals | any(.[]; ({resource_type, identity} | tojson) == \$id and ($2))"
 }
-no_signal_for() { received | jq -e --arg id "$1" "$signals | all(.[]; (.identity | tojson) != \$id)"; }
-uncovered() { # identity, jq condition on the item
+no_signal_for() { received | jq -e --arg id "$1" "$signals | all(.[]; ({resource_type, identity} | tojson) != \$id)"; }
+uncovered() { # object, jq condition on the item
   rq --arg id "$1" "[.posts[].events[] | select(.type == \"build.turf.resync\") | .data.items[]
-    | select((.identity | tojson) == \$id) | select(.uncovered == true and (.absent | not) and ($2))] | length > 0"
+    | select(({resource_type, identity} | tojson) == \$id) | select(.uncovered == true and (.absent | not) and ($2))] | length > 0"
 }
 heartbeats() { received | jq '[.posts[].events[] | select(.type == "build.turf.heartbeat")] | length'; }
 real_signals() { received | jq "$signals | map(select(.echo != true)) | length"; }
@@ -275,6 +273,7 @@ await 60 "a function: a signal with the exact identity, the caller and a version
   signal_has "$id_function" '.managers == ["arn:aws:iam::111122223333:user/ada"] and (.resource_version | test("^20.*Z/")) and .echo != true and (.kinds // []) == []'
 call "$ada" ssm PutParameter us-west-2 '{"name":"/app/level","overwrite":true}'
 await 60 "a parameter: a signal" signal_has "$id_parameter" 'true'
+check "and none for another type with the same identity" no_signal_for "$id_unmapped"
 call "$ada" iam UpdateAssumeRolePolicy us-east-1 '{"roleName":"deployer"}'
 await 60 "a role, recorded in us-east-1: a signal" signal_has "$id_role" 'true'
 call "$turf_run" lambda UpdateFunctionConfiguration20150331v2 us-west-2 '{"functionName":"hello"}'
@@ -298,7 +297,7 @@ await 15 "nothing stays behind" metric 'turf_watcher_aws_region_behind{region="u
 # --- a restart ---------------------------------------------------------------
 log "a restart"
 # The engine answers the last version it was told for each object.
-rv() { received | jq -r --arg id "$1" "$signals | map(select((.identity | tojson) == \$id and (.resource_version // \"\") != \"\")) | last.resource_version"; }
+rv() { received | jq -r --arg id "$1" "$signals | map(select(({resource_type, identity} | tojson) == \$id and (.resource_version // \"\") != \"\")) | last.resource_version"; }
 rv_function=$(rv "$id_function") rv_parameter=$(rv "$id_parameter") rv_role=$(rv "$id_role")
 watch_set
 sleep 3
@@ -313,12 +312,12 @@ after=$(real_signals)
 if [ "$after" = "$before" ]; then pass "no signal is repeated"; else fail "no signal is repeated" "$before before, $after after"; fi
 call "$ada" lambda UpdateFunctionCode20150331v2 us-west-2 '{"functionName":"hello"}'
 await 60 "a change after the restart is signalled" \
-  rq --arg id "$id_function" --arg rv "$rv_function" "$signals | any(.[]; (.identity | tojson) == \$id and (.resource_version // \"\") > \$rv)"
+  rq --arg id "$id_function" --arg rv "$rv_function" "$signals | any(.[]; ({resource_type, identity} | tojson) == \$id and (.resource_version // \"\") > \$rv)"
 
 # --- a denied region -----------------------------------------------------------
 log "a denied region"
-newer() { # identity, version: a signal with a later one
-  rq --arg id "$1" --arg rv "$2" "$signals | any(.[]; (.identity | tojson) == \$id and (.resource_version // \"\") > \$rv)"
+newer() { # object, version: a signal with a later one
+  rq --arg id "$1" --arg rv "$2" "$signals | any(.[]; ({resource_type, identity} | tojson) == \$id and (.resource_version // \"\") > \$rv)"
 }
 # Two numbers of heartbeats, 15 seconds apart.
 beats() { heartbeats; sleep 15; heartbeats; }
@@ -342,7 +341,7 @@ aws_fake /admin/denied '[]'
 await 120 "allowed again: the watcher is Ready" ready
 await 60 "what happened meanwhile is signalled" newer "$id_role" "$rv_role"
 await 60 "the role is reported in sight again, at a version" \
-  rq --arg id "$id_role" '[.posts[].events[] | select(.type == "build.turf.resync") | .data.items[] | select((.identity | tojson) == $id)]
+  rq --arg id "$id_role" '[.posts[].events[] | select(.type == "build.turf.resync") | .data.items[] | select(({resource_type, identity} | tojson) == $id)]
     | last | (.uncovered | not) and (.absent | not) and (.resource_version // "") != ""'
 before=$(heartbeats)
 await 30 "heartbeats resume" rq --argjson n "$before" '[.posts[].events[] | select(.type == "build.turf.heartbeat")] | length > $n'

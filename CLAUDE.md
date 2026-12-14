@@ -65,7 +65,8 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
   sign in.
 - **No content leaves the process.** Requests and responses are never sent, logged or kept past
   matching. `trail.Body` does not print itself. An error never quotes a body.
-- **Identities go back byte for byte.** Never rebuild one.
+- **A resource type and an identity name an object.** Several types can share an identity, and each is
+  signalled, versioned and covered for itself. Both go back byte for byte; never rebuild an identity.
 - **Nothing is skipped silently.** What the tail has not read is a gap that it reads later, and a region
   that is not current makes its items uncovered.
 - **An echo carries no resource version.** The engine does not read for an echo, and a version says that

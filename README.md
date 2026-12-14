@@ -31,10 +31,10 @@ set up.
    One source binds to one configuration. A workspace with `aws` and `aws.us_east_1` for the
    same account needs two sources, and one watcher feeds both (`sources`).
 
-3. **The watcher feeds the source.** The engine gives it the **watch set**: the identity and
-   the resource types of every object that the workspaces manage. It reads event history in
+3. **The watcher feeds the source.** The engine gives it the **watch set**: the resource type
+   and the identity of every object that the workspaces manage. It reads event history in
    the regions that those objects are in, finds the calls that wrote one of them, and posts a
-   signal with the object's identity and who made the call. Every 30 seconds it posts a
+   signal with the object's type and identity and who made the call. Every 30 seconds it posts a
    heartbeat, and it reports the objects it cannot watch as **uncovered**, which leaves them
    to the engine's own sweep.
 
@@ -170,7 +170,7 @@ A call of a mapped service that the rules do not know is logged once by name and
 
 Sent to the engine:
 
-- identities, exactly as the watch set gave them
+- resource types and identities, exactly as the watch set gave them
 - the time and the ID of the CloudTrail event
 - the ARN of the principal that made the call, or the AWS service
 - whether the principal is one of `ownPrincipals`

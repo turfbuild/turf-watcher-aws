@@ -94,11 +94,11 @@ func TestRun(t *testing.T) {
 	defer engineServer.Close()
 
 	const provider = "hashicorp/aws"
-	const function = `{"account_id":"111122223333","function_name":"hello","region":"us-west-2"}`
-	const foreign = `{"account_id":"444455556666","function_name":"hello","region":"us-west-2"}`
-	engine.SetItems(provider, true, []watcher.WatchItem{
-		{IdentityJSON: function, Types: []string{"aws_lambda_function"}}, {IdentityJSON: foreign, Types: []string{"aws_lambda_function"}},
-	})
+	function := watcher.Object{ResourceType: "aws_lambda_function",
+		IdentityJSON: `{"account_id":"111122223333","function_name":"hello","region":"us-west-2"}`}
+	foreign := watcher.Object{ResourceType: "aws_lambda_function",
+		IdentityJSON: `{"account_id":"444455556666","function_name":"hello","region":"us-west-2"}`}
+	engine.SetWatchSet(provider, function, foreign)
 	if _, err := cloud.Add(fakeaws.Record{
 		"eventSource": "lambda.amazonaws.com", "eventName": "UpdateFunctionConfiguration20150331v2",
 		"requestParameters": map[string]any{"functionName": "hello", "environment": "hunter2"},
@@ -130,10 +130,10 @@ func TestRun(t *testing.T) {
 	await("resync", func() bool { return len(engine.Resyncs()) > 0 })
 	await("heartbeat", func() bool { return engine.Heartbeats() > 0 })
 
-	if s := engine.Signals()[0]; s.IdentityJSON != function || !reflect.DeepEqual(s.Managers, []string{"arn:aws:iam::111122223333:user/ada"}) || s.ResourceVersion == "" {
+	if s := engine.Signals()[0]; s.Object != function || !reflect.DeepEqual(s.Managers, []string{"arn:aws:iam::111122223333:user/ada"}) || s.ResourceVersion == "" {
 		t.Errorf("signal %+v", s)
 	}
-	want := []watcher.ResyncItem{{IdentityJSON: foreign, Uncovered: true, Reason: "another account"}}
+	want := []watcher.ResyncItem{{Object: foreign, Uncovered: true, Reason: "another account"}}
 	if got := engine.Resyncs()[0].Items; !reflect.DeepEqual(got, want) {
 		t.Errorf("resync %+v", got)
 	}

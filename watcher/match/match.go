@@ -15,10 +15,10 @@ import (
 
 // Item is one item of a watch set.
 type Item struct {
+	// Type is its resource type.
+	Type string
 	// Identity is its identity, a JSON object.
 	Identity string
-	// Types are the resource types that hold the identity.
-	Types []string
 }
 
 // Scope says which account's calls an index is for. Both are optional.
@@ -34,9 +34,8 @@ type Scope struct {
 // Index holds one watch set. It is read-only once built, so any number of
 // goroutines may use it.
 type Index struct {
-	items    []item
-	regions  []string
-	anyTypes bool
+	items   []item
+	regions []string
 	// exact finds items by type, region and the whole identity.
 	exact map[string][]int
 	// having finds them by type, region and one attribute, for the types that a
@@ -45,10 +44,12 @@ type Index struct {
 }
 
 type item struct {
-	account, region string
-	uncovered       string
-	// attributes are the identity's by type, as the rules read them.
-	attributes map[string]map[string]string
+	account string
+	// region is where a call can write it, or empty.
+	region    string
+	uncovered string
+	// attributes are the identity's, as the rules read them.
+	attributes map[string]string
 }
 
 type attribute struct{ typ, region, name, value string }
@@ -58,7 +59,6 @@ const (
 	ReasonOtherAccount = "another account"
 	ReasonNotObject    = "the identity is not a JSON object"
 	ReasonNoRegion     = "the identity names no region"
-	ReasonNoTypes      = "the engine names no resource type for it"
 )
 
 // NewIndex indexes a watch set. The index answers with positions in it.
@@ -68,7 +68,6 @@ func NewIndex(rules *service.Registry, items []Item, scope Scope) *Index {
 	partition := scope.Partition
 	parsed := make([]identity, len(items))
 	for i, it := range items {
-		ix.anyTypes = ix.anyTypes || len(it.Types) > 0
 		id, err := parse(it.Identity)
 		if err != nil {
 			ix.items[i].uncovered = ReasonNotObject
@@ -86,41 +85,33 @@ func NewIndex(rules *service.Registry, items []Item, scope Scope) *Index {
 		if x.uncovered != "" {
 			continue
 		}
-		x.account, x.region = id.account, id.region
-		if scope.Account != "" && x.account != "" && x.account != scope.Account {
+		x.account = id.account
+		region := id.region
+		if region == "" && rules.Global(it.Type) {
+			region = globalRegion(partition)
+		}
+		switch why := rules.Covered(it.Type); {
+		case scope.Account != "" && x.account != "" && x.account != scope.Account:
 			x.uncovered = ReasonOtherAccount
 			continue
-		}
-		if len(it.Types) == 0 {
-			x.uncovered = ReasonNoTypes
+		case why != "":
+			x.uncovered = why
+			continue
+		case region == "":
+			x.uncovered = ReasonNoRegion
 			continue
 		}
-		x.attributes = make(map[string]map[string]string, len(it.Types))
-		for _, typ := range it.Types {
-			if why := rules.Covered(typ); why != "" {
-				// The object is watched for its other types all the same.
-				x.uncovered = why
-				continue
-			}
-			if x.region == "" && rules.Global(typ) {
-				x.region = globalRegion(partition)
-			}
-			if x.region == "" {
-				x.uncovered = ReasonNoRegion
-				continue
-			}
-			attrs := rules.Identity(typ, id.attributes)
-			x.attributes[typ] = attrs
-			regions[x.region] = struct{}{}
-			k := key(typ, x.region, attrs)
-			ix.exact[k] = append(ix.exact[k], i)
-			if !rules.Partial(typ) {
-				continue
-			}
-			for name, value := range attrs {
-				a := attribute{typ, x.region, name, value}
-				ix.having[a] = append(ix.having[a], i)
-			}
+		x.region = region
+		x.attributes = rules.Identity(it.Type, id.attributes)
+		regions[region] = struct{}{}
+		k := key(it.Type, region, x.attributes)
+		ix.exact[k] = append(ix.exact[k], i)
+		if !rules.Partial(it.Type) {
+			continue
+		}
+		for name, value := range x.attributes {
+			a := attribute{it.Type, region, name, value}
+			ix.having[a] = append(ix.having[a], i)
 		}
 	}
 	ix.regions = slices.Sorted(maps.Keys(regions))
@@ -166,7 +157,7 @@ func (ix *Index) partial(region string, o service.Object) []int {
 	}
 	var out []int
 	for _, i := range fewest {
-		attrs := ix.items[i].attributes[o.Type]
+		attrs := ix.items[i].attributes
 		all := true
 		for name, value := range o.Attributes {
 			all = all && attrs[name] == value
@@ -184,12 +175,8 @@ func (ix *Index) Regions() []string { return slices.Clone(ix.regions) }
 // Region is an item's region, or "" when no call can write it.
 func (ix *Index) Region(i int) string { return ix.items[i].region }
 
-// Uncovered says why some write of an item would be missed, or "".
+// Uncovered says why no call can be matched to an item, or "".
 func (ix *Index) Uncovered(i int) string { return ix.items[i].uncovered }
-
-// Typed reports whether any item names its resource types. An engine that names
-// none is older than the types.
-func (ix *Index) Typed() bool { return ix.anyTypes }
 
 // identity is what an identity says about where its object is, and the rest.
 type identity struct {

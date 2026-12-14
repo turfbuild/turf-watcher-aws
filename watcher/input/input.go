@@ -33,9 +33,9 @@ type Input struct {
 	regions []string
 	// order are the items by position in the set.
 	order []*item
-	// items are the same by identity. They stay over a Stop, so that what is
-	// then read again is not signalled again.
-	items map[string]*item
+	// items are the same by object. They stay over a Stop, so that what is then
+	// read again is not signalled again.
+	items map[watcher.Object]*item
 
 	// floors are the times, by region, before which events are not this source's
 	// concern: they are from before it started, or too old to be remembered in
@@ -50,11 +50,8 @@ type Input struct {
 
 var _ feed.Input = (*Input)(nil)
 
-// errTooOld is for an engine that does not say what an identity is.
-var errTooOld = errors.New("the watch set names no resource types: this watcher needs Turf 1.7.1 or later")
-
 type item struct {
-	identity string
+	object watcher.Object
 	// engine is the last version that the engine answered for the object, and
 	// version the last one known, with what was signalled since.
 	engine, version string
@@ -97,19 +94,19 @@ func (in *Input) followLocked() {
 	in.regions = in.index.Regions()
 
 	before := in.items
-	in.items, in.order = make(map[string]*item, len(in.set.Items)), make([]*item, len(in.set.Items))
+	in.items, in.order = make(map[watcher.Object]*item, len(in.set.Items)), make([]*item, len(in.set.Items))
 	read := map[string]bool{}
 	uncovered := 0
 	for i, it := range in.set.Items {
-		x := before[it.IdentityJSON]
+		x := before[it.Object]
 		if region := in.index.Region(i); (x == nil || first) && slices.Contains(in.regions, region) {
 			read[region] = true
 		}
 		if x == nil {
-			x = &item{identity: it.IdentityJSON, signalled: map[string]time.Time{}}
+			x = &item{object: it.Object, signalled: map[string]time.Time{}}
 		}
 		x.engine, x.version = it.ResourceVersion, it.ResourceVersion
-		in.items[x.identity], in.order[i] = x, x
+		in.items[x.object], in.order[i] = x, x
 		if in.index.Uncovered(i) != "" {
 			uncovered++
 		}
@@ -129,13 +126,8 @@ func (in *Input) followLocked() {
 		}
 	}
 	in.log.Info("following the watch set", "items", len(in.order), "regions", in.regions, "without_coverage", uncovered)
-	if in.tooOld() {
-		in.log.Error("cannot watch", "error", errTooOld)
-	}
 	in.reportLocked(a.sightLocked(now))
 }
-
-func (in *Input) tooOld() bool { return len(in.order) > 0 && !in.index.Typed() }
 
 // reportLocked asks for the resync that the last Apply is owed, once every
 // region was read or is known not to be.
@@ -183,7 +175,7 @@ func (in *Input) eventLocked(e trail.Event, objects []service.Object) (matched, 
 
 func (in *Input) signal(x *item, e trail.Event) watcher.Signal {
 	s := watcher.Signal{
-		IdentityJSON:    x.identity,
+		Object:          x.object,
 		ResourceVersion: e.Time.UTC().Format(time.RFC3339) + "/" + e.ID,
 		ObservedAt:      e.Time,
 		Echo:            e.Caller.Matches(in.a.cfg.OwnPrincipals),
@@ -277,7 +269,7 @@ func (in *Input) Resync(_ context.Context, req feed.ResyncRequest) ([]watcher.Re
 		}
 		in.log.Info("reading again what could not be delivered", "since", req.Since, "dropped_signals", req.Dropped)
 	}
-	if in.index == nil || in.tooOld() {
+	if in.index == nil {
 		return nil, false
 	}
 	return in.uncoveredLocked(a.sightLocked(time.Now()))
@@ -297,9 +289,9 @@ func (in *Input) uncoveredLocked(seen map[string]sight) (items []watcher.ResyncI
 		switch {
 		case why != "":
 			x.told = true
-			items = append(items, watcher.ResyncItem{IdentityJSON: x.identity, Uncovered: true, Reason: why})
+			items = append(items, watcher.ResyncItem{Object: x.object, Uncovered: true, Reason: why})
 		case x.told:
-			items = append(items, watcher.ResyncItem{IdentityJSON: x.identity, ResourceVersion: x.version})
+			items = append(items, watcher.ResyncItem{Object: x.object, ResourceVersion: x.version})
 		}
 	}
 	return items, len(items) > 0
@@ -397,8 +389,6 @@ func (in *Input) sights() ([]sight, error) {
 		return nil, a.unidentified()
 	case in.index == nil:
 		return nil, errors.New("no watch set yet")
-	case in.tooOld():
-		return nil, errTooOld
 	}
 	seen := a.sightLocked(time.Now())
 	out := make([]sight, len(in.regions))

@@ -122,7 +122,7 @@ func NewAccount(cfg Config) (*Account, error) {
 
 // Input adds a drift source. sink is its feed, and name is for the log.
 func (a *Account) Input(name string, sink feed.Sink) *Input {
-	in := &Input{a: a, sink: sink, log: a.log.With("source", name), items: map[string]*item{}, floors: map[string]time.Time{}}
+	in := &Input{a: a, sink: sink, log: a.log.With("source", name), items: map[watcher.Object]*item{}, floors: map[string]time.Time{}}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.inputs = append(a.inputs, in)
@@ -322,7 +322,7 @@ func (a *Account) sightLocked(now time.Time) map[string]sight {
 func (a *Account) newIndex(items []watcher.WatchItem) *match.Index {
 	in := make([]match.Item, len(items))
 	for i, it := range items {
-		in[i] = match.Item{Identity: it.IdentityJSON, Types: it.Types}
+		in[i] = match.Item{Type: it.ResourceType, Identity: it.IdentityJSON}
 	}
 	return match.NewIndex(a.cfg.Rules, in, match.Scope{Account: a.who.Account, Partition: a.who.Partition})
 }

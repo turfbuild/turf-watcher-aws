@@ -115,10 +115,22 @@ func typeOf(identity string) string {
 	return "aws_example"
 }
 
+func object(identity string) watcher.Object {
+	return watcher.Object{ResourceType: typeOf(identity), IdentityJSON: identity}
+}
+
 func set(identities ...string) watcher.WatchSet {
-	ws := watcher.WatchSet{Built: true}
+	var objects []watcher.Object
 	for _, id := range identities {
-		ws.Items = append(ws.Items, watcher.WatchItem{IdentityJSON: id, Types: []string{typeOf(id)}})
+		objects = append(objects, object(id))
+	}
+	return setOf(objects...)
+}
+
+func setOf(objects ...watcher.Object) watcher.WatchSet {
+	ws := watcher.WatchSet{Built: true}
+	for _, o := range objects {
+		ws.Items = append(ws.Items, watcher.WatchItem{Object: o})
 	}
 	return ws
 }
@@ -179,7 +191,7 @@ func TestSignals(t *testing.T) {
 		id := updateFunction(t, f, "hello", 0)
 		time.Sleep(20 * time.Second)
 		want := []watcher.Signal{{
-			IdentityJSON: hello, Managers: []string{ada}, ObservedAt: at.UTC(),
+			Object: object(hello), Managers: []string{ada}, ObservedAt: at.UTC(),
 			ResourceVersion: at.UTC().Format(time.RFC3339) + "/" + id,
 		}}
 		if got := s.take(); !reflect.DeepEqual(got, want) {
@@ -197,7 +209,7 @@ func TestSignals(t *testing.T) {
 		updateFunction(t, f, "unmanaged", 0)
 		time.Sleep(20 * time.Second)
 		got := s.take()
-		if ids := identities(got); !slices.Equal(ids, identities([]watcher.Signal{{IdentityJSON: hello}, {IdentityJSON: param}, {IdentityJSON: role}})) {
+		if ids := identities(got); !slices.Equal(ids, identities([]watcher.Signal{{Object: object(hello)}, {Object: object(param)}, {Object: object(role)}})) {
 			t.Errorf("signalled %v", ids)
 		}
 		for _, x := range got {
@@ -469,7 +481,7 @@ func TestUnreadableRegion(t *testing.T) {
 		in.Apply(t.Context(), set(hello, role), startup)
 		time.Sleep(5 * time.Second)
 		items, _ := in.Resync(t.Context(), feed.ResyncRequest{})
-		if len(items) != 1 || items[0].IdentityJSON != role || !strings.Contains(items[0].Reason, "cannot be read") || strings.Contains(items[0].Reason, "route") {
+		if len(items) != 1 || items[0].Object != object(role) || !strings.Contains(items[0].Reason, "cannot be read") || strings.Contains(items[0].Reason, "route") {
 			t.Errorf("items %+v", items)
 		}
 	})
@@ -481,26 +493,73 @@ func (failing) LookupEvents(context.Context, *cloudtrail.LookupEventsInput, ...f
 	return nil, errors.New("no route to host")
 }
 
-// An engine from before the types cannot be fed.
-func TestNoTypes(t *testing.T) {
+// Resource types that share an identity are watched, versioned and covered each
+// for itself.
+func TestTypesOfOneIdentity(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
+		const (
+			bucket = `{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`
+			web    = `{"account_id":"111122223333","name":"web","region":"us-west-2"}`
+		)
+		of := func(typ, identity string) watcher.Object {
+			return watcher.Object{ResourceType: typ, IdentityJSON: identity}
+		}
+		policy, block, versioning := of("aws_s3_bucket_policy", bucket), of("aws_s3_bucket_public_access_block", bucket), of("aws_s3_bucket_versioning", bucket)
+		// A cluster has no rule, and no more to do with a parameter than its name.
+		parameter, cluster := of("aws_ssm_parameter", web), of("aws_ecs_cluster", web)
+
 		f, s := fakeaws.New(), &sink{}
 		in := start(t, f, nil).Input("prod", s)
-		in.Apply(t.Context(), watcher.WatchSet{Built: true, Items: []watcher.WatchItem{{IdentityJSON: hello}, {IdentityJSON: role}}}, startup)
-		time.Sleep(5 * time.Second)
-		for _, err := range []error{in.Ready(), in.Watching()} {
-			if err == nil || !strings.Contains(err.Error(), "Turf 1.7.1 or later") {
-				t.Errorf("%v", err)
+		wrote := func(source, name string, request map[string]any) string {
+			return call(t, f, 0, "eventSource", source+".amazonaws.com", "eventName", name, "requestParameters", request)
+		}
+		// expect takes the signals, each of them for this event.
+		expect := func(event string, want ...watcher.Object) {
+			t.Helper()
+			time.Sleep(30 * time.Second)
+			got := map[watcher.Object]bool{}
+			for _, x := range s.take() {
+				if got[x.Object] || !strings.HasSuffix(x.ResourceVersion, "/"+event) {
+					t.Errorf("signalled %+v, want event %s once", x, event)
+				}
+				got[x.Object] = true
+			}
+			if len(got) != len(want) || slices.ContainsFunc(want, func(o watcher.Object) bool { return !got[o] }) {
+				t.Errorf("signalled %v, want %v", got, want)
 			}
 		}
-		if items, post := in.Resync(t.Context(), feed.ResyncRequest{}); post {
-			t.Errorf("posted %v", items)
+		ws := setOf(policy, block, cluster, parameter)
+		in.Apply(t.Context(), ws, startup)
+		time.Sleep(5 * time.Second)
+		items, _ := in.Resync(t.Context(), feed.ResyncRequest{})
+		if want := []watcher.ResyncItem{{Object: cluster, Uncovered: true, Reason: "no rule for aws_ecs_cluster"}}; !slices.Equal(items, want) {
+			t.Errorf("resync %+v, want %+v", items, want)
 		}
-		// An empty set says nothing about the engine.
-		in.Apply(t.Context(), set(), startup)
-		time.Sleep(time.Second)
-		if in.Ready() != nil || in.Watching() != nil {
-			t.Errorf("an empty set: %v, %v", in.Ready(), in.Watching())
+
+		expect(wrote("ssm", "PutParameter", map[string]any{"name": "web"}), parameter)
+		expect(wrote("s3", "PutBucketPolicy", map[string]any{"bucketName": "b"}), policy)
+		expect(wrote("s3", "PutBucketVersioning", map[string]any{"bucketName": "b"}))
+		changed := wrote("s3", "DeleteBucket", map[string]any{"bucketName": "b"})
+		at := time.Now().UTC().Format(time.RFC3339)
+		expect(changed, policy, block)
+
+		// Another type of the same bucket joins. What was read of the bucket just
+		// before is news for it alone, and the engine's version of one type says
+		// nothing about another.
+		ws = setOf(policy, block, versioning, cluster, parameter)
+		ws.Items[0].ResourceVersion = at + "/" + changed
+		in.Apply(t.Context(), ws, feed.Reason{Cause: feed.WatchSet})
+		time.Sleep(30 * time.Second)
+		var events []string
+		for _, x := range s.take() {
+			if x.Object != versioning {
+				t.Errorf("signalled %+v again", x)
+			}
+			events = append(events, x.ResourceVersion)
+		}
+		slices.Sort(events)
+		if len(events) != 2 || !strings.HasSuffix(events[1], "/"+changed) {
+			t.Errorf("the new type was told of %v, want its two calls", events)
 		}
 	})
 }
@@ -653,7 +712,7 @@ func TestMemoryIsBounded(t *testing.T) {
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
-		if n := len(in.items[hello].signalled); n < 70 || n > 80 {
+		if n := len(in.items[object(hello)].signalled); n < 70 || n > 80 {
 			t.Errorf("%d events remembered, want 75 minutes' worth", n)
 		}
 	})

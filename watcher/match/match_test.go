@@ -16,8 +16,8 @@ const (
 	east    = "us-east-1"
 )
 
-func item(identity string, types ...string) match.Item {
-	return match.Item{Identity: identity, Types: types}
+func item(identity, typ string) match.Item {
+	return match.Item{Type: typ, Identity: identity}
 }
 
 // wrote is a call, as the tail hands it over.
@@ -52,21 +52,24 @@ func TestMatch(t *testing.T) {
 		5:  item(`{"account_id":"444455556666","function_name":"hello","region":"us-west-2"}`, "aws_lambda_function"),
 		6:  item(`{"account_id":"111122223333","name":"hello","region":"us-west-2"}`, "aws_ssm_parameter"),
 		7:  item(`{"account_id":"111122223333","name":"hello"}`, "aws_iam_role"),
-		8:  item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket", "aws_s3_bucket_versioning"),
+		8:  item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket"),
 		9:  item(`{"account_id":"111122223333","bucket":"c","region":"us-west-2"}`, "aws_s3_bucket_policy"),
 		10: item(`{"arn":"arn:aws:iam::111122223333:role/aws-service-role/ecs.amazonaws.com/AWSServiceRoleForECS"}`, "aws_iam_service_linked_role"),
 		11: item(`{"log_group_arn":"arn:aws:logs:us-west-2:111122223333:log-group:g"}`, "aws_cloudwatch_log_transformer"),
 		12: item(`{"account_id":"111122223333"}`, "aws_iam_outbound_web_identity_federation"),
 		13: item(`{"account_id":"111122223333","layer_name":"deps","region":"us-west-2","version":4}`, "aws_lambda_layer_version"),
 		14: item(`{"account_id":"111122223333","function_name":"arn:aws:lambda:us-west-2:111122223333:function:hello","name":"live","region":"us-west-2"}`, "aws_lambda_alias"),
-		15: item(`{"account_id":"111122223333","function_name":"hello","region":"us-west-2"}`, "aws_lambda_function"),
+		// Other types that share an identity with the ones above.
+		15: item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket_versioning"),
+		16: item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket_policy"),
+		17: item(`{"account_id":"111122223333","name":"hello","region":"us-west-2"}`, "aws_ecs_cluster"),
 	}
 	ix := match.NewIndex(service.Default, items, match.Scope{})
 	for _, tt := range []struct {
 		name, source, call, region, request string
 		want                                []int
 	}{
-		{"by name", "lambda", "UpdateFunctionCode20150331v2", west, `{"functionName":"hello"}`, []int{0, 15}},
+		{"by name", "lambda", "UpdateFunctionCode20150331v2", west, `{"functionName":"hello"}`, []int{0}},
 		{"another region", "lambda", "UpdateFunctionCode20150331v2", "eu-west-1", `{"functionName":"hello"}`, []int{4}},
 		{"a region with nothing", "lambda", "UpdateFunctionCode20150331v2", east, `{"functionName":"hello"}`, nil},
 		{"another name", "lambda", "UpdateFunctionCode20150331v2", west, `{"functionName":"hello2","description":"hello"}`, nil},
@@ -74,9 +77,11 @@ func TestMatch(t *testing.T) {
 		{"a global service", "iam", "TagRole", east, `{"roleName":"hello"}`, []int{7}},
 		{"a permission, and not its function", "lambda", "AddPermission20150331v2", west, `{"functionName":"hello","statementId":"s3"}`, []int{1}},
 		{"a permission on an alias", "lambda", "RemovePermission20150331v2", west, `{"functionName":"hello:live","statementId":"s3"}`, []int{2}},
-		{"what goes with a function", "lambda", "DeleteFunction20150331", west, `{"functionName":"hello"}`, []int{0, 1, 2, 3, 14, 15}},
-		{"what goes with a version", "lambda", "DeleteFunction20150331", west, `{"functionName":"hello","qualifier":"live"}`, []int{0, 2, 15}},
-		{"types that share an identity", "s3", "PutBucketVersioning", west, `{"bucketName":"b"}`, []int{8}},
+		{"what goes with a function", "lambda", "DeleteFunction20150331", west, `{"functionName":"hello"}`, []int{0, 1, 2, 3, 14}},
+		{"what goes with a version", "lambda", "DeleteFunction20150331", west, `{"functionName":"hello","qualifier":"live"}`, []int{0, 2}},
+		{"one of the types that share an identity", "s3", "PutBucketTagging", west, `{"bucketName":"b"}`, []int{8}},
+		{"two of them: the provider reads versioning into the bucket too", "s3", "PutBucketVersioning", west, `{"bucketName":"b"}`, []int{8, 15}},
+		{"all of them", "s3", "DeleteBucket", west, `{"bucketName":"b"}`, []int{8, 15, 16}},
 		{"a type that the call does not write", "s3", "PutBucketVersioning", west, `{"bucketName":"c"}`, nil},
 		{"an identity that is an ARN", "iam", "DeleteServiceLinkedRole", east, `{"roleName":"AWSServiceRoleForECS"}`, []int{10}},
 		{"an ARN that the call does not have", "logs", "PutTransformer", west, `{"logGroupIdentifier":"g"}`, []int{11}},
@@ -144,23 +149,28 @@ func TestUncovered(t *testing.T) {
 		item(`{"arn":"arn:aws:iam::444455556666:policy/p"}`, "aws_iam_policy"),
 		item(`[]`, "aws_iam_policy"),
 		item(`{"account_id":"111122223333","function_name":"hello"}`, "aws_lambda_function"),
-		item(`{"account_id":"111122223333","region":"us-west-2","function_name":"hello"}`),
 		item(`{"account_id":"111122223333","region":"us-west-2","bucket":"b","key":"k"}`, "aws_s3_object"),
-		// Watched for the one type all the same.
-		item(`{"account_id":"111122223333","region":"us-west-2","bucket":"b"}`, "aws_s3_bucket", "aws_s3_bucket_new"),
+		// The one type has a rule and the other has none.
+		item(`{"account_id":"111122223333","region":"us-west-2","bucket":"b"}`, "aws_s3_bucket"),
+		item(`{"account_id":"111122223333","region":"us-west-2","bucket":"b"}`, "aws_s3_bucket_new"),
 		item(`{"account_id":"111122223333","name":"deployer"}`, "aws_iam_role"),
 	}
 	ix := match.NewIndex(service.Default, items, match.Scope{Account: account, Partition: "aws-us-gov"})
 	for i, want := range []string{
-		"no rule for aws_example", match.ReasonOtherAccount, match.ReasonOtherAccount, match.ReasonNotObject, match.ReasonNoRegion, match.ReasonNoTypes,
-		"no rule for aws_s3_object: CloudTrail's event history has no calls on objects", "no rule for aws_s3_bucket_new", "",
+		"no rule for aws_example", match.ReasonOtherAccount, match.ReasonOtherAccount, match.ReasonNotObject, match.ReasonNoRegion,
+		"no rule for aws_s3_object: CloudTrail's event history has no calls on objects", "", "no rule for aws_s3_bucket_new", "",
 	} {
 		if got := ix.Uncovered(i); got != want {
 			t.Errorf("item %d: %q, want %q", i, got, want)
 		}
 	}
-	if got := matches(ix, wrote(t, "s3", "PutBucketTagging", west, `{"bucketName":"b"}`)); !slices.Equal(got, []int{7}) {
+	if got := matches(ix, wrote(t, "s3", "PutBucketTagging", west, `{"bucketName":"b"}`)); !slices.Equal(got, []int{6}) {
 		t.Errorf("matched %v", got)
+	}
+	for i, want := range []string{"", "", "", "", "", "", west, "", "us-gov-west-1"} {
+		if got := ix.Region(i); got != want {
+			t.Errorf("item %d: in %q, want %q", i, got, want)
+		}
 	}
 	// Regions where nothing can match are not worth reading.
 	if got := ix.Regions(); !slices.Equal(got, []string{"us-gov-west-1", west}) {
@@ -182,16 +192,6 @@ func TestPartition(t *testing.T) {
 		if got := ix.Region(0); got != want {
 			t.Errorf("with %s: %s, want %s", identity, got, want)
 		}
-	}
-}
-
-func TestTyped(t *testing.T) {
-	old := item(`{"account_id":"111122223333","name":"deployer"}`)
-	if match.NewIndex(service.Default, []match.Item{old}, match.Scope{}).Typed() {
-		t.Error("an item without types counts")
-	}
-	if !match.NewIndex(service.Default, []match.Item{old, item(`{}`, "aws_example")}, match.Scope{}).Typed() {
-		t.Error("one item with types does not count")
 	}
 }
 
