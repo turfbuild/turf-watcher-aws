@@ -2,3 +2,8 @@
 /bin/
 # Chart packages and release files from a local release dry run.
 /dist/
+# The kubeconfig and logs from make teste2e.
+/.e2e/
+# Provider downloads from checking examples/.
+.terraform/
+.terraform.lock.hcl
