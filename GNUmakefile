@@ -35,7 +35,7 @@ teste2e:
 # The watcher's image, for the local platform.
 .PHONY: image
 image:
-	docker build --build-context library=../turf-watcher-go -t $(IMAGE) --build-arg VERSION=$(VERSION) .
+	docker build -t $(IMAGE) --build-arg VERSION=$(VERSION) .
 
 # The chart: lint, render each ci/ values file through kubeconform, and check
 # what the schema refuses and that no RBAC is rendered.
