@@ -220,14 +220,27 @@ func parse(identityJSON string) (identity, error) {
 	return id, nil
 }
 
-// PartitionOf is the partition of a region: aws-us-gov, aws-cn, or aws for any
-// other, and for none.
+// partitions are the partitions other than aws, as the AWS SDK's tables have
+// them: the start of the names of a partition's regions, and the region that
+// IAM signs for there. That region is where aws, aws-us-gov and aws-cn record
+// the calls to a global service, and it is taken to be so in the others.
+var partitions = []struct{ id, prefix, global string }{
+	{"aws-us-gov", "us-gov-", "us-gov-west-1"},
+	{"aws-cn", "cn-", "cn-north-1"},
+	{"aws-iso", "us-iso-", "us-iso-east-1"},
+	{"aws-iso-b", "us-isob-", "us-isob-east-1"},
+	{"aws-iso-e", "eu-isoe-", "eu-isoe-west-1"},
+	{"aws-iso-f", "us-isof-", "us-isof-south-1"},
+	{"aws-eusc", "eusc-", "eusc-de-east-1"},
+}
+
+// PartitionOf is the partition of a region. It is aws for a region of no other
+// partition, and for none.
 func PartitionOf(region string) string {
-	switch {
-	case strings.HasPrefix(region, "us-gov-"):
-		return "aws-us-gov"
-	case strings.HasPrefix(region, "cn-"):
-		return "aws-cn"
+	for _, p := range partitions {
+		if strings.HasPrefix(region, p.prefix) {
+			return p.id
+		}
 	}
 	return "aws"
 }
@@ -235,11 +248,10 @@ func PartitionOf(region string) string {
 // globalRegion is where a partition records the calls to its global services,
 // such as IAM.
 func globalRegion(partition string) string {
-	switch partition {
-	case "aws-us-gov":
-		return "us-gov-west-1"
-	case "aws-cn":
-		return "cn-north-1"
+	for _, p := range partitions {
+		if p.id == partition {
+			return p.global
+		}
 	}
 	return "us-east-1"
 }

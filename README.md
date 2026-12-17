@@ -80,9 +80,11 @@ needs this and nothing else:
 | EKS with IRSA | `serviceAccount.annotations."eks.amazonaws.com/role-arn"` |
 | any other cluster | `aws.roleArn`: the chart projects a service account token for `sts.amazonaws.com`, and AWS trades it for the role. AWS has to be able to reach the cluster's issuer. |
 
-In AWS GovCloud (US) and China, also set `aws.region` to a region of the partition. It says
-where to sign in, not what to watch. With `aws.account` set it also says which partition the
-account is in, and so in which region its calls to IAM are recorded.
+In AWS GovCloud (US) and China, and in any other partition but `aws`, also set `aws.region` to a
+region of the partition. It says where to sign in, not what to watch. With `aws.account` set it
+also says which partition the account is in, and so in which region its calls to IAM are
+recorded. The watcher is tested against the `aws` partition alone. For the others it takes the
+regions from the AWS SDK's tables.
 
 Without `aws.account`, the watcher asks STS which account its credentials are for. That needs
 no permission.
