@@ -410,6 +410,94 @@ func TestCurrentWhileReplaying(t *testing.T) {
 	})
 }
 
+// A replay ends where its rewind was asked for, however long it takes: what
+// came later was never lost. A second rewind asks again only for what was
+// delivered before it.
+func TestReplayEndsWhereItWasAsked(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, at := busyTrail(t, 5, 50)
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		// A re-read has begun, and the replays share its requests.
+		time.Sleep(20*time.Minute + 2500*time.Millisecond)
+		since := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+		tail.Rewind(west, since)
+		time.Sleep(20 * time.Second)
+		again := since.Add(time.Minute)
+		before, asked := got.all(), time.Now()
+		tail.Rewind(west, again)
+		time.Sleep(10 * time.Minute)
+		if h := health(t, tail, west); h.Behind {
+			t.Errorf("health %+v, want not behind", h)
+		}
+
+		replays := 0
+		for _, r := range f.asked() {
+			if r.to.IsZero() {
+				continue // a poll or a re-read
+			}
+			replays++
+			if r.to.After(asked.Add(clockSlack + time.Second)) {
+				t.Errorf("a replay read from %v to %v; the last rewind was asked for at %v", r.from, r.to, asked)
+			}
+		}
+		if replays == 0 {
+			t.Error("no request had an end: the test does not test a replay")
+		}
+		wrong := 0
+		for id, n := range got.all() {
+			want := 1
+			switch was := before[id]; {
+			case was > 0 && !at[id].Before(again):
+				want = was + 1
+			case was > 0 && !at[id].Before(since):
+				want = 2
+			}
+			if n == want {
+				continue
+			}
+			if wrong++; wrong <= 3 {
+				t.Errorf("%s was delivered %d times, want %d", id, n, want)
+			}
+		}
+		if wrong > 3 {
+			t.Errorf("and so were %d more", wrong-3)
+		}
+	})
+}
+
+// Several sources start in one region: the first has the last hour read, and
+// each of the others rewinds to it. The read that is under way answers them for
+// what it has not got to, and each replays only what it had.
+func TestRewindsIntoTheFirstRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, start := &fakeTrail{tb: t, region: west}, time.Now()
+		var ids []string
+		for i := range 8 * 60 * 90 { // eight a second, from an hour ago
+			ids = append(ids, fmt.Sprintf("e-%05d", i))
+			f.add(ids[i], start.Add(-time.Hour+time.Duration(i)*time.Second/8), time.Second)
+		}
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(50 * time.Millisecond)
+		tail.Rewind(west, start.Add(-time.Hour))
+		time.Sleep(time.Minute)
+		tail.Rewind(west, start.Add(-time.Hour))
+		asked := time.Now()
+
+		// The hour is 576 pages, and the two replays are a few more.
+		time.Sleep(24 * time.Minute)
+		if h := health(t, tail, west); h.Behind || tail.Current([]string{west}) != nil {
+			t.Errorf("health %+v, want current and not behind", h)
+		}
+		got.mu.Lock()
+		defer got.mu.Unlock()
+		for _, id := range ids[:8*60*60] {
+			if n := got.got[id]; n < 1 || n > 3 || got.last[id].Before(asked) {
+				t.Fatalf("%s was delivered %d times, last at %v; the last rewind was asked for at %v", id, n, got.last[id], asked)
+			}
+		}
+	})
+}
+
 // With more calls than a region can read, a rewind still ends: it has a share of
 // the requests of the re-reads, which are late then, and the region says so.
 func TestReplayInARegionWithNothingToSpare(t *testing.T) {
@@ -726,6 +814,7 @@ func TestGapsMerge(t *testing.T) {
 		cfg := Config{Client: func(string) LookupAPI { return nil }, MaxReplay: 24 * time.Hour}
 		r := newRegion(&cfg, west, nil)
 		r.gaps = add(r.gaps, ago(60), time.Time{}, 0)
+		r.gaps[0].began = now
 		check := func(from, to time.Time) {
 			t.Helper()
 			if len(r.gaps) != 2 || !r.gaps[0].from.Equal(ago(60)) || !r.gaps[0].to.IsZero() {

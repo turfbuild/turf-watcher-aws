@@ -226,12 +226,14 @@ func (t *Tail) SetRegions(names []string) {
 	}
 }
 
-// Rewind reads a region again from a time, and delivers the events since then
-// again. It is for a caller that may have lost what was delivered. It goes
-// no further back than MaxReplay. It reports whether the region is tailed.
+// Rewind reads a region again from a time, and delivers again the events since
+// then that were delivered before it was asked for. It is for a caller that
+// may have lost what was delivered. It goes no further back than MaxReplay. It
+// reports whether the region is tailed.
 //
 // The region is Behind until that is done, which takes long where there are
 // many calls, and it stays current: new events and late ones are read first.
+// What a read that is under way has still to deliver is not read twice.
 func (t *Tail) Rewind(region string, to time.Time) bool {
 	t.mu.Lock()
 	r, ok := t.regions[region]

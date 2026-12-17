@@ -35,6 +35,9 @@ type fakeTrail struct {
 	events   []fakeEvent
 	sorted   bool
 	requests []time.Time
+	// ranges are what the requests without a token asked for. A zero end is
+	// none.
+	ranges []fakeRange
 	// fail answers the error of a request, by its number from 0.
 	fail func(n int) error
 	// empty answers whether a request gets an empty page with a token first.
@@ -44,6 +47,14 @@ type fakeTrail struct {
 	expired map[string]bool
 	// hang makes requests wait for their context.
 	hang bool
+}
+
+type fakeRange struct{ from, to time.Time }
+
+func (f *fakeTrail) asked() []fakeRange {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.ranges)
 }
 
 type fakeEvent struct {
@@ -92,6 +103,9 @@ func (f *fakeTrail) LookupEvents(ctx context.Context, in *cloudtrail.LookupEvent
 		f.tb.Errorf("%s: two requests within %v", f.region, now.Sub(f.requests[n-1]))
 	}
 	f.requests = append(f.requests, now)
+	if in.NextToken == nil {
+		f.ranges = append(f.ranges, fakeRange{from: aws.ToTime(in.StartTime), to: aws.ToTime(in.EndTime)})
+	}
 
 	var o cloudtrail.Options
 	for _, opt := range opts {

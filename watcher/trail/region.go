@@ -62,8 +62,9 @@ type region struct {
 	mu       sync.Mutex
 	health   Health
 	rewindTo time.Time // zero when none is asked for
-	// rewinds counts the rewinds asked for.
-	rewinds uint64
+	// rewindAt is when the last rewind was asked for, and rewinds counts them.
+	rewindAt time.Time
+	rewinds  uint64
 }
 
 // mark is what is remembered of an event that was read.
@@ -78,13 +79,21 @@ type mark struct {
 // a region with as many calls as the polls and the re-reads can read.
 const replayShare = 8
 
+// clockSlack is how far past the time a rewind was asked for its replay reads.
+// What was delivered by then was called by then, so the time itself would do
+// if this clock and CloudTrail's agreed. A minute allows for one that is
+// behind. Events that arrive late need no allowance: they were not delivered
+// yet, and the polls and the re-reads find them as they do any other.
+const clockSlack = time.Minute
+
 // span is a stretch of history to read in full, newest first.
 type span struct {
-	// rewind is the last rewind that asked for a replay, and zero for any other
-	// span. A replay delivers again what was last delivered before that rewind.
+	// rewind is the last rewind that this span answers, and zero when it answers
+	// none. It delivers again what was last delivered before that rewind.
 	rewind uint64
 	from   time.Time
-	// to is zero for a span that reaches the newest event.
+	// to is zero for a span that reaches the newest event. A replay ends where
+	// its rewind was asked for: what came later was never lost.
 	to    time.Time
 	token *string
 	// oldest is the time of the oldest event read so far.
@@ -117,6 +126,7 @@ func (r *region) rewind(to time.Time) {
 	if r.rewindTo.IsZero() || to.Before(r.rewindTo) {
 		r.rewindTo = to
 	}
+	r.rewindAt = time.Now()
 	r.rewinds++
 	r.health.Behind = true
 	r.mu.Unlock()
@@ -377,13 +387,15 @@ func (r *region) within(from time.Time) time.Time {
 	return oldest
 }
 
-// add puts a stretch of history into gaps or replays.
+// add puts a stretch of history into gaps or replays. A span that no request
+// was made for yet is widened. So there are at most two: the one being read,
+// and one for all that is added meanwhile.
 func add(spans []*span, from, to time.Time, rewind uint64) []*span {
-	if len(spans) < 2 {
+	n := len(spans)
+	if n == 0 || !spans[n-1].began.IsZero() {
 		return append(spans, &span{from: from, to: to, rewind: rewind})
 	}
-	// The last one has not been started: widen it.
-	last := spans[len(spans)-1]
+	last := spans[n-1]
 	if from.Before(last.from) {
 		last.from = from
 	}
@@ -394,20 +406,45 @@ func add(spans []*span, from, to time.Time, rewind uint64) []*span {
 	return spans
 }
 
+// rest is the newest time that a span is still to read: where it has got to,
+// or its end. Zero is no end.
+func (s *span) rest() time.Time {
+	if !s.oldest.IsZero() {
+		return s.oldest
+	}
+	return s.to
+}
+
 func (r *region) applyRewind() {
 	r.mu.Lock()
-	to, asked := r.rewindTo, r.rewinds
+	from, at, asked := r.rewindTo, r.rewindAt, r.rewinds
 	r.rewindTo = time.Time{}
 	r.mu.Unlock()
-	if to.IsZero() {
+	if from.IsZero() {
 		return
 	}
-	if now := time.Now(); to.After(now) {
-		to = now
+	if from.After(at) {
+		from = at
 	}
 	// What was read stays in seen, so that a poll still stops where it would
-	// have. The replay tells by the count which events to deliver again.
-	r.replays = add(r.replays, to.Truncate(time.Second), time.Time{}, asked)
+	// have. A span tells by the count which events to deliver again.
+	from, to := from.Truncate(time.Second), at.Add(clockSlack)
+	// What a gap or a replay is still to read of this, it reads after the
+	// rewind was asked for. It answers the rewind for that part, and only the
+	// rest is a replay of its own.
+	for _, s := range slices.Concat(r.gaps, r.replays) {
+		rest := s.rest()
+		if rest.IsZero() || rest.After(to) {
+			rest = to
+		}
+		if !from.Before(s.from.Truncate(time.Second)) && from.Before(rest) {
+			s.rewind = max(s.rewind, asked)
+			from = rest
+		}
+	}
+	if from.Before(to) {
+		r.replays = add(r.replays, from, to, asked)
+	}
 }
 
 // prune forgets the events that no later read can meet.
