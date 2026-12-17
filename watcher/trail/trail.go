@@ -274,7 +274,8 @@ type Health struct {
 	Region string
 	// Added is when the region joined the set.
 	Added time.Time
-	// LastPoll is when the last poll that succeeded began. Zero is never.
+	// LastPoll is when the last poll that succeeded began. Zero is never. A
+	// poll that had to leave some of what is new for later succeeded too.
 	LastPoll time.Time
 	// CurrentAt is the last time as of which everything that Event history
 	// showed had been read. Zero is never. What a Rewind asked for again does

@@ -501,7 +501,12 @@ func TestOverCapacity(t *testing.T) {
 			f.add(id, time.Now().Add(time.Duration(i)*time.Second/80), time.Second)
 		}
 		tail, got := startTail(t, Config{}, []string{west}, f)
-		time.Sleep(2*time.Minute + 30*time.Second)
+		time.Sleep(90 * time.Second)
+		// No poll reads all that is new, and each one succeeds.
+		if h := health(t, tail, west); time.Since(h.LastPoll) > 30*time.Second {
+			t.Errorf("the last poll was %v ago", time.Since(h.LastPoll))
+		}
+		time.Sleep(time.Minute)
 		if kind := kindOf(tail.Current([]string{west})); kind != Behind {
 			t.Errorf("Current kind %q, want behind", kind)
 		}

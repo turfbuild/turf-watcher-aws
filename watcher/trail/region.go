@@ -189,16 +189,21 @@ func (r *region) poll(ctx context.Context, began time.Time) {
 		s.token = out.NextToken
 		// An empty page with a token says nothing about the pages below it.
 		if s.token == nil || len(out.Events) > 0 && fresh == 0 {
-			r.polled = began
-			r.mu.Lock()
-			r.health.LastPoll = began
-			r.mu.Unlock()
-			r.prune()
+			r.donePoll(began)
 			return
 		}
 	}
+	// The requests it had all answered, so it is a poll that succeeded.
 	r.gaps = add(r.gaps, s.from, s.oldest, 0)
+	r.donePoll(began)
+}
+
+// donePoll notes a poll whose events are all read or in a gap.
+func (r *region) donePoll(began time.Time) {
 	r.polled = began
+	r.mu.Lock()
+	r.health.LastPoll = began
+	r.mu.Unlock()
 	r.prune()
 }
 
