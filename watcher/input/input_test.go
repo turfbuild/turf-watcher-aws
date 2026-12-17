@@ -767,7 +767,8 @@ func TestStopAndApply(t *testing.T) {
 		time.Sleep(10 * time.Minute)
 		// Made before the stop, and it arrives after.
 		updateFunction(t, f, "hello", 3*time.Minute)
-		time.Sleep(time.Minute)
+		// Not in the instant of a poll, which would be counted or not.
+		time.Sleep(time.Minute + 500*time.Millisecond)
 		wantSignals(t, s, hello)
 		in.Stop()
 		if in.Watching() == nil {
