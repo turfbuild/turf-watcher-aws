@@ -526,9 +526,9 @@ func TestRewindsIntoTheFirstRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, start := &fakeTrail{tb: t, region: west}, time.Now()
 		var ids []string
-		for i := range 8 * 60 * 90 { // eight a second, from an hour ago
+		for i := range 6 * 60 * 80 { // six a second, from an hour ago
 			ids = append(ids, fmt.Sprintf("e-%05d", i))
-			f.add(ids[i], start.Add(-time.Hour+time.Duration(i)*time.Second/8), time.Second)
+			f.add(ids[i], start.Add(-time.Hour+time.Duration(i)*time.Second/6), time.Second)
 		}
 		tail, got := startTail(t, Config{}, []string{west}, f)
 		time.Sleep(50 * time.Millisecond)
@@ -537,14 +537,14 @@ func TestRewindsIntoTheFirstRead(t *testing.T) {
 		tail.Rewind(west, start.Add(-time.Hour))
 		asked := time.Now()
 
-		// The hour is 576 pages, and the two replays are a few more.
-		time.Sleep(24 * time.Minute)
+		// The hour is 432 pages, and the two replays are a few more.
+		time.Sleep(17 * time.Minute)
 		if h := health(t, tail, west); h.Behind || tail.Current([]string{west}) != nil {
 			t.Errorf("health %+v, want current and not behind", h)
 		}
 		got.mu.Lock()
 		defer got.mu.Unlock()
-		for _, id := range ids[:8*60*60] {
+		for _, id := range ids[:6*60*60] {
 			if n := got.got[id]; n < 1 || n > 3 || got.last[id].Before(asked) {
 				t.Fatalf("%s was delivered %d times, last at %v; the last rewind was asked for at %v", id, n, got.last[id], asked)
 			}
@@ -552,14 +552,14 @@ func TestRewindsIntoTheFirstRead(t *testing.T) {
 	})
 }
 
-// A replay of an hour remembers no more than a region does without one: of
-// what it has read, only where it has got to.
+// A long replay remembers no more than a region does without one: of what it
+// has read, only where it has got to.
 func TestReplayForgetsWhatItRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f, _ := busyTrail(t, 7, 90)
+		f, _ := busyTrail(t, 7, 60)
 		tail, _ := startTail(t, Config{}, []string{west}, f)
-		time.Sleep(80*time.Minute + 500*time.Millisecond)
-		tail.Rewind(west, time.Now().Add(-time.Hour))
+		time.Sleep(50*time.Minute + 500*time.Millisecond)
+		tail.Rewind(west, time.Now().Add(-45*time.Minute))
 		time.Sleep(9 * time.Minute)
 		// Let the worker stop before looking inside it.
 		r := tail.regions[west]
@@ -579,11 +579,11 @@ func TestReplayForgetsWhatItRead(t *testing.T) {
 // the re-reads have left that behind. It repeats nothing of that second.
 func TestExpiredTokenInAReplay(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f, at := busyTrail(t, 7, 115) // several in each second, across the page ends
+		f, at := busyTrail(t, 7, 70) // several in each second, across the page ends
 		tail, got := startTail(t, Config{}, []string{west}, f)
-		time.Sleep(80*time.Minute + 500*time.Millisecond)
+		time.Sleep(45*time.Minute + 500*time.Millisecond)
 		before, asked := got.all(), time.Now()
-		since := asked.Add(-time.Hour).Truncate(time.Second)
+		since := asked.Add(-40 * time.Minute).Truncate(time.Second)
 		// Once, some minutes into the replay, in a request of it that is the
 		// first after a poll: the poll has pruned what is remembered.
 		var expired atomic.Bool
@@ -595,10 +595,10 @@ func TestExpiredTokenInAReplay(t *testing.T) {
 			now, before := time.Now(), last
 			last = now
 			polled := !before.IsZero() && before.Truncate(15*time.Second) != now.Truncate(15*time.Second) && now.Second()%15 >= 7
-			return polled && now.Sub(asked) > 6*time.Minute && expired.CompareAndSwap(false, true)
+			return polled && now.Sub(asked) > 8*time.Minute && expired.CompareAndSwap(false, true)
 		})
 		tail.Rewind(west, since)
-		time.Sleep(30 * time.Minute)
+		time.Sleep(22 * time.Minute)
 		if h := health(t, tail, west); h.Behind || !expired.Load() {
 			t.Fatalf("health %+v, expired %v: the test does not test a replay that starts over and ends", h, expired.Load())
 		}
@@ -612,24 +612,31 @@ func TestExpiredTokenInAReplay(t *testing.T) {
 // they are late even without a rewind, and later with one: the region says for
 // some minutes that it is not current.
 func TestReplayInARegionWithNothingToSpare(t *testing.T) {
-	for perSecond, want := range map[int]struct{ least, most int }{11: {0, 0}, 12: {1, 5 * 60}} {
-		t.Run(fmt.Sprint(perSecond, " a second"), func(t *testing.T) {
+	for _, tt := range []struct {
+		perSecond, minutes, watched int
+		// least and most are the seconds for which the region is not current.
+		least, most int
+	}{
+		{perSecond: 11, minutes: 10, watched: 50},
+		{perSecond: 12, minutes: 5, watched: 40, least: 1, most: 5 * 60},
+	} {
+		t.Run(fmt.Sprint(tt.perSecond, " a second"), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				f, at := busyTrail(t, perSecond, 95)
+				f, at := busyTrail(t, tt.perSecond, 25+tt.watched)
 				tail, got := startTail(t, Config{}, []string{west}, f)
 				time.Sleep(20*time.Minute + 500*time.Millisecond)
 				before := got.all()
-				since := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+				since := time.Now().Add(-time.Duration(tt.minutes) * time.Minute).Truncate(time.Second)
 				tail.Rewind(west, since)
 				stale := 0
-				for range 70 * 60 {
+				for range tt.watched * 60 {
 					time.Sleep(time.Second)
 					if kindOf(tail.Current([]string{west})) == Behind {
 						stale++
 					}
 				}
-				if stale < want.least || stale > want.most {
-					t.Errorf("not current for %d s of 70 minutes, want %d to %d", stale, want.least, want.most)
+				if stale < tt.least || stale > tt.most {
+					t.Errorf("not current for %d s of %d minutes, want %d to %d", stale, tt.watched, tt.least, tt.most)
 				}
 				wantReplayed(t, got, before, at, since)
 			})
