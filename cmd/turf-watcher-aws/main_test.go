@@ -58,6 +58,7 @@ func TestFlagsRefused(t *testing.T) {
 		{"--own-principals=turf", "ARN"},
 		{"--account=prod", "12 digits"},
 		{"--poll=0s", "--poll"},
+		{"--poll=1s", "at least 2s"},
 		{"--ignore-events=CreateLogStream", "--ignore-events"},
 		{"--ignore-events=logs:CreateLogStream", "--ignore-events"},
 	} {

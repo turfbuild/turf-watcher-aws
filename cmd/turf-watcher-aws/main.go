@@ -52,7 +52,7 @@ func parse(args []string) (*options, error) {
 	o.own = o.flags.List("own-principals", nil, "callers whose changes are the provider's own, and so are not drift: the ARN of an IAM role (with its path), of one principal, or of an IAM OIDC provider")
 	o.account = o.flags.String("account", "", "the AWS account ID watched; empty asks STS whose credentials these are")
 	o.lookback = o.flags.Duration("lookback", time.Hour, "how far back to read at the start; at most 2160h")
-	o.poll = o.flags.Duration("poll", 15*time.Second, "how often each region is read for new events")
+	o.poll = o.flags.Duration("poll", 15*time.Second, "how often each region is read for new events; at least 2s")
 	o.overlap = o.flags.Duration("overlap", 15*time.Minute, "how far back each region is read again, every third of it or 5m, for events that CloudTrail delivered late")
 	o.ignore = o.flags.List("ignore-events", nil, "calls to ignore although a rule has them, as <event source>:<event name>, such as lambda.amazonaws.com:PublishVersion20150331")
 	if err := o.flags.Parse(args); err != nil || o.flags.ShowVersion {
@@ -90,6 +90,11 @@ func (o *options) check() error {
 		if d <= 0 {
 			return fmt.Errorf("--%s: want more than 0", flag)
 		}
+	}
+	// A poll takes one of the requests, of which there is one a second. More
+	// often than this, nothing is left to read what the polls could not.
+	if *o.poll < 2*time.Second {
+		return fmt.Errorf("--poll %v: want at least 2s", *o.poll)
 	}
 	for _, s := range *o.ignore {
 		if source, event, ok := strings.Cut(s, ":"); !ok || !strings.Contains(source, ".") || event == "" {

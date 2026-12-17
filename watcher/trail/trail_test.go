@@ -664,6 +664,7 @@ func TestNewChecksItsConfig(t *testing.T) {
 		"replay past the history":     func(c *Config) { c.MaxReplay = 91 * 24 * time.Hour },
 		"replay less than lookback":   func(c *Config) { c.MaxReplay = time.Minute },
 		"window within its interval":  func(c *Config) { c.RereadWindow = c.RereadInterval + 5*time.Minute },
+		"polls with every request":    func(c *Config) { c.PollInterval = time.Second },
 		"stale before the next poll":  func(c *Config) { c.StaleAfter = 20 * time.Second },
 		"backoff bounds out of order": func(c *Config) { c.MaxBackoff = time.Second },
 	} {

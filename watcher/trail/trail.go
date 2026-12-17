@@ -69,7 +69,9 @@ type Config struct {
 	// region could not be read for long. What is older is left out, with a
 	// warning. Default 24 h, at least Lookback and at most 90 days.
 	MaxReplay time.Duration
-	// PollInterval is the time between polls for new events. Default 15 s.
+	// PollInterval is the time between polls for new events. Default 15 s, and
+	// at least twice RequestInterval: a poll takes a request, and the rest of
+	// the work needs one too.
 	PollInterval time.Duration
 	// RereadInterval is the time between re-reads for late events. Default
 	// 5 min.
@@ -129,6 +131,8 @@ func (c *Config) setDefaults() error {
 		return errors.New("trail: MaxReplay is less than Lookback")
 	case c.RereadWindow <= c.RereadInterval:
 		return errors.New("trail: RereadWindow must be more than RereadInterval, or late events are lost")
+	case c.PollInterval < 2*c.RequestInterval:
+		return errors.New("trail: PollInterval must be at least twice RequestInterval, or the polls leave no request for the rest")
 	case c.StaleAfter < 2*c.PollInterval:
 		return errors.New("trail: StaleAfter must be at least twice PollInterval")
 	case c.MaxBackoff < c.MinBackoff:

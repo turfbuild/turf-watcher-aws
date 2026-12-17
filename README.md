@@ -238,7 +238,7 @@ rest with `extraArgs` or `extraEnv`.
 | `--own-principals` | `TURF_WATCHER_OWN_PRINCIPALS` | (empty) | Callers whose changes are echoes. |
 | `--account` | `TURF_WATCHER_ACCOUNT` | asks STS | The AWS account ID. |
 | `--lookback` | `TURF_WATCHER_LOOKBACK` | `1h` | How far back to read at the start. |
-| `--poll` | `TURF_WATCHER_POLL` | `15s` | How often each region is read. |
+| `--poll` | `TURF_WATCHER_POLL` | `15s` | How often each region is read; at least `2s`. |
 | `--overlap` | `TURF_WATCHER_OVERLAP` | `15m` | How far back each region is read again, for late events. |
 | `--ignore-events` | `TURF_WATCHER_IGNORE_EVENTS` | (empty) | Calls to ignore although a rule has them: `<event source>:<event name>`. |
 | `--scopes-off` | `TURF_WATCHER_SCOPES_OFF` | `false` | Address an engine run with scopes off. |
