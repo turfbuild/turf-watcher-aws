@@ -664,9 +664,11 @@ func TestMissingRules(t *testing.T) {
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateAlias20150331", "requestParameters", map[string]any{"alias": "hunter2"})
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateFunctionCode20150331v2", "requestParameters", map[string]any{"functionName": "hello"})
 		call(t, f, 0, "eventSource", "sqs.amazonaws.com", "eventName", "CreateQueue")
+		// A call that is known not to name its object in this form.
+		call(t, f, 0, "eventSource", "ssm.amazonaws.com", "eventName", "DeleteAssociation", "requestParameters", map[string]any{"name": "hunter2", "instanceId": "i-1"})
 		time.Sleep(20 * time.Second)
 		wantSignals(t, s)
-		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 1, "ignored": 1, "other_service": 1} {
+		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 2, "ignored": 1, "other_service": 1} {
 			if got := testutil.ToFloat64(a.cfg.Metrics.events.WithLabelValues(west, outcome)); got != n {
 				t.Errorf("%s: %v, want %v", outcome, got, n)
 			}
@@ -675,6 +677,10 @@ func TestMissingRules(t *testing.T) {
 		defer a.mu.Unlock()
 		out := log.String()
 		if strings.Count(out, "ReinventFunction") != 1 || strings.Count(out, "UpdateAlias20150331") != 1 || strings.Contains(out, "hunter2") || strings.Contains(out, "CreateQueue") {
+			t.Errorf("log %s", out)
+		}
+		// Nobody is asked to report what the rules know.
+		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 {
 			t.Errorf("log %s", out)
 		}
 	})

@@ -143,6 +143,10 @@ var ssm = Service{
 		"aws_ssm_service_setting": {"setting": {{"arn", ServiceSetting}}},
 	},
 
+	Unnamed: map[string]string{
+		"DeleteAssociation": "the older form names a document and an instance, and the identity has the association's ID",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_ssm_activation has no identity":             {"CreateActivation", "DeleteActivation"},
 		"aws_ssm_default_patch_baseline has no identity": {"RegisterDefaultPatchBaseline"},
