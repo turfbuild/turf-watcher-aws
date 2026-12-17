@@ -151,13 +151,17 @@ func TestThrottledPartWay(t *testing.T) {
 		if h := health(t, tail, west); h.Err == nil || h.Err.Kind != Throttled || !h.Behind {
 			t.Errorf("health %+v, want throttled and behind", h)
 		}
+		// The first poll there was, and it did not succeed.
+		if h := health(t, tail, west); !h.LastPoll.IsZero() {
+			t.Errorf("the last poll that succeeded began at %v, and none did", h.LastPoll)
+		}
 		// Still within StaleAfter.
 		if err := tail.Current([]string{west}); err != nil {
 			t.Errorf("one failure made the region stale: %v", err)
 		}
 		time.Sleep(time.Minute)
 		got.onlyOnce(t, ids)
-		if h := health(t, tail, west); h.Err != nil || h.Behind {
+		if h := health(t, tail, west); h.Err != nil || h.Behind || time.Since(h.LastPoll) > 15*time.Second {
 			t.Errorf("health %+v, want recovered", h)
 		}
 		// 5, 10 and 20 seconds, less up to a fifth.

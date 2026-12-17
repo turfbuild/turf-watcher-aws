@@ -198,31 +198,37 @@ func (r *region) poll(ctx context.Context, began time.Time) {
 	for page := range budget {
 		out, err := r.lookup(ctx, s)
 		if err != nil {
-			if page == 0 {
-				// Nothing was read, so the next poll starts where this one did.
-				return
+			if page > 0 {
+				// What it read is read, and the rest is a gap. A request
+				// failed, so it is not a poll that succeeded.
+				r.gaps = add(r.gaps, s.from, s.oldest, 0)
+				r.donePoll(began, false)
 			}
-			break
+			// With nothing read, the next poll starts where this one did.
+			return
 		}
 		fresh := r.take(ctx, s, out.Events)
 		s.token = out.NextToken
 		// An empty page with a token says nothing about the pages below it.
 		if s.token == nil || len(out.Events) > 0 && fresh == 0 {
-			r.donePoll(began)
+			r.donePoll(began, true)
 			return
 		}
 	}
 	// The requests it had all answered, so it is a poll that succeeded.
 	r.gaps = add(r.gaps, s.from, s.oldest, 0)
-	r.donePoll(began)
+	r.donePoll(began, true)
 }
 
-// donePoll notes a poll whose events are all read or in a gap.
-func (r *region) donePoll(began time.Time) {
+// donePoll notes a poll whose events are all read or in a gap. It succeeded if
+// every request of it was answered.
+func (r *region) donePoll(began time.Time, succeeded bool) {
 	r.polled = began
-	r.mu.Lock()
-	r.health.LastPoll = began
-	r.mu.Unlock()
+	if succeeded {
+		r.mu.Lock()
+		r.health.LastPoll = began
+		r.mu.Unlock()
+	}
 	r.prune()
 }
 
