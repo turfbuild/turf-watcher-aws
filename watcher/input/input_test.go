@@ -680,13 +680,33 @@ func TestMissingRules(t *testing.T) {
 	})
 }
 
+// logBuffer is a log that a test reads while the account writes it.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *logBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *logBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
 // Nothing is watched or reported until the account is known.
 func TestTheAccountIsAskedUntilItAnswers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, s := fakeaws.New(), &sink{}
-		down := errors.New("no route to STS")
+		down := errors.New("not authorized to assume arn:aws:iam::111122223333:role/turf-watcher")
 		tries := 0
+		var log logBuffer
 		a := start(t, f, func(c *Config) {
+			c.Logger = slog.New(slog.NewTextHandler(&log, nil))
 			ask := c.Identify
 			c.Identify = func(ctx context.Context) (Identity, error) {
 				if tries++; tries <= 4 {
@@ -702,8 +722,14 @@ func TestTheAccountIsAskedUntilItAnswers(t *testing.T) {
 		in.Apply(t.Context(), set(hello, foreign), startup)
 		updateFunction(t, f, "hello", 0)
 		time.Sleep(10 * time.Second)
-		if err := in.Watching(); !errors.Is(err, down) {
-			t.Errorf("Watching = %v", err)
+		// A probe answers with these. The log has what AWS said, and they do not.
+		for _, err := range []error{in.Watching(), in.Ready()} {
+			if err == nil || strings.Contains(err.Error(), "arn:") {
+				t.Errorf("not watching, not ready: %v", err)
+			}
+		}
+		if !strings.Contains(log.String(), down.Error()) {
+			t.Errorf("log %s", log.String())
 		}
 		// A loss told of meanwhile is not forgotten.
 		early := time.Now().Add(-5 * time.Hour)

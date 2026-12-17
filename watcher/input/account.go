@@ -12,7 +12,6 @@ package input
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -327,9 +326,12 @@ func (a *Account) newIndex(items []watcher.WatchItem) *match.Index {
 	return match.NewIndex(a.cfg.Rules, in, match.Scope{Account: a.who.Account, Partition: a.who.Partition})
 }
 
+// unidentified is why nothing is watched yet. It goes to whoever asks a probe,
+// so it does not quote AWS: a refusal there can name the role and the account.
+// The log has it.
 func (a *Account) unidentified() error {
 	if a.whoErr != nil {
-		return a.whoErr
+		return errors.New("AWS does not say which account this is; the log has the reason")
 	}
-	return fmt.Errorf("asking AWS which account this is")
+	return errors.New("asking AWS which account this is")
 }
