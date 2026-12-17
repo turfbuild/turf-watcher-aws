@@ -79,9 +79,11 @@ type mark struct {
 }
 
 // replayShare is how many requests a re-read and a replay share for one of the
-// replay's. It is small enough that a re-read still ends within its interval in
-// a region with as many calls as the polls and the re-reads can read.
-const replayShare = 8
+// replay's. With 10 calls a second a re-read has requests to spare, and with
+// 11 it still ends within its interval at this share. With 12 it does not end
+// in time even alone, and a replay makes it later: the region is then not
+// current for some minutes of the hour that the replay takes.
+const replayShare = 12
 
 // clockSlack is how far past the time a rewind was asked for its replay reads.
 // What was delivered by then was called by then, so the time itself would do

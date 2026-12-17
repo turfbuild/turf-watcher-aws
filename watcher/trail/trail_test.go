@@ -548,28 +548,35 @@ func TestRewindsIntoTheFirstRead(t *testing.T) {
 	})
 }
 
-// With more calls than a region can read, a rewind still ends: it has a share of
-// the requests of the re-reads, which are late then, and the region says so.
+// A region with more than ten calls a second has no request to spare. A rewind
+// there has a share of the requests of the re-reads, so that it ends. With 11 a
+// second the re-reads still end in time, and the region stays current. With 12
+// they are late even without a rewind, and later with one: the region says for
+// some minutes that it is not current.
 func TestReplayInARegionWithNothingToSpare(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		f, at := busyTrail(t, 12, 60)
-		tail, got := startTail(t, Config{}, []string{west}, f)
-		time.Sleep(20*time.Minute + 500*time.Millisecond)
-		before := got.all()
-		since := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
-		tail.Rewind(west, since)
-		late := 0
-		for range 35 * 60 {
-			time.Sleep(time.Second)
-			if kindOf(tail.Current([]string{west})) == Behind {
-				late++
-			}
-		}
-		if late == 0 {
-			t.Error("current throughout: the test does not test a region with nothing to spare")
-		}
-		wantReplayed(t, got, before, at, since)
-	})
+	for perSecond, want := range map[int]struct{ least, most int }{11: {0, 0}, 12: {1, 5 * 60}} {
+		t.Run(fmt.Sprint(perSecond, " a second"), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f, at := busyTrail(t, perSecond, 95)
+				tail, got := startTail(t, Config{}, []string{west}, f)
+				time.Sleep(20*time.Minute + 500*time.Millisecond)
+				before := got.all()
+				since := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+				tail.Rewind(west, since)
+				stale := 0
+				for range 70 * 60 {
+					time.Sleep(time.Second)
+					if kindOf(tail.Current([]string{west})) == Behind {
+						stale++
+					}
+				}
+				if stale < want.least || stale > want.most {
+					t.Errorf("not current for %d s of 70 minutes, want %d to %d", stale, want.least, want.most)
+				}
+				wantReplayed(t, got, before, at, since)
+			})
+		})
+	}
 }
 
 // A burst is more than one poll may read. The region says so, reads on, and

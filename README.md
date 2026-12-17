@@ -167,12 +167,15 @@ A call of a mapped service that the rules do not know is logged once by name and
   a minute when it fails in another way. The watcher is then not ready. Its heartbeats stop only
   when it can read no region at all.
 - One region keeps up with about 10 writes a second, sustained: that is our arithmetic, and a test
-  against a stand-in for CloudTrail holds the watcher to it. Above that its objects become uncovered
-  until it has caught up. Nothing is skipped without a log line.
+  against a stand-in for CloudTrail holds the watcher to it. Above that it falls behind, and from
+  about 13 writes a second its objects are uncovered for part of the time, until it has caught up.
+  Nothing is skipped without a log line.
 - **Reading again** uses the requests that are left over: the last 10 minutes for an object that is
   new in the watch set, and more after a loss. In a region with 5 writes a second those 10 minutes
-  take about 3, and with 10 writes a second about 15. The region's objects stay covered meanwhile,
-  and `turf_watcher_aws_region_behind` is 1.
+  take 1 to 3, with 10 writes a second 12 to 16, and with 11 about 40. The region's objects stay
+  covered meanwhile, and `turf_watcher_aws_region_behind` is 1. With 12 writes a second nothing is
+  left over. Reading again then takes requests from the reading of late events, and the region's
+  objects are uncovered for a few minutes of the hour that it takes.
 - **After a restart** the last hour is read again (`--lookback`), and changes that the engine already
   knows are not sent again. The watcher keeps nothing on disk, so one that was down for longer than
   `--lookback` leaves a hole: only the engine's sweep finds what changed in it.
