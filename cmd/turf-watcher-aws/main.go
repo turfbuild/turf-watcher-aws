@@ -20,6 +20,7 @@ import (
 	"github.com/turfbuild/turf-watcher-go/feed"
 
 	"github.com/turfbuild/turf-watcher-aws/watcher/input"
+	"github.com/turfbuild/turf-watcher-aws/watcher/match"
 	"github.com/turfbuild/turf-watcher-aws/watcher/trail"
 )
 
@@ -118,7 +119,8 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	// The SDK's own chain of credentials. STS needs a region to be asked in;
-	// AWS_REGION sets it, and has to outside the aws partition.
+	// AWS_REGION sets it, and has to outside the aws partition. With --account
+	// it is also what says which partition that is.
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithDefaultRegion("us-east-1"), config.WithAppID(name))
 	if err != nil {
 		return fmt.Errorf("the AWS configuration: %w", err)
@@ -157,7 +159,10 @@ func run(ctx context.Context, args []string) error {
 func (o *options) accountConfig(cfg aws.Config) input.Config {
 	identify := input.CallerIdentity(sts.NewFromConfig(cfg))
 	if who := *o.account; who != "" {
-		identify = func(context.Context) (input.Identity, error) { return input.Identity{Account: who}, nil }
+		// STS would say the partition too. The region to sign in is one of it,
+		// and says where the calls to IAM are recorded.
+		id := input.Identity{Account: who, Partition: match.PartitionOf(cfg.Region)}
+		identify = func(context.Context) (input.Identity, error) { return id, nil }
 	}
 	return input.Config{
 		Tail: trail.Config{

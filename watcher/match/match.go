@@ -215,12 +215,14 @@ func parse(identityJSON string) (identity, error) {
 		}
 	}
 	if id.partition == "" && id.region != "" {
-		id.partition = partitionOf(id.region)
+		id.partition = PartitionOf(id.region)
 	}
 	return id, nil
 }
 
-func partitionOf(region string) string {
+// PartitionOf is the partition of a region: aws-us-gov, aws-cn, or aws for any
+// other, and for none.
+func PartitionOf(region string) string {
 	switch {
 	case strings.HasPrefix(region, "us-gov-"):
 		return "aws-us-gov"
