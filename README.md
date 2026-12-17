@@ -238,7 +238,7 @@ rest with `extraArgs` or `extraEnv`.
 | `--provider` | `TURF_WATCHER_PROVIDER` | `hashicorp/aws` | Repeatable or comma-separated, for every source. A bare type means `registry.opentofu.org`; a state Terraform wrote names `registry.terraform.io/hashicorp/aws`. |
 | `--own-principals` | `TURF_WATCHER_OWN_PRINCIPALS` | (empty) | Callers whose changes are echoes. |
 | `--account` | `TURF_WATCHER_ACCOUNT` | asks STS | The AWS account ID. |
-| `--lookback` | `TURF_WATCHER_LOOKBACK` | `1h` | How far back to read at the start. |
+| `--lookback` | `TURF_WATCHER_LOOKBACK` | `1h` | How far back to read at the start; at most `24h`. |
 | `--poll` | `TURF_WATCHER_POLL` | `15s` | How often each region is read; at least `2s`. |
 | `--overlap` | `TURF_WATCHER_OVERLAP` | `15m` | How far back each region is read again, for late events. |
 | `--ignore-events` | `TURF_WATCHER_IGNORE_EVENTS` | (empty) | Calls to ignore although a rule has them: `<event source>:<event name>`. |

@@ -64,6 +64,7 @@ func TestFlagsRefused(t *testing.T) {
 		{"--account=prod", "12 digits"},
 		{"--poll=0s", "--poll"},
 		{"--poll=1s", "at least 2s"},
+		{"--lookback=25h", "at most 24h"},
 		{"--ignore-events=CreateLogStream", "--ignore-events"},
 		{"--ignore-events=logs:CreateLogStream", "--ignore-events"},
 	} {
