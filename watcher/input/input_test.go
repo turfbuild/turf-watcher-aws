@@ -689,6 +689,69 @@ func TestStopAndApply(t *testing.T) {
 	})
 }
 
+// A rewind for one source makes the next one in its region wait, for up to a
+// minute. What the other source is owed is not forgotten as too old meanwhile.
+func TestAReplayWaitsForAnotherSourcesRewind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		in, in2 := a.Input("prod", &sink{}), a.Input("dr", s)
+		in.Apply(t.Context(), set(other), startup)
+		in2.Apply(t.Context(), set(hello), startup)
+		time.Sleep(time.Hour)
+		// The engine refuses the second source for three hours.
+		in2.Stop()
+		time.Sleep(30 * time.Minute)
+		updateFunction(t, f, "hello", 0)
+		time.Sleep(2*time.Hour + 30*time.Minute + 10*time.Second)
+
+		// A new object: the last ten minutes are read again, at once.
+		in.Apply(t.Context(), set(other, strings.ReplaceAll(other, "other", "another")), feed.Reason{Cause: feed.WatchSet})
+		time.Sleep(5 * time.Second)
+		in2.Apply(t.Context(), set(hello), startup)
+		time.Sleep(2 * time.Minute)
+		wantSignals(t, s, hello)
+	})
+}
+
+// The engine takes a source again and refuses it at once, before what it missed
+// was read. That is read the next time, and so is what the feed said it lost
+// just before a refusal.
+func TestAReplayOutlastsAStop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		a.Input("prod", &sink{}).Apply(t.Context(), set(other), startup)
+		in := a.Input("dr", s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(time.Hour)
+		in.Stop()
+		time.Sleep(30 * time.Minute)
+		updateFunction(t, f, "hello", 0)
+		time.Sleep(2*time.Hour + 30*time.Minute)
+
+		in.Apply(t.Context(), set(hello), startup)
+		in.Stop()
+		time.Sleep(10 * time.Second)
+		wantSignals(t, s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(2 * time.Minute)
+		wantSignals(t, s, hello)
+
+		lost := time.Now()
+		updateFunction(t, f, "hello", 0)
+		time.Sleep(2 * time.Hour)
+		wantSignals(t, s, hello)
+		in.Resync(t.Context(), feed.ResyncRequest{Dropped: 1, Since: lost})
+		in.Stop()
+		time.Sleep(10 * time.Second)
+		wantSignals(t, s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(2 * time.Minute)
+		wantSignals(t, s, hello)
+	})
+}
+
 // A source that starts while another has been reading for long is told of the
 // last hour too.
 func TestALaterSource(t *testing.T) {

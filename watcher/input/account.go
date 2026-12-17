@@ -122,7 +122,7 @@ func NewAccount(cfg Config) (*Account, error) {
 
 // Input adds a drift source. sink is its feed, and name is for the log.
 func (a *Account) Input(name string, sink feed.Sink) *Input {
-	in := &Input{a: a, sink: sink, log: a.log.With("source", name), items: map[watcher.Object]*item{}, floors: map[string]time.Time{}}
+	in := &Input{a: a, sink: sink, log: a.log.With("source", name), items: map[watcher.Object]*item{}, floors: map[string]time.Time{}, owed: map[string]time.Time{}}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.inputs = append(a.inputs, in)
