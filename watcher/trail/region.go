@@ -63,7 +63,8 @@ type span struct {
 	token *string
 	// oldest is the time of the oldest event read so far.
 	oldest time.Time
-	// due is when a re-read was, and began when its first page was asked for.
+	// due is when a re-read was, and began when its first page was first asked
+	// for. What arrived since then is for the next read to find.
 	due, began time.Time
 }
 
@@ -193,7 +194,12 @@ func (r *region) lookup(ctx context.Context, s *span) (*cloudtrail.LookupEventsO
 	}
 	if s.token == nil {
 		// Not later: the pages of one read have the same range.
-		s.from, s.began = r.within(s.from), time.Now()
+		s.from = r.within(s.from)
+		// A read that starts over after its token expired goes on below what
+		// it has read, so it still began when its first page was asked for.
+		if s.began.IsZero() {
+			s.began = time.Now()
+		}
 	}
 	in := &cloudtrail.LookupEventsInput{
 		LookupAttributes: []types.LookupAttribute{{

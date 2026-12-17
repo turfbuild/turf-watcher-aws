@@ -432,6 +432,55 @@ func TestExpiredToken(t *testing.T) {
 	})
 }
 
+// A re-read whose token expires goes on below what it has read. Its newest
+// pages are then as old as its first request, and an event that arrived among
+// them since is for the next re-read, which must go back from there.
+func TestExpiredTokenInAReread(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := &fakeTrail{tb: t, region: west}
+		start := time.Now()
+		var ids []string
+		add := func(id string, at time.Time, delay time.Duration) {
+			ids = append(ids, id)
+			f.add(id, at, delay)
+		}
+		for i := range 60 {
+			add(fmt.Sprintf("old-%02d", i), start.Add(-9*time.Minute+time.Duration(i)*8*time.Second), 0)
+		}
+		for i := range 120 { // more than two pages, so that polls stop above the late one
+			add(fmt.Sprintf("busy-%03d", i), start.Add(time.Duration(i)*2333*time.Millisecond), time.Second)
+		}
+		// Called at two minutes and shown at six: after the first re-read, at
+		// five, has read past it.
+		add("late", start.Add(2*time.Minute), 4*time.Minute)
+
+		// The re-read gets two pages. Then nothing answers for nine minutes, and
+		// the token of the third is no longer valid.
+		from, until := start.Add(5*time.Minute+2500*time.Millisecond), start.Add(14*time.Minute)
+		f.fail = func(int) error {
+			if now := time.Now(); now.After(from) && now.Before(until) {
+				return apiError("ThrottlingException")
+			}
+			return nil
+		}
+		var expired atomic.Bool
+		f.expire = func(int) bool {
+			return !time.Now().Before(until) && expired.CompareAndSwap(false, true)
+		}
+
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(until.Sub(start) - time.Second)
+		if got.count("late") != 0 || kindOf(tail.Current([]string{west})) != Throttled {
+			t.Fatal("the late event was read before the outage, or there was none: the test does not test the re-read")
+		}
+		time.Sleep(6 * time.Minute)
+		if !expired.Load() {
+			t.Fatal("no token expired: the test does not test the re-read")
+		}
+		got.onlyOnce(t, ids)
+	})
+}
+
 func TestRequestTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := &fakeTrail{tb: t, region: west, hang: true}
