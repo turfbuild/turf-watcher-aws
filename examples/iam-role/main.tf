@@ -14,8 +14,9 @@ terraform {
   required_version = ">= 1.9"
   required_providers {
     aws = {
-      source  = "hashicorp/aws"
-      version = ">= 5.0"
+      source = "hashicorp/aws"
+      # 5.81 is the first that takes an OIDC provider without thumbprint_list.
+      version = ">= 5.81"
     }
   }
 }
@@ -31,7 +32,14 @@ data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 
 data "aws_iam_policy_document" "trust" {
-  # EKS Pod Identity. The association below says which service account.
+  # EKS Pod Identity. The association below says which service account, in
+  # which cluster. This trust is as wide as the account: whoever may create an
+  # association in any of its clusters can hand the role to a pod. To narrow
+  # it, add conditions on the session tags that Pod Identity sets, as the EKS
+  # user guide has them: aws:RequestTag/eks-cluster-arn,
+  # aws:RequestTag/kubernetes-namespace and
+  # aws:RequestTag/kubernetes-service-account. The cluster's ARN has its
+  # region, which this example does not ask for.
   dynamic "statement" {
     for_each = var.trust == "pod-identity" ? [1] : []
     content {

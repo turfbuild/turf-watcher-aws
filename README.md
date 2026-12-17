@@ -136,11 +136,15 @@ Not covered:
 - **Types without an identity.** The AWS provider gives a resource identity to 594 of its 1,775
   types (6.75.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
   change to a function's URL is found by the sweep and not by the watcher.
-- **Changes through something else.** A call is matched to the objects that it names. Some EC2 calls
-  name only a part of what they change. Detaching an Elastic IP names an association and not the
-  address. Security groups changed on a network interface are not matched to its instance, nor is a
-  volume's new size. Tags of a key pair go by its ID, and the identity has its name. Deleting a
-  security group does not name the rules that are resources of their own. The sweep finds these.
+- **Changes through something else.** A call is matched to the objects that it names, and some
+  calls name only a part of what they change. Detaching an Elastic IP names an association and not
+  the address, and detaching a network interface names an attachment and neither the interface nor
+  the instance. Security groups changed on a network interface are not matched to its instance, nor
+  is a volume's new size. Tags of a key pair go by its ID, and so does a key pair that is deleted by
+  ID: the identity has its name. Deleting a security group does not name the rules that are
+  resources of their own, deleting a subnet does not name its route table associations, and the
+  deletion of a KMS key does not name its aliases. A Systems Manager association that is deleted by
+  its document and instance, the older form, is not named by its ID. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.
@@ -168,7 +172,8 @@ A call of a mapped service that the rules do not know is logged once by name and
   take about 3, and with 10 writes a second about 15. The region's objects stay covered meanwhile,
   and `turf_watcher_aws_region_behind` is 1.
 - **After a restart** the last hour is read again (`--lookback`), and changes that the engine already
-  knows are not sent again. The watcher keeps nothing on disk.
+  knows are not sent again. The watcher keeps nothing on disk, so one that was down for longer than
+  `--lookback` leaves a hole: only the engine's sweep finds what changed in it.
 - **After a longer loss**, such as an engine that was away, it reads again from where it was, for at
   most a day.
 
@@ -178,7 +183,9 @@ Sent to the engine:
 
 - resource types and identities, exactly as the watch set gave them
 - the time and the ID of the CloudTrail event
-- the ARN of the principal that made the call, or the AWS service
+- the ARN of the principal that made the call, or the AWS service. For an assumed role it is the
+  session's ARN, which ends in the session's name: under IAM Identity Center that is often a
+  person's email address.
 - whether the principal is one of `ownPrincipals`
 - for an uncovered object, the reason, which names at most its type or region
 
@@ -214,6 +221,8 @@ parameters included, so treat its role as one that can read them.
 | `nodeSelector`, `tolerations`, `affinity` | empty | |
 | `podAnnotations`, `podLabels` | `{}` | |
 | `priorityClassName` | `""` | |
+| `nameOverride` | the chart's name | The name in the labels, and in the full name after the release's. |
+| `fullnameOverride` | the release's name, with the chart's unless it holds it | The full name: of the Deployment, of the service account, and with `-metrics` of the Service. |
 | `extraArgs` | `[]` | Extra flags (Settings, below), for tuning. |
 | `extraEnv` | `[]` | Extra environment variables. |
 | `metrics.enabled` | `true` | Serve metrics on port 8080, with a Service. |
@@ -272,7 +281,7 @@ On `--metrics-address`, at `/metrics`:
 | `turf_watcher_refusals_total{provider,source,reason}` | Refusals, and events the engine could not place. |
 | `turf_watcher_resyncs_total{provider,source,cause}` | Resyncs delivered, by cause. |
 | `turf_watcher_watch_set_version{provider,source}` | The watch set version last applied. |
-| `turf_watcher_watch_set_items{provider,source}` | Identities in that watch set. |
+| `turf_watcher_watch_set_items{provider,source}` | Objects in that watch set. |
 
 Plus the Go and process collectors.
 
@@ -281,7 +290,7 @@ Plus the Go and process collectors.
 | `delivered` | It wrote a watched object, and a signal was queued. |
 | `known` | It wrote a watched object, and was signalled before. |
 | `unmatched` | It wrote an object that is not in a watch set. |
-| `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. |
+| `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. Also what is not a call: sign-in, Insight and VPC endpoint events. |
 | `no_rule` | A mapped service's call that the rules do not know. Logged once by name. |
 | `unnamed` | A call that has a rule, and does not name its object where the rule looks. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
 | `other_service` | A call of a service without rules. |
