@@ -861,6 +861,34 @@ func TestAReplayOutlastsAStop(t *testing.T) {
 	})
 }
 
+// A replay that was read is no longer owed. A source that is refused after it
+// starts the next time where reading had got to, and not at the replay again.
+func TestStopAfterTheReplayWasRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		a.Input("prod", &sink{}).Apply(t.Context(), set(other), startup)
+		in := a.Input("dr", s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(time.Hour)
+		in.Stop()
+		updateFunction(t, f, "hello", 0)
+		// Three hours are replayed, in a moment. The input looks once a minute
+		// at what it is owed, and the Stop comes before that.
+		time.Sleep(3*time.Hour + 5*time.Second)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(20 * time.Second)
+		wantSignals(t, s, hello)
+		in.Stop()
+
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if ago := time.Since(in.resume); ago < 10*time.Minute || ago > 11*time.Minute {
+			t.Errorf("the next watch set starts %v back, want the ten minutes that events may take to arrive", ago)
+		}
+	})
+}
+
 // A source that starts while another has been reading for long is told of the
 // last hour too.
 func TestALaterSource(t *testing.T) {
