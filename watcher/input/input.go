@@ -27,8 +27,10 @@ type Input struct {
 
 	// set is the watch set last applied, from Apply until Stop.
 	set *watcher.WatchSet
-	// why is what the feed said of it, until the input can report on it.
-	why *feed.Reason
+	// why is what the feed said of it and of the sets before it that the input
+	// could not report on yet, one for each cause. A set that replaces the first
+	// one early still owes the feed the report of a start.
+	why []feed.Reason
 	// index is nil until the account is known, and after Stop.
 	index   *match.Index
 	regions []string
@@ -70,7 +72,12 @@ type item struct {
 func (in *Input) Apply(_ context.Context, set watcher.WatchSet, why feed.Reason) {
 	in.a.mu.Lock()
 	defer in.a.mu.Unlock()
-	in.set, in.why = &set, &why
+	in.set = &set
+	if i := slices.IndexFunc(in.why, func(r feed.Reason) bool { return r.Cause == why.Cause }); i >= 0 {
+		in.why[i] = why
+	} else {
+		in.why = append(in.why, why)
+	}
 	in.followLocked()
 }
 
@@ -136,10 +143,10 @@ func (in *Input) followLocked() {
 	in.reportLocked(a.sightLocked(now))
 }
 
-// reportLocked asks for the resync that the last Apply is owed, once every
-// region was read or is known not to be.
+// reportLocked asks for the resync that the watch sets applied are owed, once
+// every region was read or is known not to be.
 func (in *Input) reportLocked(seen map[string]sight) {
-	if in.why == nil || in.index == nil {
+	if len(in.why) == 0 || in.index == nil {
 		return
 	}
 	for _, region := range in.regions {
@@ -147,7 +154,9 @@ func (in *Input) reportLocked(seen map[string]sight) {
 			return
 		}
 	}
-	in.sink.RequestResync(*in.why)
+	for _, why := range in.why {
+		in.sink.RequestResync(why)
+	}
 	in.why = nil
 	in.blind = in.blindLocked(seen)
 }
@@ -350,7 +359,7 @@ func (in *Input) noteSightLocked(seen map[string]sight) {
 	if in.index == nil {
 		return
 	}
-	if in.why != nil {
+	if len(in.why) > 0 {
 		in.reportLocked(seen)
 		return
 	}

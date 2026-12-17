@@ -223,6 +223,37 @@ func TestSignals(t *testing.T) {
 	})
 }
 
+// A watch set that is replaced before the first one could be reported on still
+// owes the report of a start, which lists every item.
+func TestAStartIsReportedAfterAnEarlyChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		in := a.Input("prod", s)
+		in.Apply(t.Context(), set(hello), startup)
+		// The account is not known yet, and no region was read.
+		in.Apply(t.Context(), set(hello, other), feed.Reason{Cause: feed.WatchSet, Detail: "version 2"})
+		in.Apply(t.Context(), set(hello, other, param), feed.Reason{Cause: feed.WatchSet, Detail: "version 3"})
+		time.Sleep(5 * time.Second)
+		s.mu.Lock()
+		why := slices.Clone(s.resyncs)
+		s.mu.Unlock()
+		if want := []feed.Reason{startup, {Cause: feed.WatchSet, Detail: "version 3"}}; !slices.Equal(why, want) {
+			t.Fatalf("resyncs %v, want %v", why, want)
+		}
+		if items, post := in.Resync(t.Context(), feed.ResyncRequest{Reasons: why}); !post || len(items) != 3 {
+			t.Errorf("the first resync lists %d of 3 items, post %v", len(items), post)
+		}
+		// Once reported, a start is not owed again.
+		s.causes()
+		in.Apply(t.Context(), set(hello), feed.Reason{Cause: feed.WatchSet})
+		time.Sleep(5 * time.Second)
+		if got := s.causes(); !slices.Equal(got, []feed.Cause{feed.WatchSet}) {
+			t.Errorf("resyncs %v after a later change", got)
+		}
+	})
+}
+
 func TestEcho(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, s := fakeaws.New(), &sink{}
