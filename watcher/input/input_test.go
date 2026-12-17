@@ -336,6 +336,51 @@ func TestNewItems(t *testing.T) {
 	})
 }
 
+// A new object in a busy region: the last ten minutes are read again, which
+// takes more than a minute there. The region stays in sight meanwhile, so
+// nothing becomes uncovered and the watcher stays ready.
+func TestBusyRegionStaysInSightWhileReplaying(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		in := a.Input("prod", s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(5 * time.Second)
+		busy := func(d time.Duration) {
+			t.Helper()
+			for range int(d / time.Second) {
+				for range 5 {
+					updateFunction(t, f, "unmanaged", 0)
+				}
+				time.Sleep(time.Second)
+				if err := in.Ready(); err != nil {
+					t.Fatalf("not ready: %v", err)
+				}
+			}
+		}
+		busy(3 * time.Minute)
+		updateFunction(t, f, "other", 0)
+		busy(9 * time.Minute)
+		if got := s.causes(); !slices.Equal(got, []feed.Cause{feed.Startup}) {
+			t.Errorf("resyncs %v", got)
+		}
+
+		in.Apply(t.Context(), set(hello, other), feed.Reason{Cause: feed.WatchSet})
+		busy(time.Minute)
+		if len(s.take()) > 0 {
+			t.Fatal("the ten minutes were read within a minute: the test does not test a long replay")
+		}
+		busy(3 * time.Minute)
+		wantSignals(t, s, other)
+		if got := s.causes(); !slices.Equal(got, []feed.Cause{feed.WatchSet}) {
+			t.Errorf("resyncs %v", got)
+		}
+		if items, post := in.Resync(t.Context(), feed.ResyncRequest{}); post || len(items) > 0 {
+			t.Errorf("a resync lists %v", items)
+		}
+	})
+}
+
 func TestResyncReplaysWhatWasDropped(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, s, s2 := fakeaws.New(), &sink{}, &sink{}
@@ -837,7 +882,7 @@ func TestMetrics(t *testing.T) {
 		f.Deny(west)
 		time.Sleep(60 * time.Second)
 		want := `
-# HELP turf_watcher_aws_region_behind 1 while some of the region's event history is still unread, 0 otherwise.
+# HELP turf_watcher_aws_region_behind 1 while some of the region's event history is still unread or is being read again, 0 otherwise.
 # TYPE turf_watcher_aws_region_behind gauge
 turf_watcher_aws_region_behind{region="us-west-2"} 0
 # HELP turf_watcher_aws_region_poll_age_seconds Seconds since the region's last successful poll began, or since the region was first needed if there was none.

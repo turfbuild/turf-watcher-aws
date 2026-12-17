@@ -337,6 +337,103 @@ func TestRewind(t *testing.T) {
 	})
 }
 
+// busyTrail has a number of calls a second from now on, for some minutes. It
+// answers when each was made.
+func busyTrail(t *testing.T, perSecond, minutes int) (*fakeTrail, map[string]time.Time) {
+	f, at := &fakeTrail{tb: t, region: west}, map[string]time.Time{}
+	start := time.Now()
+	for i := range perSecond * 60 * minutes {
+		id := fmt.Sprintf("e-%05d", i)
+		at[id] = start.Add(time.Duration(i) * time.Second / time.Duration(perSecond))
+		f.add(id, at[id], time.Second)
+	}
+	return f, at
+}
+
+// wantReplayed checks that the events read before a rewind, and made since the
+// time that it went back to, were delivered twice, and all others once.
+func wantReplayed(t *testing.T, got *sink, before map[string]int, at map[string]time.Time, since time.Time) {
+	t.Helper()
+	wrong := 0
+	for id, n := range got.all() {
+		want := 1
+		if before[id] == 1 && !at[id].Before(since) {
+			want = 2
+		}
+		if n == want {
+			continue
+		}
+		if wrong++; wrong <= 3 {
+			t.Errorf("%s was delivered %d times, want %d", id, n, want)
+		}
+	}
+	if wrong > 3 {
+		t.Errorf("and so were %d more", wrong-3)
+	}
+}
+
+// Ten calls a second are what a region can read, with a little to spare. A
+// rewind there takes a quarter of an hour, on what the polls and the re-reads
+// leave. The region says that it is behind and stays current meanwhile: its
+// polls stop where they would without the rewind, and find what is new.
+func TestCurrentWhileReplaying(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, at := busyTrail(t, 10, 50)
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		// Not in the instant of a request.
+		time.Sleep(20*time.Minute + 500*time.Millisecond)
+		if err := tail.Current([]string{west}); err != nil {
+			t.Fatalf("before the rewind: %v", err)
+		}
+		asked, before := time.Now(), got.all()
+		// The tail reads whole seconds.
+		since := asked.Add(-10 * time.Minute).Truncate(time.Second)
+		tail.Rewind(west, since)
+
+		replaying := 0
+		for range 20 * 60 {
+			time.Sleep(time.Second)
+			if err := tail.Current([]string{west}); err != nil {
+				t.Fatalf("%v after the rewind: %v", time.Since(asked), err)
+			}
+			if health(t, tail, west).Behind {
+				replaying++
+			}
+		}
+		if replaying < 60 || replaying > 18*60 {
+			t.Errorf("behind for %d s after the rewind, want some minutes", replaying)
+		}
+		wantReplayed(t, got, before, at, since)
+		if n := len(got.all()); n < 10*60*40-200 {
+			t.Errorf("%d events read in 40 minutes", n)
+		}
+	})
+}
+
+// With more calls than a region can read, a rewind still ends: it has a share of
+// the requests of the re-reads, which are late then, and the region says so.
+func TestReplayInARegionWithNothingToSpare(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, at := busyTrail(t, 12, 60)
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(20*time.Minute + 500*time.Millisecond)
+		before := got.all()
+		since := time.Now().Add(-10 * time.Minute).Truncate(time.Second)
+		tail.Rewind(west, since)
+		late := 0
+		for range 35 * 60 {
+			time.Sleep(time.Second)
+			if kindOf(tail.Current([]string{west})) == Behind {
+				late++
+			}
+		}
+		if late == 0 {
+			t.Error("current throughout: the test does not test a region with nothing to spare")
+		}
+		wantReplayed(t, got, before, at, since)
+	})
+}
+
 // A burst is more than one poll may read. The region says so, reads on, and
 // loses nothing.
 func TestFallingBehindAndCatchingUp(t *testing.T) {
@@ -622,7 +719,7 @@ func TestGapsMerge(t *testing.T) {
 		ago := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 		cfg := Config{Client: func(string) LookupAPI { return nil }, MaxReplay: 24 * time.Hour}
 		r := newRegion(&cfg, west, nil)
-		r.addGap(ago(60), time.Time{})
+		r.gaps = add(r.gaps, ago(60), time.Time{}, 0)
 		check := func(from, to time.Time) {
 			t.Helper()
 			if len(r.gaps) != 2 || !r.gaps[0].from.Equal(ago(60)) || !r.gaps[0].to.IsZero() {
@@ -632,15 +729,15 @@ func TestGapsMerge(t *testing.T) {
 				t.Errorf("gap %v to %v, want %v to %v", g.from, g.to, from, to)
 			}
 		}
-		r.addGap(ago(20), ago(10))
+		r.gaps = add(r.gaps, ago(20), ago(10), 0)
 		check(ago(20), ago(10))
-		r.addGap(ago(15), ago(5))
+		r.gaps = add(r.gaps, ago(15), ago(5), 0)
 		check(ago(20), ago(5))
-		r.addGap(ago(30), ago(12))
+		r.gaps = add(r.gaps, ago(30), ago(12), 0)
 		check(ago(30), ago(5))
-		r.addGap(ago(8), time.Time{})
+		r.gaps = add(r.gaps, ago(8), time.Time{}, 0)
 		check(ago(30), time.Time{})
-		r.addGap(ago(9), ago(1))
+		r.gaps = add(r.gaps, ago(9), ago(1), 0)
 		check(ago(30), time.Time{})
 	})
 }

@@ -159,8 +159,13 @@ A call of a mapped service that the rules do not know is logged once by name and
 - A region that cannot be read makes its objects uncovered: at once when AWS denies it, and after
   a minute when it fails in another way. The watcher is then not ready. Its heartbeats stop only
   when it can read no region at all.
-- By our arithmetic, one region keeps up with about 10 writes a second, sustained. Above that its
-  objects become uncovered until it has caught up. Nothing is skipped without a log line.
+- One region keeps up with about 10 writes a second, sustained: that is our arithmetic, and a test
+  against a stand-in for CloudTrail holds the watcher to it. Above that its objects become uncovered
+  until it has caught up. Nothing is skipped without a log line.
+- **Reading again** uses the requests that are left over: the last 10 minutes for an object that is
+  new in the watch set, and more after a loss. In a region with 5 writes a second those 10 minutes
+  take about 3, and with 10 writes a second about 15. The region's objects stay covered meanwhile,
+  and `turf_watcher_aws_region_behind` is 1.
 - **After a restart** the last hour is read again (`--lookback`), and changes that the engine already
   knows are not sent again. The watcher keeps nothing on disk.
 - **After a longer loss**, such as an engine that was away, it reads again from where it was, for at
@@ -260,7 +265,7 @@ On `--metrics-address`, at `/metrics`:
 |---|---|
 | `turf_watcher_aws_events_total{region,outcome}` | Write events read, by outcome (below). An event that is read again counts again. |
 | `turf_watcher_aws_region_poll_age_seconds{region}` | Seconds since the last successful poll of the region began. |
-| `turf_watcher_aws_region_behind{region}` | 1 while some of the region's history is still unread. |
+| `turf_watcher_aws_region_behind{region}` | 1 while some of the region's history is still unread, or is being read again. |
 | `turf_watcher_posts_total{provider,source,outcome}` | Posts to the engine: `ok`, `error`, `not_registered`, `unauthorized`. |
 | `turf_watcher_events_sent_total{provider,source,type}` | Events the engine answered for: `signal`, `resync`, `heartbeat`. |
 | `turf_watcher_refusals_total{provider,source,reason}` | Refusals, and events the engine could not place. |

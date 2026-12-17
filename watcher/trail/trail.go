@@ -12,6 +12,8 @@
 //     late, below what the polls had already read.
 //   - What a poll cannot finish is remembered and read later. Until then the
 //     region is reported as behind. Nothing is skipped silently.
+//   - What a Rewind asks for again is read on the requests that these leave.
+//     The region is no less current for it.
 //
 // Delivery is at least once, and in no order. An event ID is delivered once
 // for as long as the tail remembers it, unless a Rewind asks for it again.
@@ -223,6 +225,9 @@ func (t *Tail) SetRegions(names []string) {
 // Rewind reads a region again from a time, and delivers the events since then
 // again. It is for a caller that may have lost what was delivered. It goes
 // no further back than MaxReplay. It reports whether the region is tailed.
+//
+// The region is Behind until that is done, which takes long where there are
+// many calls, and it stays current: new events and late ones are read first.
 func (t *Tail) Rewind(region string, to time.Time) bool {
 	t.mu.Lock()
 	r, ok := t.regions[region]
@@ -268,10 +273,11 @@ type Health struct {
 	// LastPoll is when the last poll that succeeded began. Zero is never.
 	LastPoll time.Time
 	// CurrentAt is the last time as of which everything that Event history
-	// showed had been read. Zero is never.
+	// showed had been read. Zero is never. What a Rewind asked for again does
+	// not hold it back.
 	CurrentAt time.Time
-	// Behind: some of the history is still unread. It is normal for a moment
-	// after a start, a rewind or a burst of calls.
+	// Behind: some of the history is still unread, or still to be read again.
+	// It is normal after a start, a rewind or a burst of calls.
 	Behind bool
 	// Err is why the last request failed, or nil when it succeeded.
 	Err *RegionError

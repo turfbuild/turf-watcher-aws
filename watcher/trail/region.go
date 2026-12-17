@@ -3,6 +3,7 @@ package trail
 import (
 	"context"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"time"
 
@@ -12,16 +13,22 @@ import (
 )
 
 // region tails one region. Its goroutine makes every request, one at a time,
-// and shares them between three kinds of work:
+// and shares them between four kinds of work, in this order:
 //
 //   - polls, when one is due, for new events
 //   - gaps, the stretches of history not yet read: the lookback at the start,
-//     a rewind, and what a poll had to leave
+//     and what a poll had to leave
 //   - the re-read for late events
+//   - replays, the stretches that a rewind asked to be delivered again
 //
 // The rule that makes it safe for a poll to stop at the first page with
 // nothing new: whatever lies below that page has been read, is in a gap, or
 // arrived late and will be found by a re-read.
+//
+// A replay is not unread history. The polls and the re-reads go on above it,
+// so a region is as current while it replays as it is without. It takes the
+// requests that the others leave, and one in replayShare of the re-read's, so
+// that it ends in a region that leaves none.
 type region struct {
 	cfg    *Config
 	name   string
@@ -33,14 +40,16 @@ type region struct {
 
 	// The rest up to mu belongs to the goroutine.
 
-	// seen has the events read, by ID, with their times. It is pruned to what
-	// a later read can meet again.
-	seen map[string]time.Time
+	// seen has the events read, by ID. It is pruned to what a later read can
+	// meet again.
+	seen map[string]mark
 	// gaps has at most two spans. The first is being read. The second collects
 	// whatever is added meanwhile, so that adding never sends the reading of
-	// the first back to its start.
-	gaps   []*span
-	reread *span
+	// the first back to its start. replays is the same, for rewinds.
+	gaps, replays []*span
+	reread        *span
+	// yielded counts the requests of a re-read since a replay last had one.
+	yielded int
 	// nextPoll and nextReread are when each is due.
 	nextPoll, nextReread time.Time
 	// polled and rereadAt are when the last poll and the last re-read began
@@ -53,11 +62,28 @@ type region struct {
 	mu       sync.Mutex
 	health   Health
 	rewindTo time.Time // zero when none is asked for
+	// rewinds counts the rewinds asked for.
+	rewinds uint64
 }
+
+// mark is what is remembered of an event that was read.
+type mark struct {
+	at time.Time
+	// rewind is how many rewinds had been asked for when it was last delivered.
+	rewind uint64
+}
+
+// replayShare is how many requests a re-read and a replay share for one of the
+// replay's. It is small enough that a re-read still ends within its interval in
+// a region with as many calls as the polls and the re-reads can read.
+const replayShare = 8
 
 // span is a stretch of history to read in full, newest first.
 type span struct {
-	from time.Time
+	// rewind is the last rewind that asked for a replay, and zero for any other
+	// span. A replay delivers again what was last delivered before that rewind.
+	rewind uint64
+	from   time.Time
 	// to is zero for a span that reaches the newest event.
 	to    time.Time
 	token *string
@@ -75,7 +101,7 @@ func newRegion(cfg *Config, name string, p *pacer) *region {
 		api:    cfg.Client(name),
 		pacer:  p,
 		wake:   make(chan struct{}, 1),
-		seen:   map[string]time.Time{},
+		seen:   map[string]mark{},
 		health: Health{Region: name, Added: time.Now(), Behind: true},
 	}
 }
@@ -91,6 +117,7 @@ func (r *region) rewind(to time.Time) {
 	if r.rewindTo.IsZero() || to.Before(r.rewindTo) {
 		r.rewindTo = to
 	}
+	r.rewinds++
 	r.health.Behind = true
 	r.mu.Unlock()
 	select {
@@ -103,7 +130,7 @@ func (r *region) run(ctx context.Context) {
 	now := time.Now()
 	r.polled, r.rereadAt = now, now
 	r.nextPoll, r.nextReread = now.Add(r.cfg.PollInterval), now.Add(r.cfg.RereadInterval)
-	r.addGap(now.Add(-r.cfg.Lookback), time.Time{})
+	r.gaps = add(r.gaps, now.Add(-r.cfg.Lookback), time.Time{}, 0)
 
 	for ctx.Err() == nil {
 		r.applyRewind()
@@ -122,9 +149,15 @@ func (r *region) run(ctx context.Context) {
 			if r.step(ctx, r.gaps[0]) {
 				r.gaps = r.gaps[1:]
 			}
-		case r.reread != nil:
+		case r.reread != nil && (len(r.replays) == 0 || r.yielded < replayShare-1):
+			r.yielded++
 			if r.step(ctx, r.reread) {
 				r.rereadAt, r.reread, r.clipped = r.reread.began, nil, false
+			}
+		case len(r.replays) > 0:
+			r.yielded = 0
+			if r.step(ctx, r.replays[0]) {
+				r.replays = r.replays[1:]
 			}
 		default:
 			next := r.nextPoll
@@ -164,7 +197,7 @@ func (r *region) poll(ctx context.Context, began time.Time) {
 			return
 		}
 	}
-	r.addGap(s.from, s.oldest)
+	r.gaps = add(r.gaps, s.from, s.oldest, 0)
 	r.polled = began
 	r.prune()
 }
@@ -265,11 +298,13 @@ func (r *region) take(ctx context.Context, s *span, events []types.Event) (fresh
 		if s.oldest.IsZero() || at.Before(s.oldest) {
 			s.oldest = at
 		}
-		if _, ok := r.seen[id]; ok {
+		if m, ok := r.seen[id]; ok && m.rewind >= s.rewind {
 			continue
 		}
 		if id != "" {
-			r.seen[id] = at
+			// Delivered after every rewind asked for so far, so none of them
+			// repeats it.
+			r.seen[id] = mark{at: at, rewind: r.asked()}
 		}
 		fresh++
 
@@ -302,6 +337,12 @@ func (r *region) dropped(n *uint64, why Drop) {
 	}
 }
 
+func (r *region) asked() uint64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.rewinds
+}
+
 func (r *region) count(n *uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -331,24 +372,26 @@ func (r *region) within(from time.Time) time.Time {
 	return oldest
 }
 
-func (r *region) addGap(from, to time.Time) {
-	if len(r.gaps) < 2 {
-		r.gaps = append(r.gaps, &span{from: from, to: to})
-		return
+// add puts a stretch of history into gaps or replays.
+func add(spans []*span, from, to time.Time, rewind uint64) []*span {
+	if len(spans) < 2 {
+		return append(spans, &span{from: from, to: to, rewind: rewind})
 	}
 	// The last one has not been started: widen it.
-	last := r.gaps[len(r.gaps)-1]
+	last := spans[len(spans)-1]
 	if from.Before(last.from) {
 		last.from = from
 	}
 	if to.IsZero() || !last.to.IsZero() && to.After(last.to) {
 		last.to = to
 	}
+	last.rewind = max(last.rewind, rewind)
+	return spans
 }
 
 func (r *region) applyRewind() {
 	r.mu.Lock()
-	to := r.rewindTo
+	to, asked := r.rewindTo, r.rewinds
 	r.rewindTo = time.Time{}
 	r.mu.Unlock()
 	if to.IsZero() {
@@ -357,13 +400,9 @@ func (r *region) applyRewind() {
 	if now := time.Now(); to.After(now) {
 		to = now
 	}
-	to = to.Truncate(time.Second)
-	for id, at := range r.seen {
-		if !at.Before(to) {
-			delete(r.seen, id)
-		}
-	}
-	r.addGap(to, time.Time{})
+	// What was read stays in seen, so that a poll still stops where it would
+	// have. The replay tells by the count which events to deliver again.
+	r.replays = add(r.replays, to.Truncate(time.Second), time.Time{}, asked)
 }
 
 // prune forgets the events that no later read can meet.
@@ -373,14 +412,14 @@ func (r *region) prune() {
 		// The re-read in progress, if any, starts here too.
 		keep = t
 	}
-	for _, s := range r.gaps {
+	for _, s := range slices.Concat(r.gaps, r.replays) {
 		if s.from.Before(keep) {
 			keep = s.from
 		}
 	}
 	keep = keep.Truncate(time.Second)
-	for id, at := range r.seen {
-		if at.Before(keep) {
+	for id, m := range r.seen {
+		if m.at.Before(keep) {
 			delete(r.seen, id)
 		}
 	}
@@ -392,8 +431,10 @@ func (r *region) updateHealth() {
 	// A re-read that outlasts its interval means that late events are not
 	// being found in time.
 	late := r.reread != nil && time.Since(r.reread.due) > r.cfg.RereadInterval
-	r.health.Behind = len(r.gaps) > 0 || late || !r.rewindTo.IsZero()
-	if !r.health.Behind {
+	r.health.Behind = len(r.gaps) > 0 || len(r.replays) > 0 || late || !r.rewindTo.IsZero()
+	// A replay does not make the region less current: the polls stop where they
+	// would without it, and it gives way to the re-reads.
+	if len(r.gaps) == 0 && !late {
 		r.health.CurrentAt = r.polled
 	}
 }
