@@ -43,7 +43,9 @@ type fakeTrail struct {
 	// empty answers whether a request gets an empty page with a token first.
 	empty func(n int) bool
 	// expire answers whether a request's token stops being valid, for good.
+	// ended says for it whether that request has an end, as a replay's has.
 	expire  func(n int) bool
+	ended   bool
 	expired map[string]bool
 	// hang makes requests wait for their context.
 	hang bool
@@ -82,6 +84,12 @@ func (f *fakeTrail) setFail(fail func(int) error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fail = fail
+}
+
+func (f *fakeTrail) setExpire(expire func(int) bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.expire = expire
 }
 
 func (f *fakeTrail) requestTimes() []time.Time {
@@ -132,7 +140,7 @@ func (f *fakeTrail) LookupEvents(ctx context.Context, in *cloudtrail.LookupEvent
 		}
 	}
 	if token := aws.ToString(in.NextToken); token != "" {
-		if f.expire != nil && f.expire(n) {
+		if f.ended = in.EndTime != nil; f.expire != nil && f.expire(n) {
 			if f.expired == nil {
 				f.expired = map[string]bool{}
 			}

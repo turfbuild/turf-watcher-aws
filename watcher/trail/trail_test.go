@@ -552,6 +552,60 @@ func TestRewindsIntoTheFirstRead(t *testing.T) {
 	})
 }
 
+// A replay of an hour remembers no more than a region does without one: of
+// what it has read, only where it has got to.
+func TestReplayForgetsWhatItRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, _ := busyTrail(t, 7, 90)
+		tail, _ := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(80*time.Minute + 500*time.Millisecond)
+		tail.Rewind(west, time.Now().Add(-time.Hour))
+		time.Sleep(9 * time.Minute)
+		// Let the worker stop before looking inside it.
+		r := tail.regions[west]
+		tail.SetRegions(nil)
+		synctest.Wait()
+		if len(r.replays) == 0 || time.Since(r.replays[0].oldest) < 25*time.Minute {
+			t.Fatal("the replay has ended, or has not got far: the test does not test a long one")
+		}
+		// 15 minutes of events, and what came since the last prune.
+		if n := len(r.seen); n > 7*60*21 {
+			t.Errorf("%d events remembered, %d minutes' worth", n, n/7/60)
+		}
+	})
+}
+
+// A replay whose token expires goes on from where it had got to, long after
+// the re-reads have left that behind. It repeats nothing of that second.
+func TestExpiredTokenInAReplay(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, at := busyTrail(t, 7, 115) // several in each second, across the page ends
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		time.Sleep(80*time.Minute + 500*time.Millisecond)
+		before, asked := got.all(), time.Now()
+		since := asked.Add(-time.Hour).Truncate(time.Second)
+		// Once, some minutes into the replay, in a request of it that is the
+		// first after a poll: the poll has pruned what is remembered.
+		var expired atomic.Bool
+		var last time.Time
+		f.setExpire(func(int) bool {
+			if !f.ended {
+				return false
+			}
+			now, before := time.Now(), last
+			last = now
+			polled := !before.IsZero() && before.Truncate(15*time.Second) != now.Truncate(15*time.Second) && now.Second()%15 >= 7
+			return polled && now.Sub(asked) > 6*time.Minute && expired.CompareAndSwap(false, true)
+		})
+		tail.Rewind(west, since)
+		time.Sleep(30 * time.Minute)
+		if h := health(t, tail, west); h.Behind || !expired.Load() {
+			t.Fatalf("health %+v, expired %v: the test does not test a replay that starts over and ends", h, expired.Load())
+		}
+		wantReplayed(t, got, before, at, since)
+	})
+}
+
 // A region with more than ten calls a second has no request to spare. A rewind
 // there has a share of the requests of the re-reads, so that it ends. With 11 a
 // second the re-reads still end in time, and the region stays current. With 12

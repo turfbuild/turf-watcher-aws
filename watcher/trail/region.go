@@ -473,23 +473,40 @@ func (r *region) applyRewind() {
 }
 
 // prune forgets the events that no later read can meet.
+//
+// A replay keeps less than a gap does. A gap must not deliver what was read
+// before it, anywhere in its range. A replay delivers its range whatever is
+// remembered, and must only not repeat itself: when its token expires it goes
+// on from where it has got to, and meets the events of that second again. So
+// a day of a busy region, read again, is not a day of events remembered.
 func (r *region) prune() {
 	keep := r.lateFrom(r.polled)
 	if t := r.lateFrom(r.rereadAt); t.Before(keep) {
 		// The re-read in progress, if any, starts here too.
 		keep = t
 	}
-	for _, s := range slices.Concat(r.gaps, r.replays) {
+	for _, s := range r.gaps {
 		if s.from.Before(keep) {
 			keep = s.from
 		}
 	}
 	keep = keep.Truncate(time.Second)
 	for id, m := range r.seen {
-		if m.at.Before(keep) {
+		if m.at.Before(keep) && !r.replaying(m.at) {
 			delete(r.seen, id)
 		}
 	}
+}
+
+// replaying reports whether a replay that is under way is still to read the
+// events of a time.
+func (r *region) replaying(at time.Time) bool {
+	for _, s := range r.replays {
+		if !s.oldest.IsZero() && !at.After(s.oldest) && !at.Before(s.from) {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *region) updateHealth() {

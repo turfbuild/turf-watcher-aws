@@ -222,7 +222,7 @@ parameters included, so treat its role as one that can read them.
 | `serviceAccount.create` | `true` | |
 | `serviceAccount.name` | the release's full name | |
 | `serviceAccount.annotations` | `{}` | For IRSA. |
-| `resources` | requests 10m CPU, 64Mi; limit 512Mi | |
+| `resources` | requests 10m CPU, 64Mi; limit 512Mi | The watcher remembers which events it has read: in each region the last quarter of an hour, and the lookback while it reads that, at about 180 bytes an event. Reading again adds nothing to it. A `--lookback` of a day in a region with 10 writes a second is about 150 MiB until it is read. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | |
 | `podAnnotations`, `podLabels` | `{}` | |
 | `priorityClassName` | `""` | |
