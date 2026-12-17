@@ -26,9 +26,11 @@ import (
 // arrived late and will be found by a re-read.
 //
 // A replay is not unread history. The polls and the re-reads go on above it,
-// so a region is as current while it replays as it is without. It takes the
-// requests that the others leave, and one in replayShare of the re-read's, so
-// that it ends in a region that leaves none.
+// so a region is as current while it replays as it is without. An event that
+// a replay is the first to read says nothing of the ones below it, so it is
+// still new to a poll, which reads on. A replay takes the requests that the
+// others leave, and one in replayShare of the re-read's, so that it ends in a
+// region that leaves none.
 type region struct {
 	cfg    *Config
 	name   string
@@ -72,6 +74,8 @@ type mark struct {
 	at time.Time
 	// rewind is how many rewinds had been asked for when it was last delivered.
 	rewind uint64
+	// replayed: a replay was the first to read it, and no poll has come by.
+	replayed bool
 }
 
 // replayShare is how many requests a re-read and a replay share for one of the
@@ -91,7 +95,10 @@ type span struct {
 	// rewind is the last rewind that this span answers, and zero when it answers
 	// none. It delivers again what was last delivered before that rewind.
 	rewind uint64
-	from   time.Time
+	// poll and replay say which kind of work it is, for the two that differ in
+	// what they make of an event.
+	poll, replay bool
+	from         time.Time
 	// to is zero for a span that reaches the newest event. A replay ends where
 	// its rewind was asked for: what came later was never lost.
 	to    time.Time
@@ -185,7 +192,7 @@ func (r *region) run(ctx context.Context) {
 // re-reads progress however busy the account is, and leaves the rest as a gap.
 func (r *region) poll(ctx context.Context, began time.Time) {
 	budget := max(1, int(r.cfg.PollInterval/r.cfg.RequestInterval)/2)
-	s := &span{from: r.lateFrom(r.polled)}
+	s := &span{from: r.lateFrom(r.polled), poll: true}
 	for page := range budget {
 		out, err := r.lookup(ctx, s)
 		if err != nil {
@@ -300,7 +307,7 @@ func (r *region) recordResult(err error) {
 }
 
 // take delivers the events of one page that were not read before, and answers
-// how many those were, the dropped ones included.
+// how many were new to this kind of work, the dropped ones included.
 func (r *region) take(ctx context.Context, s *span, events []types.Event) (fresh int) {
 	for _, raw := range events {
 		if ctx.Err() != nil {
@@ -313,13 +320,22 @@ func (r *region) take(ctx context.Context, s *span, events []types.Event) (fresh
 		if s.oldest.IsZero() || at.Before(s.oldest) {
 			s.oldest = at
 		}
-		if m, ok := r.seen[id]; ok && m.rewind >= s.rewind {
+		m, ok := r.seen[id]
+		if ok && m.replayed && s.poll {
+			// Delivered, and new here: a replay read it out of turn, and what
+			// lies below it may not have been read at all.
+			m.replayed = false
+			r.seen[id] = m
+			fresh++
+			continue
+		}
+		if ok && m.rewind >= s.rewind {
 			continue
 		}
 		if id != "" {
 			// Delivered after every rewind asked for so far, so none of them
 			// repeats it.
-			r.seen[id] = mark{at: at, rewind: r.asked()}
+			r.seen[id] = mark{at: at, rewind: r.asked(), replayed: s.replay && (!ok || m.replayed)}
 		}
 		fresh++
 
@@ -444,6 +460,7 @@ func (r *region) applyRewind() {
 	}
 	if from.Before(to) {
 		r.replays = add(r.replays, from, to, asked)
+		r.replays[len(r.replays)-1].replay = true
 	}
 }
 

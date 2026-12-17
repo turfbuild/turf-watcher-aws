@@ -465,6 +465,56 @@ func TestReplayEndsWhereItWasAsked(t *testing.T) {
 	})
 }
 
+// Many calls show at once, just before a rewind. The replay reads the newest of
+// them first, out of turn. The next poll does not take that for the place
+// where it had stopped: it reads all of them, and the region is not called
+// current with some unread.
+func TestPollReadsOnPastWhatAReplayRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, _ := busyTrail(t, 10, 20)
+		tail, got := startTail(t, Config{}, []string{west}, f)
+		// A re-read is under way, so the replay has few requests.
+		time.Sleep(21*time.Minute + 10*time.Second)
+		shown := time.Now()
+		var burst []string
+		for i := range 300 {
+			burst = append(burst, fmt.Sprintf("burst-%03d", i))
+			late := time.Minute + time.Duration(i)*100*time.Millisecond
+			f.add(burst[i], shown.Add(-late), late)
+		}
+		time.Sleep(600 * time.Millisecond)
+		tail.Rewind(west, time.Now().Add(-10*time.Minute))
+
+		unread := func() (n int) {
+			for _, id := range burst {
+				if got.count(id) == 0 {
+					n++
+				}
+			}
+			return n
+		}
+		// Before the next poll.
+		time.Sleep(4 * time.Second)
+		if n := unread(); n == 0 || n == len(burst) {
+			t.Fatalf("%d of the burst unread before the next poll: the test does not test a replay that reads a part of it", n)
+		}
+		for unread() > 0 {
+			if h := health(t, tail, west); h.CurrentAt.After(shown) {
+				t.Fatalf("current as of %v after the burst showed, with %d of it unread", h.CurrentAt.Sub(shown), unread())
+			}
+			if time.Since(shown) > 30*time.Second {
+				t.Fatalf("%d of the burst unread after %v: the polls left it to the replay", unread(), time.Since(shown))
+			}
+			time.Sleep(time.Second)
+		}
+		for _, id := range burst {
+			if n := got.count(id); n != 1 {
+				t.Errorf("%s was delivered %d times", id, n)
+			}
+		}
+	})
+}
+
 // Several sources start in one region: the first has the last hour read, and
 // each of the others rewinds to it. The read that is under way answers them for
 // what it has not got to, and each replays only what it had.
