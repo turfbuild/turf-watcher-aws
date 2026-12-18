@@ -99,3 +99,15 @@ hold 378 types with an identity.
 - **Not drafted, always by hand:** `GoesWith`, `When`/`Unless`/`Absent`, `Identities`, `Recorded`,
   `Internal`, `DatedNames`, `Unnamed`, and calls of one type mapped to another. For the long tail
   these are rare. For the common services they are where the review time goes.
+
+## Fixed while drafting batch A
+
+- A package whose name is not its API's (`elb` for Elastic Load Balancing) took the first API it
+  imports as its own, which was EC2. It now takes the one with the most of its calls, and a call
+  that two of its APIs have goes to that one (`ModifyCapacityReservation`).
+- Two APIs with one event source (both kinds of load balancer) shared one draft and the first
+  one's model. Each now has its own draft, named after its model, to be merged by hand.
+- `Global` counted an identity without an account, such as SQS's `url`, as global. Such an
+  identity is an ARN or a URL that says where it is, and is no longer counted either way.
+
+The calibration numbers above are unchanged by these.

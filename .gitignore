@@ -7,3 +7,5 @@
 # Provider downloads from checking examples/.
 .terraform/
 .terraform.lock.hcl
+# The drafter built with go build in hack/draft-rules.
+/hack/draft-rules/draft-rules

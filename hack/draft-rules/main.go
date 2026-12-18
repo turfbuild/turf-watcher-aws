@@ -110,14 +110,30 @@ func sdkImports(p *pkg) []string {
 	return sortedKeys(seen)
 }
 
-// primaryService is the one whose name is the package's, or the first.
-func primaryService(name string, mine []*awsService) *awsService {
+// primaryService is the one whose name is the package's, or else the one that
+// has the most of the package's calls. The provider's elb package is
+// elasticloadbalancing's, and it calls EC2 too.
+func primaryService(name string, mine []*awsService, resources []*resource) *awsService {
 	for _, a := range mine {
 		if goName(strings.ToLower(a.model.SDKID)) == name || strings.TrimSuffix(a.model.EventSource, ".amazonaws.com") == name {
 			return a
 		}
 	}
-	return mine[0]
+	best, most := mine[0], -1
+	for _, a := range mine {
+		n := 0
+		for _, r := range resources {
+			for _, c := range r.Calls {
+				if a.model.Operations[c.Op] {
+					n++
+				}
+			}
+		}
+		if n > most {
+			best, most = a, n
+		}
+	}
+	return best
 }
 
 func sortedKeys[V any](m map[string]V) []string {
@@ -182,7 +198,7 @@ func draftAll(cfg config) ([]*draft, map[string][]string, error) {
 		return nil, nil, err
 	}
 	names := loadNames(cfg.provider)
-	services := map[string]*awsService{} // by event source
+	services := map[string]*awsService{} // by model: two APIs may share an event source
 	unresolved := map[*awsService]map[string][]string{}
 	noIdentity := map[*awsService]map[string][]string{}
 	identityTypes := map[*awsService][]string{}
@@ -207,7 +223,7 @@ func draftAll(cfg config) ([]*draft, map[string][]string, error) {
 				log.Printf("%s: the model in %s names no event source; skipped", name, dir)
 				continue
 			}
-			a := services[m.EventSource]
+			a := services[dir]
 			if a == nil {
 				short := strings.TrimSuffix(m.EventSource, ".amazonaws.com")
 				var reference struct{ Writes []string }
@@ -215,7 +231,7 @@ func draftAll(cfg config) ([]*draft, map[string][]string, error) {
 					reference.Writes = nil
 				}
 				a = newAWSService(m, reference.Writes)
-				services[m.EventSource] = a
+				services[dir] = a
 				unresolved[a], noIdentity[a] = map[string][]string{}, map[string][]string{}
 			}
 			mine = append(mine, a)
@@ -233,12 +249,16 @@ func draftAll(cfg config) ([]*draft, map[string][]string, error) {
 				p.allOps[op] = true
 			}
 		}
-		primary := primaryService(name, mine)
+		resources := p.resources()
+		primary := primaryService(name, mine, resources)
 
-		for _, r := range p.resources() {
+		for _, r := range resources {
+			// A call that two of the APIs have, as EC2's and ELB's
+			// ModifyCapacityReservation, is the package's own API's.
+			ordered := append([]*awsService{primary}, mine...)
 			byService := map[*awsService][]call{}
 			for _, c := range r.Calls {
-				for _, a := range mine {
+				for _, a := range ordered {
 					if a.model.Operations[c.Op] {
 						byService[a] = append(byService[a], c)
 						break
@@ -294,11 +314,25 @@ func draftAll(cfg config) ([]*draft, map[string][]string, error) {
 		}
 	}
 
+	// Two models with one event source, such as both versions of a service,
+	// are drafted apart and named after their models: a reviewer merges
+	// them into one Service.
+	bySource := map[string]int{}
+	for _, a := range services {
+		if len(a.draft.Service.Rules) > 0 || len(identityTypes[a]) > 0 {
+			bySource[a.model.EventSource]++
+		}
+	}
 	var drafts []*draft
-	for _, source := range sortedKeys(services) {
-		a := services[source]
+	for _, dir := range sortedKeys(services) {
+		a := services[dir]
 		if len(a.draft.Service.Rules) == 0 && len(identityTypes[a]) == 0 {
 			continue
+		}
+		source := a.model.EventSource
+		if bySource[source] > 1 {
+			a.draft.Name = goName(filepath.Base(dir))
+			a.draft.note(fmt.Sprintf("another API records its calls as %s too: merge the drafts into one Service.", source))
 		}
 		var accounted map[string]bool
 		if cfg.onlyNew {

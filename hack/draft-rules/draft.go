@@ -384,10 +384,12 @@ func (a *awsService) global(identities map[string][]string) {
 	region, without := 0, 0
 	for _, r := range a.draft.Service.Rules {
 		attrs := identities[r.Type]
+		// An identity without an account is an ARN or a URL, which says
+		// where it is: SQS's queue_url, Secrets Manager's secret_id.
 		switch {
 		case slices.Contains(attrs, "region"):
 			region++
-		case len(attrs) != 1 || !arnish(attrs[0]):
+		case slices.Contains(attrs, "account_id"):
 			without++
 		}
 	}
