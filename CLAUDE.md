@@ -22,6 +22,8 @@ make example  # tofu fmt, validate and test of examples/iam-role, against a mock
 make teste2e  # hack/e2e.sh: the chart between fake-signals and fake-aws on a throwaway kind cluster
 hack/service-reference.sh [--check]   # refresh or check the copies of AWS's lists of calls
 hack/identities.sh [version|--check]  # refresh or check the copy of the provider's identities
+(cd hack/draft-rules && go run . -provider … -models … -packages eks -out ../../watcher/service)
+                                      # draft a service's rules; see hack/draft-rules/CALIBRATION.md
 ```
 
 A single test: `go test ./watcher/input -run TestRestart -count=1`. `KEEP=1 make teste2e` keeps the kind

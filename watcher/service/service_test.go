@@ -195,6 +195,9 @@ func TestRulesAreWellFormed(t *testing.T) {
 					if f.Format != "" && formats[f.Format] == nil {
 						t.Errorf("%s: format %q", typ, f.Format)
 					}
+					if strings.Contains(f.Path+string(f.Format), "TODO") {
+						t.Errorf("%s: a draft's TODO is left at %q %q", typ, f.Path, f.Format)
+					}
 				}
 			}
 		}
@@ -218,6 +221,14 @@ func TestRulesAreWellFormed(t *testing.T) {
 		}
 		for typ, fields := range s.Identities {
 			check(typ, fields)
+		}
+		// hack/draft-rules marks with TODO what a reviewer must decide.
+		reasons := slices.Concat(slices.Collect(maps.Keys(s.NotMapped)), slices.Collect(maps.Keys(s.Ignored)),
+			slices.Collect(maps.Values(s.Without)), slices.Collect(maps.Values(s.Unnamed)))
+		for _, why := range reasons {
+			if strings.Contains(why, "TODO") {
+				t.Errorf("%s: a draft's TODO is left: %q", s.name(), why)
+			}
 		}
 		for call, why := range s.Unnamed {
 			if why == "" || !slices.ContainsFunc(s.Rules, func(r Rule) bool { return slices.Contains(slices.Concat(r.Calls, r.GoesWith), call) }) {

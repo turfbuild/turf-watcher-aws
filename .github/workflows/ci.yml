@@ -33,6 +33,26 @@ jobs:
       - run: go mod tidy -diff
       - run: go mod verify
 
+  # hack/draft-rules, a module of its own so that the watcher never imports
+  # what it reads.
+  draft-rules:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: hack/draft-rules
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: hack/draft-rules/go.mod
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go mod tidy -diff
+
   unit:
     runs-on: ubuntu-latest
     permissions:

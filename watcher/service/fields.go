@@ -199,7 +199,10 @@ func (f Format) read(s string) string {
 	if f == "" {
 		return s
 	}
-	return formats[f](s)
+	if read := formats[f]; read != nil {
+		return read(s)
+	}
+	return "" // a draft's TODO, which a test rejects
 }
 
 // function splits my-function:v1,
