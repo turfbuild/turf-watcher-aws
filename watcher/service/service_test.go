@@ -96,8 +96,9 @@ func TestEveryWriteIsAccountedFor(t *testing.T) {
 	}
 }
 
-// Every type that the provider gives an identity has a rule or a reason not to,
-// and a rule reads exactly the attributes that the identity has.
+// Every type that the provider gives an identity has a rule, a reason not to, or
+// a place in unmapped, and a rule reads exactly the attributes that the identity
+// has. The identities are all of the provider's: see hack/identities.sh.
 func TestEveryIdentityIsAccountedFor(t *testing.T) {
 	var identities map[string][]string
 	readJSON(t, "testdata/reference/identities.json", &identities)
@@ -143,9 +144,37 @@ func TestEveryIdentityIsAccountedFor(t *testing.T) {
 			}
 		}
 	}
-	for typ := range identities {
-		if why := Default.Covered(typ); ruled[typ] != (why == "") || !ruled[typ] && !strings.Contains(why, ": ") {
-			t.Errorf("%s has no rule and no reason: %q", typ, why)
+	// A type that is not mapped yet is listed as such, by name. A new one is in
+	// no list, and fails here until it has a rule, a reason, or a place there.
+	listed := map[string]string{}
+	for _, s := range All() {
+		for typ := range s.Without {
+			listed[typ] = "without"
+		}
+	}
+	for service, types := range unmapped {
+		if !slices.IsSorted(types) {
+			t.Errorf("unmapped %s: out of order", service)
+		}
+		for _, typ := range types {
+			switch {
+			case identities[typ] == nil:
+				t.Errorf("%s is listed as not mapped yet, and the provider has no identity for it: drop it", typ)
+			case ruled[typ] || listed[typ] == "without":
+				t.Errorf("%s is listed as not mapped yet, and has a rule or a reason: drop it from unmapped", typ)
+			case listed[typ] != "":
+				t.Errorf("%s is listed as not mapped yet more than once", typ)
+			}
+			listed[typ] = service
+		}
+	}
+	for _, typ := range slices.Sorted(maps.Keys(identities)) {
+		why := Default.Covered(typ)
+		if ruled[typ] != (why == "") || !ruled[typ] && listed[typ] == "without" && !strings.Contains(why, ": ") {
+			t.Errorf("%s: a rule %v, and covered says %q", typ, ruled[typ], why)
+		}
+		if !ruled[typ] && listed[typ] == "" {
+			t.Errorf("%s has an identity, no rule and no reason, and is not listed as not mapped yet", typ)
 		}
 	}
 }
