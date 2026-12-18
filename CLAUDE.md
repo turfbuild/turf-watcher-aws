@@ -50,6 +50,9 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    What is true of a whole service is a field of `Service`: `DatedNames`, `Recorded`, `Wrapped` (EC2's
    XML) and `Internal` (events of what a service does by itself, which name their objects only in
    `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
+   A call that in one of its forms names nothing a rule can read goes into `Unnamed` with the reason,
+   so that the log asks nobody to report it. If a covered type is missed that way, the README's list
+   of changes through something else says so.
 4. A new service also goes into `All`, `hack/service-reference.sh` and
    `testdata/reference/identities.json`, and needs a list of every call that writes: in a rule, in
    `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.

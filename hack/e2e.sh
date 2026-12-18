@@ -71,8 +71,8 @@ cleanup() {
 
 # --- images -----------------------------------------------------------------
 log "building images"
-docker build -q --build-context library="$root/../turf-watcher-go" -t "$watcher_image" --build-arg VERSION=e2e "$root" >/dev/null
-docker build -q --build-context library="$root/../turf-watcher-go" -t "$fakes_image" -f "$root/hack/fakes.Dockerfile" "$root" >/dev/null
+docker build -q -t "$watcher_image" --build-arg VERSION=e2e "$root" >/dev/null
+docker build -q -t "$fakes_image" -f "$root/hack/fakes.Dockerfile" "$root" >/dev/null
 arch=$(docker version -f '{{.Server.Arch}}')
 docker pull -q --platform "linux/$arch" "$curl_image" >/dev/null
 

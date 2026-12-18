@@ -12,7 +12,6 @@ package input
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -122,7 +121,7 @@ func NewAccount(cfg Config) (*Account, error) {
 
 // Input adds a drift source. sink is its feed, and name is for the log.
 func (a *Account) Input(name string, sink feed.Sink) *Input {
-	in := &Input{a: a, sink: sink, log: a.log.With("source", name), items: map[watcher.Object]*item{}, floors: map[string]time.Time{}}
+	in := &Input{a: a, sink: sink, log: a.log.With("source", name), items: map[watcher.Object]*item{}, floors: map[string]time.Time{}, owed: map[string]time.Time{}}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.inputs = append(a.inputs, in)
@@ -216,7 +215,11 @@ func (a *Account) deliver(e trail.Event) {
 		if (of == service.NoRule || of == service.Unnamed) && !a.noted[call] {
 			// Once, and with no more of it than its name.
 			a.noted[call] = true
-			a.log.Warn("the rules miss a call that may write a watched object; please report it", "call", call, "why", of, "event_id", e.ID)
+			if why := a.cfg.Rules.Known(e); of == service.Unnamed && why != "" {
+				a.log.Info("a call does not name the object that it may have written; the engine's sweep finds the change", "call", call, "why", why, "event_id", e.ID)
+			} else {
+				a.log.Warn("the rules miss a call that may write a watched object; please report it", "call", call, "why", of, "event_id", e.ID)
+			}
 		}
 	}
 	for _, in := range a.inputs {
@@ -327,9 +330,12 @@ func (a *Account) newIndex(items []watcher.WatchItem) *match.Index {
 	return match.NewIndex(a.cfg.Rules, in, match.Scope{Account: a.who.Account, Partition: a.who.Partition})
 }
 
+// unidentified is why nothing is watched yet. It goes to whoever asks a probe,
+// so it does not quote AWS: a refusal there can name the role and the account.
+// The log has it.
 func (a *Account) unidentified() error {
 	if a.whoErr != nil {
-		return a.whoErr
+		return errors.New("AWS does not say which account this is; the log has the reason")
 	}
-	return fmt.Errorf("asking AWS which account this is")
+	return errors.New("asking AWS which account this is")
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/turfbuild/turf-watcher-go/feed"
 
 	"github.com/turfbuild/turf-watcher-aws/watcher/input"
+	"github.com/turfbuild/turf-watcher-aws/watcher/match"
 	"github.com/turfbuild/turf-watcher-aws/watcher/trail"
 )
 
@@ -27,6 +28,10 @@ import (
 var version = "dev"
 
 const name = "turf-watcher-aws"
+
+// maxReplay is how far back the watcher ever reads: at the start, and after a
+// loss. A day of a busy region is hours of requests.
+const maxReplay = 24 * time.Hour
 
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil && !errors.Is(err, flag.ErrHelp) {
@@ -51,8 +56,8 @@ func parse(args []string) (*options, error) {
 	o.providers = o.flags.List("provider", []string{"hashicorp/aws"}, "the provider types to watch for, for every source")
 	o.own = o.flags.List("own-principals", nil, "callers whose changes are the provider's own, and so are not drift: the ARN of an IAM role (with its path), of one principal, or of an IAM OIDC provider")
 	o.account = o.flags.String("account", "", "the AWS account ID watched; empty asks STS whose credentials these are")
-	o.lookback = o.flags.Duration("lookback", time.Hour, "how far back to read at the start; at most 2160h")
-	o.poll = o.flags.Duration("poll", 15*time.Second, "how often each region is read for new events")
+	o.lookback = o.flags.Duration("lookback", time.Hour, "how far back to read at the start; at most 24h")
+	o.poll = o.flags.Duration("poll", 15*time.Second, "how often each region is read for new events; at least 2s")
 	o.overlap = o.flags.Duration("overlap", 15*time.Minute, "how far back each region is read again, every third of it or 5m, for events that CloudTrail delivered late")
 	o.ignore = o.flags.List("ignore-events", nil, "calls to ignore although a rule has them, as <event source>:<event name>, such as lambda.amazonaws.com:PublishVersion20150331")
 	if err := o.flags.Parse(args); err != nil || o.flags.ShowVersion {
@@ -91,6 +96,14 @@ func (o *options) check() error {
 			return fmt.Errorf("--%s: want more than 0", flag)
 		}
 	}
+	// A poll takes one of the requests, of which there is one a second. More
+	// often than this, nothing is left to read what the polls could not.
+	if *o.poll < 2*time.Second {
+		return fmt.Errorf("--poll %v: want at least 2s", *o.poll)
+	}
+	if *o.lookback > maxReplay {
+		return fmt.Errorf("--lookback %v: want at most 24h", *o.lookback)
+	}
 	for _, s := range *o.ignore {
 		if source, event, ok := strings.Cut(s, ":"); !ok || !strings.Contains(source, ".") || event == "" {
 			return fmt.Errorf("--ignore-events %q: want <event source>:<event name>, such as lambda.amazonaws.com:PublishVersion20150331", s)
@@ -113,7 +126,8 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	// The SDK's own chain of credentials. STS needs a region to be asked in;
-	// AWS_REGION sets it, and has to outside the aws partition.
+	// AWS_REGION sets it, and has to outside the aws partition. With --account
+	// it is also what says which partition that is.
 	cfg, err := config.LoadDefaultConfig(ctx, config.WithDefaultRegion("us-east-1"), config.WithAppID(name))
 	if err != nil {
 		return fmt.Errorf("the AWS configuration: %w", err)
@@ -152,13 +166,16 @@ func run(ctx context.Context, args []string) error {
 func (o *options) accountConfig(cfg aws.Config) input.Config {
 	identify := input.CallerIdentity(sts.NewFromConfig(cfg))
 	if who := *o.account; who != "" {
-		identify = func(context.Context) (input.Identity, error) { return input.Identity{Account: who}, nil }
+		// STS would say the partition too. The region to sign in is one of it,
+		// and says where the calls to IAM are recorded.
+		id := input.Identity{Account: who, Partition: match.PartitionOf(cfg.Region)}
+		identify = func(context.Context) (input.Identity, error) { return id, nil }
 	}
 	return input.Config{
 		Tail: trail.Config{
 			Client:         trail.Clients(cfg),
 			Lookback:       *o.lookback,
-			MaxReplay:      max(24*time.Hour, *o.lookback),
+			MaxReplay:      maxReplay,
 			PollInterval:   *o.poll,
 			RereadWindow:   *o.overlap,
 			RereadInterval: min(5*time.Minute, *o.overlap/3),

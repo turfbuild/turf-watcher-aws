@@ -38,7 +38,9 @@ aws:
   account: ""
   # AWS_REGION: where to sign in, not what to watch. The watch set says what is
   # watched. Empty is us-east-1, unless the cluster sets AWS_REGION. Needed in
-  # the aws-us-gov and aws-cn partitions.
+  # every partition but aws, such as aws-us-gov and aws-cn. With aws.account
+  # set, it is also what says which partition the account is in, and so in
+  # which region its calls to IAM are looked for.
   region: ""
   # The IAM role to assume with a token of this chart's service account, on a
   # cluster that has neither EKS Pod Identity nor IRSA. IAM must trust the

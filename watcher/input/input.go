@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -26,8 +27,10 @@ type Input struct {
 
 	// set is the watch set last applied, from Apply until Stop.
 	set *watcher.WatchSet
-	// why is what the feed said of it, until the input can report on it.
-	why *feed.Reason
+	// why is what the feed said of it and of the sets before it that the input
+	// could not report on yet, one for each cause. A set that replaces the first
+	// one early still owes the feed the report of a start.
+	why []feed.Reason
 	// index is nil until the account is known, and after Stop.
 	index   *match.Index
 	regions []string
@@ -41,6 +44,10 @@ type Input struct {
 	// concern: they are from before it started, or too old to be remembered in
 	// items.
 	floors map[string]time.Time
+	// owed are the times, by region, from which the input asked for history
+	// that the tail has not read yet. No floor rises while a region has one, and
+	// a Stop hands it on to resume.
+	owed map[string]time.Time
 	// resume is how far back the next followed set starts, when a Stop or a
 	// loss says further than the lookback.
 	resume time.Time
@@ -65,7 +72,12 @@ type item struct {
 func (in *Input) Apply(_ context.Context, set watcher.WatchSet, why feed.Reason) {
 	in.a.mu.Lock()
 	defer in.a.mu.Unlock()
-	in.set, in.why = &set, &why
+	in.set = &set
+	if i := slices.IndexFunc(in.why, func(r feed.Reason) bool { return r.Cause == why.Cause }); i >= 0 {
+		in.why[i] = why
+	} else {
+		in.why = append(in.why, why)
+	}
 	in.followLocked()
 }
 
@@ -92,6 +104,7 @@ func (in *Input) followLocked() {
 
 	in.index = a.newIndex(in.set.Items)
 	in.regions = in.index.Regions()
+	maps.DeleteFunc(in.owed, func(region string, _ time.Time) bool { return !slices.Contains(in.regions, region) })
 
 	before := in.items
 	in.items, in.order = make(map[watcher.Object]*item, len(in.set.Items)), make([]*item, len(in.set.Items))
@@ -121,6 +134,7 @@ func (in *Input) followLocked() {
 		if floor, ok := in.floors[region]; !ok || start.Before(floor) {
 			in.floors[region] = start
 		}
+		in.oweLocked(region, start)
 		if !added[region] || start.Before(lookback) {
 			a.rewindLocked(region, start, now)
 		}
@@ -129,10 +143,10 @@ func (in *Input) followLocked() {
 	in.reportLocked(a.sightLocked(now))
 }
 
-// reportLocked asks for the resync that the last Apply is owed, once every
-// region was read or is known not to be.
+// reportLocked asks for the resync that the watch sets applied are owed, once
+// every region was read or is known not to be.
 func (in *Input) reportLocked(seen map[string]sight) {
-	if in.why == nil || in.index == nil {
+	if len(in.why) == 0 || in.index == nil {
 		return
 	}
 	for _, region := range in.regions {
@@ -140,7 +154,9 @@ func (in *Input) reportLocked(seen map[string]sight) {
 			return
 		}
 	}
-	in.sink.RequestResync(*in.why)
+	for _, why := range in.why {
+		in.sink.RequestResync(why)
+	}
 	in.why = nil
 	in.blind = in.blindLocked(seen)
 }
@@ -214,24 +230,49 @@ func (in *Input) Stop() {
 		return
 	}
 	// The next set starts where reading got to, less the time that events may
-	// take to arrive. A region that was never up to date got nowhere.
+	// take to arrive. A region that was never up to date got nowhere, and one
+	// that still owes a replay got no further than where that starts.
 	late := a.cfg.Tail.RereadWindow - a.cfg.Tail.RereadInterval
-	reached := time.Now()
-	for _, h := range a.tail.Health() {
+	since := time.Now().Add(-late)
+	health := a.tail.Health()
+	in.settleLocked(health)
+	for _, h := range health {
 		if !slices.Contains(in.regions, h.Region) {
 			continue
 		}
-		at := h.CurrentAt
-		if at.IsZero() {
-			at = in.floors[h.Region].Add(late)
+		at := h.CurrentAt.Add(-late)
+		if h.CurrentAt.IsZero() {
+			at = in.floors[h.Region]
 		}
-		if at.Before(reached) {
-			reached = at
+		if owed, ok := in.owed[h.Region]; ok && owed.Before(at) {
+			at = owed
+		}
+		if at.Before(since) {
+			since = at
 		}
 	}
-	in.lostSinceLocked(reached.Add(-late))
+	in.lostSinceLocked(since)
 	in.index, in.regions, in.order = nil, nil, nil
+	clear(in.owed)
 	a.setRegionsLocked()
+}
+
+// oweLocked notes that a region's history from a time was asked for.
+func (in *Input) oweLocked(region string, from time.Time) {
+	if owed, ok := in.owed[region]; !ok || from.Before(owed) {
+		in.owed[region] = from
+	}
+}
+
+// settleLocked forgets what is owed of the regions that have read all that was
+// asked of them, by any source: a rewind may still wait to be asked for
+// together with others.
+func (in *Input) settleLocked(health []trail.Health) {
+	for _, h := range health {
+		if r := in.a.rewinds[h.Region]; !h.Behind && (r == nil || r.to.IsZero()) {
+			delete(in.owed, h.Region)
+		}
+	}
 }
 
 // lostSinceLocked makes the next followed set start no later than this.
@@ -265,6 +306,7 @@ func (in *Input) Resync(_ context.Context, req feed.ResyncRequest) ([]watcher.Re
 			if req.Since.Before(in.floors[region]) {
 				in.floors[region] = req.Since
 			}
+			in.oweLocked(region, req.Since)
 			a.tail.Rewind(region, req.Since)
 		}
 		in.log.Info("reading again what could not be delivered", "since", req.Since, "dropped_signals", req.Dropped)
@@ -317,7 +359,7 @@ func (in *Input) noteSightLocked(seen map[string]sight) {
 	if in.index == nil {
 		return
 	}
-	if in.why != nil {
+	if len(in.why) > 0 {
 		in.reportLocked(seen)
 		return
 	}
@@ -342,8 +384,13 @@ func (in *Input) pruneLocked(seen map[string]sight, now time.Time) {
 		return
 	}
 	floor := now.Add(-in.a.cfg.Tail.Lookback - in.a.cfg.Tail.RereadWindow)
-	for _, h := range in.a.tail.Health() {
-		if slices.Contains(in.regions, h.Region) && !h.Behind && seen[h.Region] == (sight{}) && floor.After(in.floors[h.Region]) {
+	health := in.a.tail.Health()
+	in.settleLocked(health)
+	for _, h := range health {
+		if _, owed := in.owed[h.Region]; owed || !slices.Contains(in.regions, h.Region) {
+			continue
+		}
+		if !h.Behind && seen[h.Region] == (sight{}) && floor.After(in.floors[h.Region]) {
 			in.floors[h.Region] = floor
 		}
 	}

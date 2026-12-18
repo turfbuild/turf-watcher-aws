@@ -18,6 +18,7 @@ import (
 	"github.com/turfbuild/turf-watcher-go/watcher"
 
 	"github.com/turfbuild/turf-watcher-aws/internal/fakeaws"
+	"github.com/turfbuild/turf-watcher-aws/watcher/input"
 )
 
 func TestFlags(t *testing.T) {
@@ -44,9 +45,13 @@ func TestFlags(t *testing.T) {
 		!reflect.DeepEqual(c.Ignore, []string{"lambda.amazonaws.com:PublishVersion20150331"}) {
 		t.Errorf("sources %v, config %+v", *o.sources, c)
 	}
-	// The override is taken without asking AWS.
-	if who, err := c.Identify(t.Context()); err != nil || who.Account != "111122223333" {
-		t.Errorf("identity %+v, %v", who, err)
+	// The override is taken without asking AWS, and the region to sign in says
+	// which partition the account is in.
+	for region, partition := range map[string]string{"": "aws", "eu-west-1": "aws", "us-gov-east-1": "aws-us-gov", "cn-northwest-1": "aws-cn"} {
+		who, err := o.accountConfig(aws.Config{Region: region}).Identify(t.Context())
+		if want := (input.Identity{Account: "111122223333", Partition: partition}); err != nil || who != want {
+			t.Errorf("signing in to %q: identity %+v, %v", region, who, err)
+		}
 	}
 }
 
@@ -58,6 +63,8 @@ func TestFlagsRefused(t *testing.T) {
 		{"--own-principals=turf", "ARN"},
 		{"--account=prod", "12 digits"},
 		{"--poll=0s", "--poll"},
+		{"--poll=1s", "at least 2s"},
+		{"--lookback=25h", "at most 24h"},
 		{"--ignore-events=CreateLogStream", "--ignore-events"},
 		{"--ignore-events=logs:CreateLogStream", "--ignore-events"},
 	} {

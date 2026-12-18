@@ -51,6 +51,11 @@ type Service struct {
 	// A type that is not here is read as it is.
 	Identities map[string]Fields
 
+	// Unnamed are the calls of a rule that have a form in which nothing names
+	// the object as a rule can read it, with the reason. Resolve answers Unnamed
+	// for that form, and the rule is not wrong.
+	Unnamed map[string]string
+
 	// Without are the types that have an identity and no rule, with the
 	// reason.
 	Without map[string]string
@@ -124,7 +129,8 @@ const (
 	// Mapped: a rule has the call.
 	Mapped Outcome = "mapped"
 	// Unnamed: a rule has the call, and the event does not name the object
-	// where the rule looks. The rule is wrong, or the event is cut short.
+	// where the rule looks. The rule is wrong, the event is cut short, or the
+	// call has a form that names it in no way that a rule can read: Known says.
 	Unnamed Outcome = "unnamed"
 	// NoRule: the service has rules, and neither they nor its lists have the
 	// call.
@@ -238,6 +244,15 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 		return nil, Unnamed
 	}
 	return out, Mapped
+}
+
+// Known says why a call that a rule has does not always name its object, or
+// "" when it should: the reason of an Unnamed that is expected.
+func (r *Registry) Known(e trail.Event) string {
+	if s := r.services[e.Source]; s != nil {
+		return s.Unnamed[s.call(e.Name)]
+	}
+	return ""
 }
 
 // call is the event's name as the rules have it.

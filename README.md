@@ -80,8 +80,11 @@ needs this and nothing else:
 | EKS with IRSA | `serviceAccount.annotations."eks.amazonaws.com/role-arn"` |
 | any other cluster | `aws.roleArn`: the chart projects a service account token for `sts.amazonaws.com`, and AWS trades it for the role. AWS has to be able to reach the cluster's issuer. |
 
-In AWS GovCloud (US) and China, also set `aws.region` to a region of the partition. It says
-where to sign in, not what to watch.
+In AWS GovCloud (US) and China, and in any other partition but `aws`, also set `aws.region` to a
+region of the partition. It says where to sign in, not what to watch. With `aws.account` set it
+also says which partition the account is in, and so in which region its calls to IAM are
+recorded. The watcher is tested against the `aws` partition alone. For the others it takes the
+regions from the AWS SDK's tables.
 
 Without `aws.account`, the watcher asks STS which account its credentials are for. That needs
 no permission.
@@ -135,11 +138,15 @@ Not covered:
 - **Types without an identity.** The AWS provider gives a resource identity to 594 of its 1,775
   types (6.75.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
   change to a function's URL is found by the sweep and not by the watcher.
-- **Changes through something else.** A call is matched to the objects that it names. Some EC2 calls
-  name only a part of what they change. Detaching an Elastic IP names an association and not the
-  address. Security groups changed on a network interface are not matched to its instance, nor is a
-  volume's new size. Tags of a key pair go by its ID, and the identity has its name. Deleting a
-  security group does not name the rules that are resources of their own. The sweep finds these.
+- **Changes through something else.** A call is matched to the objects that it names, and some
+  calls name only a part of what they change. Detaching an Elastic IP names an association and not
+  the address, and detaching a network interface names an attachment and neither the interface nor
+  the instance. Security groups changed on a network interface are not matched to its instance, nor
+  is a volume's new size. Tags of a key pair go by its ID, and so does a key pair that is deleted by
+  ID: the identity has its name. Deleting a security group does not name the rules that are
+  resources of their own, deleting a subnet does not name its route table associations, and the
+  deletion of a KMS key does not name its aliases. A Systems Manager association that is deleted by
+  its document and instance, the older form, is not named by its ID. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.
@@ -159,10 +166,19 @@ A call of a mapped service that the rules do not know is logged once by name and
 - A region that cannot be read makes its objects uncovered: at once when AWS denies it, and after
   a minute when it fails in another way. The watcher is then not ready. Its heartbeats stop only
   when it can read no region at all.
-- By our arithmetic, one region keeps up with about 10 writes a second, sustained. Above that its
-  objects become uncovered until it has caught up. Nothing is skipped without a log line.
+- One region keeps up with about 10 writes a second, sustained: that is our arithmetic, and a test
+  against a stand-in for CloudTrail holds the watcher to it. Above that it falls behind, and from
+  about 13 writes a second its objects are uncovered for part of the time, until it has caught up.
+  Nothing is skipped without a log line.
+- **Reading again** uses the requests that are left over: the last 10 minutes for an object that is
+  new in the watch set, and more after a loss. In a region with 5 writes a second those 10 minutes
+  take 1 to 3, with 10 writes a second 12 to 16, and with 11 about 40. The region's objects stay
+  covered meanwhile, and `turf_watcher_aws_region_behind` is 1. With 12 writes a second nothing is
+  left over. Reading again then takes requests from the reading of late events, and the region's
+  objects are uncovered for a few minutes of the hour that it takes.
 - **After a restart** the last hour is read again (`--lookback`), and changes that the engine already
-  knows are not sent again. The watcher keeps nothing on disk.
+  knows are not sent again. The watcher keeps nothing on disk, so one that was down for longer than
+  `--lookback` leaves a hole: only the engine's sweep finds what changed in it.
 - **After a longer loss**, such as an engine that was away, it reads again from where it was, for at
   most a day.
 
@@ -172,7 +188,9 @@ Sent to the engine:
 
 - resource types and identities, exactly as the watch set gave them
 - the time and the ID of the CloudTrail event
-- the ARN of the principal that made the call, or the AWS service
+- the ARN of the principal that made the call, or the AWS service. For an assumed role it is the
+  session's ARN, which ends in the session's name: under IAM Identity Center that is often a
+  person's email address.
 - whether the principal is one of `ownPrincipals`
 - for an uncovered object, the reason, which names at most its type or region
 
@@ -204,10 +222,12 @@ parameters included, so treat its role as one that can read them.
 | `serviceAccount.create` | `true` | |
 | `serviceAccount.name` | the release's full name | |
 | `serviceAccount.annotations` | `{}` | For IRSA. |
-| `resources` | requests 10m CPU, 64Mi; limit 512Mi | |
+| `resources` | requests 10m CPU, 64Mi; limit 512Mi | The watcher remembers which events it has read: in each region the last quarter of an hour, and the lookback while it reads that, at about 180 bytes an event. Reading again adds nothing to it. A `--lookback` of a day in a region with 10 writes a second is about 150 MiB until it is read. |
 | `nodeSelector`, `tolerations`, `affinity` | empty | |
 | `podAnnotations`, `podLabels` | `{}` | |
 | `priorityClassName` | `""` | |
+| `nameOverride` | the chart's name | The name in the labels, and in the full name after the release's. |
+| `fullnameOverride` | the release's name, with the chart's unless it holds it | The full name: of the Deployment, of the service account, and with `-metrics` of the Service. |
 | `extraArgs` | `[]` | Extra flags (Settings, below), for tuning. |
 | `extraEnv` | `[]` | Extra environment variables. |
 | `metrics.enabled` | `true` | Serve metrics on port 8080, with a Service. |
@@ -232,8 +252,8 @@ rest with `extraArgs` or `extraEnv`.
 | `--provider` | `TURF_WATCHER_PROVIDER` | `hashicorp/aws` | Repeatable or comma-separated, for every source. A bare type means `registry.opentofu.org`; a state Terraform wrote names `registry.terraform.io/hashicorp/aws`. |
 | `--own-principals` | `TURF_WATCHER_OWN_PRINCIPALS` | (empty) | Callers whose changes are echoes. |
 | `--account` | `TURF_WATCHER_ACCOUNT` | asks STS | The AWS account ID. |
-| `--lookback` | `TURF_WATCHER_LOOKBACK` | `1h` | How far back to read at the start. |
-| `--poll` | `TURF_WATCHER_POLL` | `15s` | How often each region is read. |
+| `--lookback` | `TURF_WATCHER_LOOKBACK` | `1h` | How far back to read at the start; at most `24h`. |
+| `--poll` | `TURF_WATCHER_POLL` | `15s` | How often each region is read; at least `2s`. |
 | `--overlap` | `TURF_WATCHER_OVERLAP` | `15m` | How far back each region is read again, for late events. |
 | `--ignore-events` | `TURF_WATCHER_IGNORE_EVENTS` | (empty) | Calls to ignore although a rule has them: `<event source>:<event name>`. |
 | `--scopes-off` | `TURF_WATCHER_SCOPES_OFF` | `false` | Address an engine run with scopes off. |
@@ -260,13 +280,13 @@ On `--metrics-address`, at `/metrics`:
 |---|---|
 | `turf_watcher_aws_events_total{region,outcome}` | Write events read, by outcome (below). An event that is read again counts again. |
 | `turf_watcher_aws_region_poll_age_seconds{region}` | Seconds since the last successful poll of the region began. |
-| `turf_watcher_aws_region_behind{region}` | 1 while some of the region's history is still unread. |
+| `turf_watcher_aws_region_behind{region}` | 1 while some of the region's history is still unread, or is being read again. |
 | `turf_watcher_posts_total{provider,source,outcome}` | Posts to the engine: `ok`, `error`, `not_registered`, `unauthorized`. |
 | `turf_watcher_events_sent_total{provider,source,type}` | Events the engine answered for: `signal`, `resync`, `heartbeat`. |
 | `turf_watcher_refusals_total{provider,source,reason}` | Refusals, and events the engine could not place. |
 | `turf_watcher_resyncs_total{provider,source,cause}` | Resyncs delivered, by cause. |
 | `turf_watcher_watch_set_version{provider,source}` | The watch set version last applied. |
-| `turf_watcher_watch_set_items{provider,source}` | Identities in that watch set. |
+| `turf_watcher_watch_set_items{provider,source}` | Objects in that watch set. |
 
 Plus the Go and process collectors.
 
@@ -275,9 +295,9 @@ Plus the Go and process collectors.
 | `delivered` | It wrote a watched object, and a signal was queued. |
 | `known` | It wrote a watched object, and was signalled before. |
 | `unmatched` | It wrote an object that is not in a watch set. |
-| `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. |
+| `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. Also what is not a call: sign-in, Insight and VPC endpoint events. |
 | `no_rule` | A mapped service's call that the rules do not know. Logged once by name. |
-| `unnamed` | A call that has a rule, and does not name its object where the rule looks. Logged once by name. |
+| `unnamed` | A call that has a rule, and does not name its object where the rule looks. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
 | `other_service` | A call of a service without rules. |
 | `failed`, `unreadable` | A call that failed, and a record that could not be decoded. |
 

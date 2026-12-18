@@ -42,7 +42,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 			"Seconds since the region's last successful poll began, or since the region was first needed if there was none.",
 			[]string{"region"}, nil),
 		behind: prometheus.NewDesc("turf_watcher_aws_region_behind",
-			"1 while some of the region's event history is still unread, 0 otherwise.", []string{"region"}, nil),
+			"1 while some of the region's event history is still unread or is being read again, 0 otherwise.", []string{"region"}, nil),
 	}
 	if reg != nil {
 		reg.MustRegister(m)

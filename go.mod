@@ -38,5 +38,3 @@ require (
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.16 // indirect
 	github.com/turfbuild/turf-watcher-go v0.1.0
 )
-
-replace github.com/turfbuild/turf-watcher-go => ../turf-watcher-go

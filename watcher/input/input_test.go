@@ -223,6 +223,37 @@ func TestSignals(t *testing.T) {
 	})
 }
 
+// A watch set that is replaced before the first one could be reported on still
+// owes the report of a start, which lists every item.
+func TestAStartIsReportedAfterAnEarlyChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		in := a.Input("prod", s)
+		in.Apply(t.Context(), set(hello), startup)
+		// The account is not known yet, and no region was read.
+		in.Apply(t.Context(), set(hello, other), feed.Reason{Cause: feed.WatchSet, Detail: "version 2"})
+		in.Apply(t.Context(), set(hello, other, param), feed.Reason{Cause: feed.WatchSet, Detail: "version 3"})
+		time.Sleep(5 * time.Second)
+		s.mu.Lock()
+		why := slices.Clone(s.resyncs)
+		s.mu.Unlock()
+		if want := []feed.Reason{startup, {Cause: feed.WatchSet, Detail: "version 3"}}; !slices.Equal(why, want) {
+			t.Fatalf("resyncs %v, want %v", why, want)
+		}
+		if items, post := in.Resync(t.Context(), feed.ResyncRequest{Reasons: why}); !post || len(items) != 3 {
+			t.Errorf("the first resync lists %d of 3 items, post %v", len(items), post)
+		}
+		// Once reported, a start is not owed again.
+		s.causes()
+		in.Apply(t.Context(), set(hello), feed.Reason{Cause: feed.WatchSet})
+		time.Sleep(5 * time.Second)
+		if got := s.causes(); !slices.Equal(got, []feed.Cause{feed.WatchSet}) {
+			t.Errorf("resyncs %v after a later change", got)
+		}
+	})
+}
+
 func TestEcho(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, s := fakeaws.New(), &sink{}
@@ -301,6 +332,51 @@ func TestNewItems(t *testing.T) {
 		// Two minutes: eight polls, two rewinds, and perhaps a re-read.
 		if n := f.Calls().Lookups[west] - lookups; n > 12 {
 			t.Errorf("%d requests in two minutes", n)
+		}
+	})
+}
+
+// A new object in a busy region: the last ten minutes are read again, which
+// takes more than a minute there. The region stays in sight meanwhile, so
+// nothing becomes uncovered and the watcher stays ready.
+func TestBusyRegionStaysInSightWhileReplaying(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		in := a.Input("prod", s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(5 * time.Second)
+		busy := func(d time.Duration) {
+			t.Helper()
+			for range int(d / time.Second) {
+				for range 5 {
+					updateFunction(t, f, "unmanaged", 0)
+				}
+				time.Sleep(time.Second)
+				if err := in.Ready(); err != nil {
+					t.Fatalf("not ready: %v", err)
+				}
+			}
+		}
+		busy(3 * time.Minute)
+		updateFunction(t, f, "other", 0)
+		busy(9 * time.Minute)
+		if got := s.causes(); !slices.Equal(got, []feed.Cause{feed.Startup}) {
+			t.Errorf("resyncs %v", got)
+		}
+
+		in.Apply(t.Context(), set(hello, other), feed.Reason{Cause: feed.WatchSet})
+		busy(time.Minute)
+		if len(s.take()) > 0 {
+			t.Fatal("the ten minutes were read within a minute: the test does not test a long replay")
+		}
+		busy(3 * time.Minute)
+		wantSignals(t, s, other)
+		if got := s.causes(); !slices.Equal(got, []feed.Cause{feed.WatchSet}) {
+			t.Errorf("resyncs %v", got)
+		}
+		if items, post := in.Resync(t.Context(), feed.ResyncRequest{}); post || len(items) > 0 {
+			t.Errorf("a resync lists %v", items)
 		}
 	})
 }
@@ -588,9 +664,11 @@ func TestMissingRules(t *testing.T) {
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateAlias20150331", "requestParameters", map[string]any{"alias": "hunter2"})
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateFunctionCode20150331v2", "requestParameters", map[string]any{"functionName": "hello"})
 		call(t, f, 0, "eventSource", "sqs.amazonaws.com", "eventName", "CreateQueue")
+		// A call that is known not to name its object in this form.
+		call(t, f, 0, "eventSource", "ssm.amazonaws.com", "eventName", "DeleteAssociation", "requestParameters", map[string]any{"name": "hunter2", "instanceId": "i-1"})
 		time.Sleep(20 * time.Second)
 		wantSignals(t, s)
-		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 1, "ignored": 1, "other_service": 1} {
+		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 2, "ignored": 1, "other_service": 1} {
 			if got := testutil.ToFloat64(a.cfg.Metrics.events.WithLabelValues(west, outcome)); got != n {
 				t.Errorf("%s: %v, want %v", outcome, got, n)
 			}
@@ -601,16 +679,40 @@ func TestMissingRules(t *testing.T) {
 		if strings.Count(out, "ReinventFunction") != 1 || strings.Count(out, "UpdateAlias20150331") != 1 || strings.Contains(out, "hunter2") || strings.Contains(out, "CreateQueue") {
 			t.Errorf("log %s", out)
 		}
+		// Nobody is asked to report what the rules know.
+		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 {
+			t.Errorf("log %s", out)
+		}
 	})
+}
+
+// logBuffer is a log that a test reads while the account writes it.
+type logBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *logBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *logBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
 }
 
 // Nothing is watched or reported until the account is known.
 func TestTheAccountIsAskedUntilItAnswers(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f, s := fakeaws.New(), &sink{}
-		down := errors.New("no route to STS")
+		down := errors.New("not authorized to assume arn:aws:iam::111122223333:role/turf-watcher")
 		tries := 0
+		var log logBuffer
 		a := start(t, f, func(c *Config) {
+			c.Logger = slog.New(slog.NewTextHandler(&log, nil))
 			ask := c.Identify
 			c.Identify = func(ctx context.Context) (Identity, error) {
 				if tries++; tries <= 4 {
@@ -626,8 +728,14 @@ func TestTheAccountIsAskedUntilItAnswers(t *testing.T) {
 		in.Apply(t.Context(), set(hello, foreign), startup)
 		updateFunction(t, f, "hello", 0)
 		time.Sleep(10 * time.Second)
-		if err := in.Watching(); !errors.Is(err, down) {
-			t.Errorf("Watching = %v", err)
+		// A probe answers with these. The log has what AWS said, and they do not.
+		for _, err := range []error{in.Watching(), in.Ready()} {
+			if err == nil || strings.Contains(err.Error(), "arn:") {
+				t.Errorf("not watching, not ready: %v", err)
+			}
+		}
+		if !strings.Contains(log.String(), down.Error()) {
+			t.Errorf("log %s", log.String())
 		}
 		// A loss told of meanwhile is not forgotten.
 		early := time.Now().Add(-5 * time.Hour)
@@ -659,7 +767,8 @@ func TestStopAndApply(t *testing.T) {
 		time.Sleep(10 * time.Minute)
 		// Made before the stop, and it arrives after.
 		updateFunction(t, f, "hello", 3*time.Minute)
-		time.Sleep(time.Minute)
+		// Not in the instant of a poll, which would be counted or not.
+		time.Sleep(time.Minute + 500*time.Millisecond)
 		wantSignals(t, s, hello)
 		in.Stop()
 		if in.Watching() == nil {
@@ -686,6 +795,97 @@ func TestStopAndApply(t *testing.T) {
 		in.Apply(t.Context(), set(hello), startup)
 		time.Sleep(2 * time.Minute)
 		wantSignals(t, s, hello) // the other is past MaxReplay
+	})
+}
+
+// A rewind for one source makes the next one in its region wait, for up to a
+// minute. What the other source is owed is not forgotten as too old meanwhile.
+func TestAReplayWaitsForAnotherSourcesRewind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		in, in2 := a.Input("prod", &sink{}), a.Input("dr", s)
+		in.Apply(t.Context(), set(other), startup)
+		in2.Apply(t.Context(), set(hello), startup)
+		time.Sleep(time.Hour)
+		// The engine refuses the second source for three hours.
+		in2.Stop()
+		time.Sleep(30 * time.Minute)
+		updateFunction(t, f, "hello", 0)
+		time.Sleep(2*time.Hour + 30*time.Minute + 10*time.Second)
+
+		// A new object: the last ten minutes are read again, at once.
+		in.Apply(t.Context(), set(other, strings.ReplaceAll(other, "other", "another")), feed.Reason{Cause: feed.WatchSet})
+		time.Sleep(5 * time.Second)
+		in2.Apply(t.Context(), set(hello), startup)
+		time.Sleep(2 * time.Minute)
+		wantSignals(t, s, hello)
+	})
+}
+
+// The engine takes a source again and refuses it at once, before what it missed
+// was read. That is read the next time, and so is what the feed said it lost
+// just before a refusal.
+func TestAReplayOutlastsAStop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		a.Input("prod", &sink{}).Apply(t.Context(), set(other), startup)
+		in := a.Input("dr", s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(time.Hour)
+		in.Stop()
+		time.Sleep(30 * time.Minute)
+		updateFunction(t, f, "hello", 0)
+		time.Sleep(2*time.Hour + 30*time.Minute)
+
+		in.Apply(t.Context(), set(hello), startup)
+		in.Stop()
+		time.Sleep(10 * time.Second)
+		wantSignals(t, s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(2 * time.Minute)
+		wantSignals(t, s, hello)
+
+		lost := time.Now()
+		updateFunction(t, f, "hello", 0)
+		time.Sleep(2 * time.Hour)
+		wantSignals(t, s, hello)
+		in.Resync(t.Context(), feed.ResyncRequest{Dropped: 1, Since: lost})
+		in.Stop()
+		time.Sleep(10 * time.Second)
+		wantSignals(t, s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(2 * time.Minute)
+		wantSignals(t, s, hello)
+	})
+}
+
+// A replay that was read is no longer owed. A source that is refused after it
+// starts the next time where reading had got to, and not at the replay again.
+func TestStopAfterTheReplayWasRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f, s := fakeaws.New(), &sink{}
+		a := start(t, f, nil)
+		a.Input("prod", &sink{}).Apply(t.Context(), set(other), startup)
+		in := a.Input("dr", s)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(time.Hour)
+		in.Stop()
+		updateFunction(t, f, "hello", 0)
+		// Three hours are replayed, in a moment. The input looks once a minute
+		// at what it is owed, and the Stop comes before that.
+		time.Sleep(3*time.Hour + 5*time.Second)
+		in.Apply(t.Context(), set(hello), startup)
+		time.Sleep(20 * time.Second)
+		wantSignals(t, s, hello)
+		in.Stop()
+
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		if ago := time.Since(in.resume); ago < 10*time.Minute || ago > 11*time.Minute {
+			t.Errorf("the next watch set starts %v back, want the ten minutes that events may take to arrive", ago)
+		}
 	})
 }
 
@@ -743,7 +943,7 @@ func TestMetrics(t *testing.T) {
 		f.Deny(west)
 		time.Sleep(60 * time.Second)
 		want := `
-# HELP turf_watcher_aws_region_behind 1 while some of the region's event history is still unread, 0 otherwise.
+# HELP turf_watcher_aws_region_behind 1 while some of the region's event history is still unread or is being read again, 0 otherwise.
 # TYPE turf_watcher_aws_region_behind gauge
 turf_watcher_aws_region_behind{region="us-west-2"} 0
 # HELP turf_watcher_aws_region_poll_age_seconds Seconds since the region's last successful poll began, or since the region was first needed if there was none.

@@ -195,6 +195,33 @@ func TestPartition(t *testing.T) {
 	}
 }
 
+// A watch set of global objects alone names no region, and the scope says
+// where their calls are recorded.
+func TestPartitionOfTheScope(t *testing.T) {
+	role := item(`{"account_id":"111122223333","name":"deployer"}`, "aws_iam_role")
+	for region, want := range map[string]string{
+		"":               "us-east-1",
+		"ap-southeast-2": "us-east-1",
+		"us-gov-east-1":  "us-gov-west-1",
+		"cn-northwest-1": "cn-north-1",
+		// One region of each of the other partitions.
+		"us-iso-west-1":   "us-iso-east-1",
+		"us-isob-west-1":  "us-isob-east-1",
+		"eu-isoe-west-1":  "eu-isoe-west-1",
+		"us-isof-east-1":  "us-isof-south-1",
+		"eusc-de-east-1":  "eusc-de-east-1",
+		"eu-central-1":    "us-east-1",
+		"us-west-2":       "us-east-1",
+		"mx-central-1":    "us-east-1",
+		"not-a-region-99": "us-east-1",
+	} {
+		ix := match.NewIndex(service.Default, []match.Item{role}, match.Scope{Partition: match.PartitionOf(region)})
+		if got := ix.Regions(); !slices.Equal(got, []string{want}) {
+			t.Errorf("signed in to %q: regions %v, want %s", region, got, want)
+		}
+	}
+}
+
 // watchSet is n items of a large fleet, in five regions.
 func watchSet(n int) []match.Item {
 	regions := []string{east, "us-east-2", west, "eu-west-1", "eu-central-1"}

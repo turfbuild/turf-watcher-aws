@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"slices"
@@ -188,6 +189,36 @@ func TestRulesAreWellFormed(t *testing.T) {
 		}
 		for typ, fields := range s.Identities {
 			check(typ, fields)
+		}
+		for call, why := range s.Unnamed {
+			if why == "" || !slices.ContainsFunc(s.Rules, func(r Rule) bool { return slices.Contains(slices.Concat(r.Calls, r.GoesWith), call) }) {
+				t.Errorf("%s: %s is said not to name its object: no reason, or no rule has it", s.name(), call)
+			}
+		}
+	}
+}
+
+// Some calls have a form that names their object in no way that a rule can
+// read. They are unnamed, and known to be: a call that the rules get wrong is
+// not.
+func TestKnownNotToNameTheirObject(t *testing.T) {
+	for _, tt := range []struct {
+		source, name, request string
+		known                 bool
+	}{
+		{"ec2", "ModifyImageAttribute", `{"imageId":"ami-1","description":{"value":"new"}}`, true},
+		{"ec2", "DeleteKeyPair", `{"keyPairId":"key-1"}`, true},
+		{"ssm", "DeleteAssociation", `{"name":"patch","instanceId":"i-1"}`, true},
+		// A rule has it, and here the event is cut short.
+		{"lambda", "DeleteFunctionCodeSigningConfig20200630", `null`, false},
+	} {
+		e := event(t, fmt.Sprintf(`{"eventID":"e","eventTime":"2026-11-20T07:07:17Z","eventSource":"%s.amazonaws.com","eventName":%q,
+			"awsRegion":"us-west-2","recipientAccountId":"111122223333","requestParameters":%s,"responseElements":null}`, tt.source, tt.name, tt.request))
+		if _, outcome := Default.Resolve(e); outcome != Unnamed {
+			t.Errorf("%s %s: %s, want unnamed", tt.name, tt.request, outcome)
+		}
+		if why := Default.Known(e); (why != "") != tt.known {
+			t.Errorf("%s %s: known for %q", tt.name, tt.request, why)
 		}
 	}
 }
