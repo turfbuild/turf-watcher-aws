@@ -411,9 +411,10 @@ func (r *region) within(from time.Time) time.Time {
 	return oldest
 }
 
-// add puts a stretch of history into gaps or replays. A span that no request
-// was made for yet is widened. So there are at most two: the one being read,
-// and one for all that is added meanwhile.
+// add puts a stretch of history into gaps. A gap that no request was made
+// for yet is widened. So there are at most two: the one being read, and one
+// for all that is added meanwhile. Replays are not widened: each keeps the
+// count of the rewind that asked for it (applyRewind).
 func add(spans []*span, from, to time.Time, rewind uint64) []*span {
 	n := len(spans)
 	if n == 0 || !spans[n-1].began.IsZero() {
@@ -431,10 +432,15 @@ func add(spans []*span, from, to time.Time, rewind uint64) []*span {
 }
 
 // rest is the newest time that a span is still to read: where it has got to,
-// or its end. Zero is no end.
+// or its end. A span with no end that has begun, though no page has named an
+// event yet, has its newest at when it began: its requests' range was fixed
+// then. Zero is no end.
 func (s *span) rest() time.Time {
 	if !s.oldest.IsZero() {
 		return s.oldest
+	}
+	if s.to.IsZero() && !s.began.IsZero() {
+		return s.began
 	}
 	return s.to
 }
@@ -456,19 +462,27 @@ func (r *region) applyRewind() {
 	// What a gap or a replay is still to read of this, it reads after the
 	// rewind was asked for. It answers the rewind for that part, and only the
 	// rest is a replay of its own.
+	//
+	// A gap reads history no poll has delivered, so raising its count repeats
+	// nothing. A replay's range was delivered by the polls since its own
+	// rewind, so it takes a newer count only when this rewind asks for all
+	// that it is still to read; otherwise this rewind is a replay of its own.
 	for _, s := range slices.Concat(r.gaps, r.replays) {
 		rest := s.rest()
 		if rest.IsZero() || rest.After(to) {
 			rest = to
 		}
-		if !from.Before(s.from.Truncate(time.Second)) && from.Before(rest) {
+		start := s.from.Truncate(time.Second)
+		if s.replay && from.After(start) {
+			continue
+		}
+		if !from.Before(start) && from.Before(rest) {
 			s.rewind = max(s.rewind, asked)
 			from = rest
 		}
 	}
 	if from.Before(to) {
-		r.replays = add(r.replays, from, to, asked)
-		r.replays[len(r.replays)-1].replay = true
+		r.replays = append(r.replays, &span{from: from, to: to, rewind: asked, replay: true})
 	}
 }
 
@@ -492,17 +506,20 @@ func (r *region) prune() {
 	}
 	keep = keep.Truncate(time.Second)
 	for id, m := range r.seen {
-		if m.at.Before(keep) && !r.replaying(m.at) {
+		if m.at.Before(keep) && !r.replaying(m) {
 			delete(r.seen, id)
 		}
 	}
 }
 
-// replaying reports whether a replay that is under way is still to read the
-// events of a time.
-func (r *region) replaying(at time.Time) bool {
+// replaying reports whether a replay, under way or queued, is still to read
+// an event that was delivered since its rewind. Only such a mark stops the
+// replay from delivering it twice: one older than the rewind is delivered
+// again anyway, so it need not be kept.
+func (r *region) replaying(m mark) bool {
 	for _, s := range r.replays {
-		if !s.oldest.IsZero() && !at.After(s.oldest) && !at.Before(s.from) {
+		rest := s.rest().Add(time.Second - 1).Truncate(time.Second)
+		if m.rewind >= s.rewind && !m.at.After(rest) && !m.at.Before(s.from.Truncate(time.Second)) {
 			return true
 		}
 	}
