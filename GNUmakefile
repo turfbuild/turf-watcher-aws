@@ -1,6 +1,6 @@
 # The next unreleased version, so a local build never carries a published
 # version number. RELEASING.md bumps it after each release.
-VERSION       ?= 0.1.0-dev
+VERSION       ?= 0.2.0-dev
 # renovate: datasource=go depName=github.com/golangci/golangci-lint/v2
 GOLANGCI_LINT ?= go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 # renovate: datasource=go depName=github.com/yannh/kubeconform
