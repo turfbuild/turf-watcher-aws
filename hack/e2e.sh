@@ -151,6 +151,14 @@ spec:
 EOF
 k -n fakes rollout status deploy/fakes --timeout=180s >/dev/null
 k -n fakes wait pod/toolbox --for=condition=Ready --timeout=180s >/dev/null
+# A ready pod is not yet reachable through its Service: wait until both answer.
+for url in http://engine:8090/ http://aws:8091/; do
+  for i in $(seq 60); do
+    k -n fakes exec toolbox -- curl -s -o /dev/null "$url" && break
+    [ "$i" -lt 60 ] || { echo "$url does not answer" >&2; exit 1; }
+    sleep 1
+  done
+done
 
 # --- helpers ----------------------------------------------------------------
 put_json() { # url json
