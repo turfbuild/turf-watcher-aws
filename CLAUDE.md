@@ -20,7 +20,7 @@ make bench    # the index over 50,000 items
 make chart    # helm lint, kubeconform on the ci/ values files, refusals, no RBAC
 make example  # tofu fmt, validate and test of examples/iam-role, against a mock
 make teste2e  # hack/e2e.sh: the chart between fake-signals and fake-aws on a throwaway kind cluster
-hack/service-reference.sh [--check]   # refresh or check the copies of AWS's lists of calls
+hack/service-reference.sh [--check] [source…]  # refresh, fetch or check the copies of AWS's lists of calls
 hack/identities.sh [version|--check]  # refresh or check the copy of the provider's identities
 (cd hack/draft-rules && go run . -provider … -models … -packages eks -out ../../watcher/service)
                                       # draft a service's rules; see hack/draft-rules/CALIBRATION.md
@@ -56,7 +56,9 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    A call that in one of its forms names nothing a rule can read goes into `Unnamed` with the reason,
    so that the log asks nobody to report it. If a covered type is missed that way, the README's list
    of changes through something else says so.
-4. A new service also goes into `All` and `hack/service-reference.sh`, comes out of `unmapped.go`,
+4. A new service also goes into `All`, gets its copy of AWS's list of calls with
+   `hack/service-reference.sh <event source>` (teach `prefix` there an IAM prefix that differs from
+   it), comes out of `unmapped_test.go`,
    and needs a list of every call that writes: in a rule, in
    `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.
 5. Scrub events before they go into testdata: account 111122223333, addresses from 192.0.2.0/24, no

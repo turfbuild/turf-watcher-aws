@@ -21,8 +21,8 @@ func (d *draft) source(provider string) ([]byte, error) {
 	fmt.Fprintf(&b, "package service\n\n")
 	fmt.Fprintf(&b, "// Drafted by hack/draft-rules from terraform-provider-aws %s and AWS's API models.\n", provider)
 	fmt.Fprintf(&b, "// Its rules are drawn from the model and seen in no event. Resolve every TODO,\n")
-	fmt.Fprintf(&b, "// then rewrite this comment to say what is true of the service. Add it to All and\n")
-	fmt.Fprintf(&b, "// to hack/service-reference.sh, and take its types out of unmapped_test.go.\n")
+	fmt.Fprintf(&b, "// then rewrite this comment to say what is true of the service. Add it to All,\n")
+	fmt.Fprintf(&b, "// and take its types out of unmapped_test.go.\n")
 	for _, n := range d.Notes {
 		fmt.Fprintf(&b, "//\n// TODO: %s\n", n)
 	}

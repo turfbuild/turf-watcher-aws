@@ -76,9 +76,9 @@ hold 378 types with an identity.
 - 356 types (94%) get at least one rule with no TODO. 11 get only rules with a TODO, and 11 get
   none (a `Without` TODO). Of the 752 rules, 90 carry a TODO: 74 a format and 17 a path.
 - 84 of the services have no copy of the service reference yet, so their write lists come from
-  operation names. The first step for each service is `hack/service-reference.sh`. A service whose
-  event source differs from its IAM prefix (`monitoring`/`cloudwatch`) needs the script taught
-  the difference.
+  operation names. The first step for each service is `hack/service-reference.sh <event source>`. A
+  service whose event source differs from its IAM prefix (`monitoring`/`cloudwatch`) needs the
+  script's `prefix` taught the difference.
 - Ten models name no event source or carry a placeholder (`CLOUDTRAILPLACEHOLDERREPLACEDBYCDK`
   and others). The drafter then uses the signing name and says so.
 

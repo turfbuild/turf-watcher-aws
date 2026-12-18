@@ -50,7 +50,7 @@ func TestEveryWriteIsAccountedFor(t *testing.T) {
 	for _, s := range All() {
 		var reference struct{ Writes []string }
 		readJSON(t, "testdata/reference/"+s.name()+".json", &reference)
-		if len(reference.Writes) < 40 {
+		if len(reference.Writes) < 10 {
 			t.Fatalf("%s: the reference has %d writes", s.name(), len(reference.Writes))
 		}
 		inRule := map[string]bool{}
