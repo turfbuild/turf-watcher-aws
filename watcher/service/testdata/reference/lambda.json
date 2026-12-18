@@ -3,6 +3,7 @@
   "writes": [
     "AddLayerVersionPermission",
     "AddPermission",
+    "CancelDurableExecutionJob",
     "CheckpointDurableExecution",
     "ConnectMicrovm",
     "CreateAlias",
@@ -73,6 +74,7 @@
     "SendDurableExecutionCallbackHeartbeat",
     "SendDurableExecutionCallbackSuccess",
     "StopDurableExecution",
+    "StopDurableExecutionsByFunction",
     "SuspendMicrovm",
     "TagResource",
     "TerminateMicrovm",

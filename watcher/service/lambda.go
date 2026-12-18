@@ -205,10 +205,10 @@ var lambda = Service{
 	},
 	Ignored: map[string][]string{
 		"it runs code and configures nothing": {
-			"CheckpointDurableExecution", "ConnectMicrovm", "CreateMicrovmAuthToken", "CreateMicrovmShellAuthToken", "DeleteDurableExecution",
+			"CancelDurableExecutionJob", "CheckpointDurableExecution", "ConnectMicrovm", "CreateMicrovmAuthToken", "CreateMicrovmShellAuthToken", "DeleteDurableExecution",
 			"Invoke", "InvokeAsync", "InvokeFunctionUrl", "InvokeWebFunctionEndpoint", "InvokeWithResponseStream", "PauseDurableExecution",
 			"ResumeDurableExecution", "SendDurableExecutionCallbackFailure", "SendDurableExecutionCallbackHeartbeat",
-			"SendDurableExecutionCallbackSuccess", "StopDurableExecution",
+			"SendDurableExecutionCallbackSuccess", "StopDurableExecution", "StopDurableExecutionsByFunction",
 		},
 		"it is a permission and not a call": {
 			"DisableReplication", "EnableReplication", "UpdateFunctionCodeSigningConfig",
