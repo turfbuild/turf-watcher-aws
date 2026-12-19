@@ -137,10 +137,6 @@ var unmapped = map[string][]string{
 		"aws_directory_service_ip_routes_exclusive",
 	},
 	"dsql": {"aws_dsql_cluster", "aws_dsql_cluster_policy", "aws_dsql_stream"},
-	"dynamodb": {
-		"aws_dynamodb_global_secondary_index", "aws_dynamodb_resource_policy", "aws_dynamodb_table",
-		"aws_dynamodb_table_export", "aws_dynamodb_table_item",
-	},
 	"efs": {
 		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
 		"aws_efs_mount_target", "aws_efs_replication_configuration",

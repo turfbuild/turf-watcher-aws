@@ -174,6 +174,11 @@ const (
 	// ECSCapacityProvider is a capacity provider's name, from the name or the
 	// ARN.
 	ECSCapacityProvider Format = "ECSCapacityProvider"
+	// DynamoDBTable is a DynamoDB table's name, from the name or the ARN.
+	// DynamoDBResource is what follows table/ in a table's or a stream's ARN:
+	// the table's name, or name/stream/label.
+	DynamoDBTable    Format = "DynamoDBTable"
+	DynamoDBResource Format = "DynamoDBResource"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -277,6 +282,13 @@ var formats = map[Format]func(string) string{
 		return revision
 	},
 	DaemonTaskDefinition: func(s string) string { return nameOrARN(s, "ecs", "daemon-task-definition/") },
+	DynamoDBTable: func(s string) string {
+		if name := nameOrARN(s, "dynamodb", "table/"); !strings.Contains(name, "/") {
+			return name
+		}
+		return ""
+	},
+	DynamoDBResource: func(s string) string { return nameOrARN(s, "dynamodb", "table/") },
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""
