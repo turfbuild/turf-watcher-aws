@@ -57,7 +57,6 @@ var ecs = Service{
 				"name":    {{"request.resourceArn", ECSService}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			// Stopping a deployment rolls the service back.
@@ -93,7 +92,6 @@ var ecs = Service{
 				"revision": {{"request.resourceArn", TaskDefinitionRevision}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecs_capacity_provider",
@@ -109,7 +107,6 @@ var ecs = Service{
 			Type:     "aws_ecs_capacity_provider",
 			Identity: Fields{"arn": {{"request.resourceArn", ECSCapacityProvider}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecs_daemon",
@@ -125,7 +122,6 @@ var ecs = Service{
 			Type:     "aws_ecs_daemon",
 			Identity: Fields{"arn": {{"request.resourceArn", DaemonARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecs_daemon_task_definition",
@@ -141,7 +137,6 @@ var ecs = Service{
 			Type:     "aws_ecs_daemon_task_definition",
 			Identity: Fields{"arn": {{"request.resourceArn", DaemonTaskDefinition}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 	},
 	Identities: map[string]Fields{

@@ -21,7 +21,6 @@ var events = Service{
 			Type:     "aws_cloudwatch_event_bus",
 			Identity: Fields{"name": {{"request.resourceARN", EventBusOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_bus_policy",

@@ -59,7 +59,6 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_alarm_mute_rule",
 			Identity: Fields{"name": {{"request.resourceARN", AlarmMuteRuleOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudwatch_contributor_insight_rule",
@@ -75,7 +74,6 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_contributor_insight_rule",
 			Identity: Fields{"rule_name": {{"request.resourceARN", InsightRuleOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_cloudwatch_contributor_managed_insight_rule",
@@ -111,7 +109,6 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_metric_stream",
 			Identity: Fields{"name": {{"request.resourceARN", MetricStreamOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			// A region has one, so the call alone names it.

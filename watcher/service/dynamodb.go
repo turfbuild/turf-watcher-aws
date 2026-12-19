@@ -50,7 +50,6 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"UpdateTable"},
-			Seen:  []string{"UpdateTable"},
 		},
 		{
 			Type: "aws_dynamodb_global_secondary_index",
@@ -59,7 +58,6 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"UpdateTable"},
-			Seen:  []string{"UpdateTable"},
 		},
 		{
 			Type: "aws_dynamodb_global_secondary_index",
@@ -68,7 +66,6 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"UpdateTable"},
-			Seen:  []string{"UpdateTable"},
 		},
 		{
 			Type:     "aws_dynamodb_global_secondary_index",

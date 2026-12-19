@@ -30,7 +30,7 @@ var eks = Service{
 			Type:     "aws_eks_cluster",
 			Identity: Fields{"name": {{"request.resourceArn", EKSClusterOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 		{
 			Type: "aws_eks_node_group",
@@ -47,7 +47,6 @@ var eks = Service{
 				"node_group_name": {{"request.resourceArn", EKSNodegroupOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_addon",
@@ -65,7 +64,6 @@ var eks = Service{
 				"cluster_name": {{"request.resourceArn", EKSParentOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_eks_addon",
@@ -88,7 +86,6 @@ var eks = Service{
 				"fargate_profile_name": {{"request.resourceArn", EKSFargateProfileOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_identity_provider_config",
@@ -113,7 +110,6 @@ var eks = Service{
 				"identity_provider_config_name": {{"request.resourceArn", EKSIdentityProviderConfigOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_eks_identity_provider_config",
@@ -146,7 +142,7 @@ var eks = Service{
 				"cluster_name":   {{"request.resourceArn", EKSParentOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
-			Seen:  []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource"},
 		},
 		{
 			Type:     "aws_eks_pod_identity_association",
@@ -174,7 +170,6 @@ var eks = Service{
 			Type:     "aws_eks_access_entry",
 			Identity: Fields{"cluster_name": {{"request.resourceArn", EKSAccessEntryClusterOfARN}}},
 			GoesWith: []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_access_policy_association",

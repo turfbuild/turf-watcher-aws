@@ -24,13 +24,12 @@ var elasticloadbalancing = Service{
 					"EnableAvailabilityZonesForLoadBalancer", "ModifyLoadBalancerAttributes", "RegisterInstancesWithLoadBalancer",
 					"SetLoadBalancerListenerSSLCertificate",
 				},
-				Seen: []string{"ConfigureHealthCheck", "CreateLoadBalancer", "CreateLoadBalancerListeners", "DeleteLoadBalancer", "EnableAvailabilityZonesForLoadBalancer", "ModifyLoadBalancerAttributes"},
+				Seen: []string{"ConfigureHealthCheck", "CreateLoadBalancerListeners", "EnableAvailabilityZonesForLoadBalancer"},
 			},
 			{
 				Type:     "aws_elb",
 				Identity: Fields{"name": {{"request.loadBalancerNames[]", ""}}},
 				Calls:    []string{"AddTags", "RemoveTags"},
-				Seen:     []string{"AddTags", "RemoveTags"},
 			},
 			{
 				Type:     "aws_lb_trust_store",
@@ -46,7 +45,6 @@ var elasticloadbalancing = Service{
 				Type:     "aws_lb_trust_store",
 				Identity: Fields{"arn": {{"request.resourceArns[]", TrustStoreARN}}},
 				Calls:    []string{"AddTags", "RemoveTags"},
-				Seen:     []string{"AddTags", "RemoveTags"},
 			},
 		},
 		loadBalancer("aws_lb"), loadBalancer("aws_alb"),
@@ -104,7 +102,6 @@ func loadBalancer(typ string) []Rule {
 			Type:     typ,
 			Identity: Fields{"arn": {{"request.resourceArns[]", LoadBalancerARN}}},
 			Calls:    []string{"AddTags", "RemoveTags"},
-			Seen:     []string{"AddTags", "RemoveTags"},
 		},
 	}
 }
@@ -141,7 +138,6 @@ func listener(typ string) []Rule {
 				"load_balancer": {{"request.resourceArns[]", LoadBalancerOfListenerARN}},
 			},
 			Calls: []string{"AddTags", "RemoveTags"},
-			Seen:  []string{"AddTags", "RemoveTags"},
 		},
 		{
 			Type:     typ,
@@ -175,7 +171,7 @@ func listenerRule(typ string) []Rule {
 		byARN("response.rules[].ruleArn", []string{"CreateRule"}, []string{"CreateRule"}),
 		byARN("request.ruleArn", []string{"DeleteRule", "ModifyRule"}, []string{"DeleteRule", "ModifyRule"}),
 		byARN("request.rulePriorities[].ruleArn", []string{"SetRulePriorities"}, nil),
-		byARN("request.resourceArns[]", []string{"AddTags", "RemoveTags"}, []string{"AddTags", "RemoveTags"}),
+		byARN("request.resourceArns[]", []string{"AddTags", "RemoveTags"}, []string{"AddTags"}),
 		{
 			Type:     typ,
 			Identity: Fields{"listener": {{"request.listenerArn", ""}}},
@@ -209,7 +205,7 @@ func targetGroup(typ string) []Rule {
 			Type:     typ,
 			Identity: Fields{"arn": {{"request.resourceArns[]", TargetGroupARN}}},
 			Calls:    []string{"AddTags", "RemoveTags"},
-			Seen:     []string{"AddTags", "RemoveTags"},
+			Seen:     []string{"RemoveTags"},
 		},
 	}
 }

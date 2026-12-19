@@ -59,7 +59,6 @@ var secretsmanager = Service{
 				"version_id": {{"request.moveToVersionId", ""}},
 			},
 			Calls: []string{"UpdateSecretVersionStage"},
-			Seen:  []string{"UpdateSecretVersionStage"},
 		},
 		{
 			Type: "aws_secretsmanager_secret_version",

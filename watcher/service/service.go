@@ -95,8 +95,9 @@ type Rule struct {
 	// GoesWith are calls that name a parent and take the object along. They
 	// match every object that has the attributes the call does name.
 	GoesWith []string
-	// Seen are the calls among these that a real event in testdata has. The
-	// others are drawn from the API's model.
+	// Seen are the calls among these of which a real event in testdata, one
+	// that did not fail, has an object of this type where this rule looks for
+	// one. The others are drawn from the API's model.
 	Seen []string
 }
 
@@ -244,35 +245,16 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	// other: some rule does not apply, so the call may be of a kind that no
 	// rule covers. found: some rule that applies found what it looks for.
 	other, found := false, false
-	root := map[string]any{
-		"request":   s.body(e, e.Request, "Request"),
-		"response":  s.body(e, e.Response, "Response"),
-		"resources": e.Resources.Value(),
-	}
+	root := s.root(e)
 	for _, rule := range direct {
-		if !rule.applies(root) {
-			other = true
-			continue
-		}
-		attrs, ok := rule.read(root)
-		if !ok {
-			continue
-		}
-		found = true
-		for _, a := range attrs {
-			out = append(out, Object{Type: rule.Type, Attributes: a})
-		}
+		objects, applies, there := rule.build(root, false)
+		other, found = other || !applies, found || there
+		out = append(out, objects...)
 	}
 	for _, rule := range partial {
-		if !rule.applies(root) {
-			other = true
-			continue
-		}
-		for _, a := range product(root, rule.Identity, rule.Defaults) {
-			if len(a) > 0 {
-				out = append(out, Object{Type: rule.Type, Attributes: a, Partial: true})
-			}
-		}
+		objects, applies, _ := rule.build(root, true)
+		other = other || !applies
+		out = append(out, objects...)
 	}
 	// A call whose rules found their places and built nothing from them has a
 	// value of another kind there, such as the ARN of an object that no rule
@@ -295,6 +277,38 @@ func (r *Registry) Known(e trail.Event) string {
 		return s.notMapped[name]
 	}
 	return ""
+}
+
+// root is what the paths of a call's rules start in.
+func (s *Service) root(e trail.Event) map[string]any {
+	return map[string]any{
+		"request":   s.body(e, e.Request, "Request"),
+		"response":  s.body(e, e.Response, "Response"),
+		"resources": e.Resources.Value(),
+	}
+}
+
+// build answers the objects that a rule reads in a call, of which only a part
+// is named if the rule takes them along with what the call names. applies is
+// false when the call is of a kind that the rule does not cover, and found
+// when the call has what the rule looks for.
+func (r *Rule) build(root map[string]any, partial bool) (out []Object, applies, found bool) {
+	if !r.applies(root) {
+		return nil, false, false
+	}
+	if partial {
+		for _, a := range product(root, r.Identity, r.Defaults) {
+			if len(a) > 0 {
+				out = append(out, Object{Type: r.Type, Attributes: a, Partial: true})
+			}
+		}
+		return out, true, len(out) > 0
+	}
+	attrs, ok := r.read(root)
+	for _, a := range attrs {
+		out = append(out, Object{Type: r.Type, Attributes: a})
+	}
+	return out, true, ok
 }
 
 // call is the event's name as the rules have it.

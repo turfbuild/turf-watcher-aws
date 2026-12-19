@@ -65,7 +65,6 @@ var rds = Service{
 				Type:     "aws_rds_cluster",
 				Identity: Fields{"cluster_identifier": {{"request.resourceName", RDSClusterOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
-				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				Type:     "aws_db_parameter_group",
@@ -82,7 +81,6 @@ var rds = Service{
 				Type:     "aws_db_parameter_group",
 				Identity: Fields{"name": {{"request.resourceName", RDSParameterGroupOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
-				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				Type:     "aws_db_subnet_group",
@@ -94,7 +92,6 @@ var rds = Service{
 				Type:     "aws_db_subnet_group",
 				Identity: Fields{"name": {{"request.resourceName", RDSSubnetGroupOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
-				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				// A region has one default certificate, so the call alone names it.
@@ -111,7 +108,6 @@ var rds = Service{
 				Type:     "aws_rds_integration",
 				Identity: Fields{"arn": {{"request.resourceName", RDSIntegrationARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
-				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				// A call names a tenant database by its instance and its name, and
@@ -124,7 +120,6 @@ var rds = Service{
 				Type:     "aws_rds_tenant_database",
 				Identity: Fields{"tenant_database_resource_id": {{"request.resourceName", RDSTenantDatabaseOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
-				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 		},
 	),

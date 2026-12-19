@@ -28,7 +28,6 @@ var apigateway = Service{
 			Type:     "aws_api_gateway_rest_api",
 			Identity: Fields{"id": {{"request.resourceArn", RestAPIOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_api_gateway_resource",
@@ -104,7 +103,6 @@ var apigateway = Service{
 			Type:     "aws_api_gateway_domain_name_access_association",
 			Identity: Fields{"arn": {{"request.resourceArn", DomainNameAccessAssociationARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_apigatewayv2_api",
@@ -124,7 +122,7 @@ var apigateway = Service{
 			Type:     "aws_apigatewayv2_api",
 			Identity: Fields{"id": {{"request.resource-arn", APIOfARN}, {"request.resourceArn", APIOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
-			Seen:     []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource"},
 		},
 		{
 			Type: "aws_apigatewayv2_integration",
@@ -142,7 +140,6 @@ var apigateway = Service{
 				"id":     {{"request.integrationId", ""}},
 			},
 			Calls: []string{"DeleteIntegration", "UpdateIntegration"},
-			Seen:  []string{"DeleteIntegration", "UpdateIntegration"},
 		},
 		{
 			Type: "aws_apigatewayv2_route",
