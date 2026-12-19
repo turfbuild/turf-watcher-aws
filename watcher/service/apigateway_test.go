@@ -2,10 +2,76 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestAPIGatewayEvents(t *testing.T) {
+	testEvents(t, apigateway, map[string]string{
+		"CreateApi":         "apigatewayv2_api id=fghij67890",
+		"CreateDeployment":  "api_gateway_deployment id=dep123 rest_api_id=abcde12345",
+		"CreateIntegration": "apigatewayv2_integration api_id=fghij67890 id=int1234",
+		"CreateResource":    "api_gateway_resource id=res123 rest_api_id=abcde12345",
+		"CreateRestApi":     "api_gateway_rest_api id=abcde12345",
+		"CreateRoute":       "apigatewayv2_route api_id=fghij67890 id=rte1234",
+		"CreateStage":       "ignored",
+		"DeleteApi": lines(
+			"+apigatewayv2_integration api_id=fghij67890",
+			"+apigatewayv2_route api_id=fghij67890",
+			"apigatewayv2_api id=fghij67890",
+		),
+		"DeleteDeployment": "api_gateway_deployment id=dep123 rest_api_id=abcde12345",
+		"DeleteIntegration": lines(
+			"+api_gateway_integration_response http_method=GET resource_id=res123 rest_api_id=abcde12345",
+			"api_gateway_integration http_method=GET resource_id=res123 rest_api_id=abcde12345",
+		),
+		"DeleteIntegrationResponse": "api_gateway_integration_response http_method=GET resource_id=res123 rest_api_id=abcde12345 status_code=200",
+		"DeleteMethod": lines(
+			"+api_gateway_integration http_method=GET resource_id=res123 rest_api_id=abcde12345",
+			"+api_gateway_integration_response http_method=GET resource_id=res123 rest_api_id=abcde12345",
+			"+api_gateway_method_response http_method=GET resource_id=res123 rest_api_id=abcde12345",
+			"api_gateway_method http_method=GET resource_id=res123 rest_api_id=abcde12345",
+		),
+		"DeleteMethodResponse": "api_gateway_method_response http_method=GET resource_id=res123 rest_api_id=abcde12345 status_code=200",
+		"DeleteResource": lines(
+			"+api_gateway_integration resource_id=res123 rest_api_id=abcde12345",
+			"+api_gateway_integration_response resource_id=res123 rest_api_id=abcde12345",
+			"+api_gateway_method resource_id=res123 rest_api_id=abcde12345",
+			"+api_gateway_method_response resource_id=res123 rest_api_id=abcde12345",
+			"api_gateway_resource id=res123 rest_api_id=abcde12345",
+		),
+		"DeleteRestApi": lines(
+			"+api_gateway_deployment rest_api_id=abcde12345",
+			"+api_gateway_integration rest_api_id=abcde12345",
+			"+api_gateway_integration_response rest_api_id=abcde12345",
+			"+api_gateway_method rest_api_id=abcde12345",
+			"+api_gateway_method_response rest_api_id=abcde12345",
+			"+api_gateway_resource rest_api_id=abcde12345",
+			"api_gateway_rest_api id=abcde12345",
+		),
+		"DeleteRoute":            "apigatewayv2_route api_id=fghij67890 id=rte1234",
+		"DeleteStage":            "ignored",
+		"PutIntegration":         "api_gateway_integration http_method=GET resource_id=res123 rest_api_id=abcde12345",
+		"PutIntegrationResponse": "api_gateway_integration_response http_method=GET resource_id=res123 rest_api_id=abcde12345 status_code=200",
+		"PutMethod":              "api_gateway_method http_method=GET resource_id=res123 rest_api_id=abcde12345",
+		"PutMethodResponse":      "api_gateway_method_response http_method=GET resource_id=res123 rest_api_id=abcde12345 status_code=200",
+		"TagResource":            "apigatewayv2_api id=fghij67890",
+		"UntagResource":          "",
+		"UpdateApi":              "apigatewayv2_api id=fghij67890",
+		"UpdateDeployment":       "api_gateway_deployment id=dep123 rest_api_id=abcde12345",
+		"UpdateIntegration":      "api_gateway_integration http_method=GET resource_id=res123 rest_api_id=abcde12345",
+		"UpdateMethod":           "api_gateway_method http_method=GET resource_id=res123 rest_api_id=abcde12345",
+		"UpdateRestApi":          "api_gateway_rest_api id=abcde12345",
+		"UpdateRoute":            "apigatewayv2_route api_id=fghij67890 id=rte1234",
+		"UpdateStage":            "ignored",
+	})
+}
+
 func TestAPIGatewayModel(t *testing.T) {
 	const m = `"restApiId":"r1","resourceId":"res1","httpMethod":"GET"`
 	const named = "http_method=GET resource_id=res1 rest_api_id=r1"
 	testModelled(t, apigateway, []modelled{
+		// Recorded: the tag calls of HTTP and WebSocket APIs spell their ARN resource-arn.
+		{"UntagResource", `{"tagKeys":"team","resource-arn":"arn:aws:apigateway:us-west-2::/apis/a1"}`, "", "apigatewayv2_api id=a1"},
+		{"TagResource", `{"resource-arn":"arn:aws:apigateway:us-west-2::/apis/a1/stages/prod"}`, "", ""},
 		{"CreateRestApi", `{"name":"shop"}`, `{"id":"r1","rootResourceId":"root"}`, "api_gateway_rest_api id=r1"},
 		{"UpdateRestApi", `{"restApiId":"r1","patchOperations":[]}`, "", "api_gateway_rest_api id=r1"},
 		{"DeleteRestApi", `{"restApiId":"r1"}`, "", lines(

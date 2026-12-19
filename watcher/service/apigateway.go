@@ -16,16 +16,19 @@ var apigateway = Service{
 			Type:     "aws_api_gateway_rest_api",
 			Identity: Fields{"id": {{"response.id", ""}}},
 			Calls:    []string{"CreateRestApi", "ImportRestApi"},
+			Seen:     []string{"CreateRestApi"},
 		},
 		{
 			Type:     "aws_api_gateway_rest_api",
 			Identity: Fields{"id": {{"request.restApiId", ""}}},
 			Calls:    []string{"DeleteRestApi", "PutRestApi", "UpdateRestApi"},
+			Seen:     []string{"DeleteRestApi", "UpdateRestApi"},
 		},
 		{
 			Type:     "aws_api_gateway_rest_api",
 			Identity: Fields{"id": {{"request.resourceArn", RestAPIOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_api_gateway_resource",
@@ -34,6 +37,7 @@ var apigateway = Service{
 				"rest_api_id": {{"request.restApiId", ""}},
 			},
 			Calls: []string{"CreateResource"},
+			Seen:  []string{"CreateResource"},
 		},
 		{
 			Type: "aws_api_gateway_resource",
@@ -42,6 +46,7 @@ var apigateway = Service{
 				"rest_api_id": {{"request.restApiId", ""}},
 			},
 			Calls: []string{"DeleteResource", "UpdateResource"},
+			Seen:  []string{"DeleteResource"},
 		},
 		{
 			Type: "aws_api_gateway_deployment",
@@ -50,6 +55,7 @@ var apigateway = Service{
 				"rest_api_id": {{"request.restApiId", ""}},
 			},
 			Calls: []string{"CreateDeployment"},
+			Seen:  []string{"CreateDeployment"},
 		},
 		{
 			Type: "aws_api_gateway_deployment",
@@ -58,26 +64,31 @@ var apigateway = Service{
 				"rest_api_id": {{"request.restApiId", ""}},
 			},
 			Calls: []string{"DeleteDeployment", "UpdateDeployment"},
+			Seen:  []string{"DeleteDeployment", "UpdateDeployment"},
 		},
 		{
 			Type:     "aws_api_gateway_method",
 			Identity: method,
 			Calls:    []string{"DeleteMethod", "PutMethod", "UpdateMethod"},
+			Seen:     []string{"DeleteMethod", "PutMethod", "UpdateMethod"},
 		},
 		{
 			Type:     "aws_api_gateway_method_response",
 			Identity: withStatus(method),
 			Calls:    []string{"DeleteMethodResponse", "PutMethodResponse", "UpdateMethodResponse"},
+			Seen:     []string{"DeleteMethodResponse", "PutMethodResponse"},
 		},
 		{
 			Type:     "aws_api_gateway_integration",
 			Identity: method,
 			Calls:    []string{"DeleteIntegration", "PutIntegration", "UpdateIntegration"},
+			Seen:     []string{"DeleteIntegration", "PutIntegration", "UpdateIntegration"},
 		},
 		{
 			Type:     "aws_api_gateway_integration_response",
 			Identity: withStatus(method),
 			Calls:    []string{"DeleteIntegrationResponse", "PutIntegrationResponse", "UpdateIntegrationResponse"},
+			Seen:     []string{"DeleteIntegrationResponse", "PutIntegrationResponse"},
 		},
 		{
 			Type:     "aws_api_gateway_domain_name_access_association",
@@ -93,21 +104,27 @@ var apigateway = Service{
 			Type:     "aws_api_gateway_domain_name_access_association",
 			Identity: Fields{"arn": {{"request.resourceArn", DomainNameAccessAssociationARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_apigatewayv2_api",
 			Identity: Fields{"id": {{"response.apiId", ""}}},
 			Calls:    []string{"CreateApi", "ImportApi"},
+			Seen:     []string{"CreateApi"},
 		},
 		{
 			Type:     "aws_apigatewayv2_api",
 			Identity: Fields{"id": {{"request.apiId", ""}}},
 			Calls:    []string{"DeleteApi", "DeleteCorsConfiguration", "ReimportApi", "UpdateApi"},
+			Seen:     []string{"DeleteApi", "UpdateApi"},
 		},
 		{
+			// The tag calls of HTTP and WebSocket APIs are recorded with
+			// resource-arn, the name in their URL.
 			Type:     "aws_apigatewayv2_api",
-			Identity: Fields{"id": {{"request.resourceArn", APIOfARN}}},
+			Identity: Fields{"id": {{"request.resource-arn", APIOfARN}, {"request.resourceArn", APIOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_apigatewayv2_integration",
@@ -116,6 +133,7 @@ var apigateway = Service{
 				"id":     {{"response.integrationId", ""}},
 			},
 			Calls: []string{"CreateIntegration"},
+			Seen:  []string{"CreateIntegration"},
 		},
 		{
 			Type: "aws_apigatewayv2_integration",
@@ -124,6 +142,7 @@ var apigateway = Service{
 				"id":     {{"request.integrationId", ""}},
 			},
 			Calls: []string{"DeleteIntegration", "UpdateIntegration"},
+			Seen:  []string{"DeleteIntegration", "UpdateIntegration"},
 		},
 		{
 			Type: "aws_apigatewayv2_route",
@@ -132,6 +151,7 @@ var apigateway = Service{
 				"id":     {{"response.routeId", ""}},
 			},
 			Calls: []string{"CreateRoute"},
+			Seen:  []string{"CreateRoute"},
 		},
 		{
 			Type: "aws_apigatewayv2_route",
@@ -140,6 +160,7 @@ var apigateway = Service{
 				"id":     {{"request.routeId", ""}},
 			},
 			Calls: []string{"DeleteRoute", "DeleteRouteRequestParameter", "UpdateRoute"},
+			Seen:  []string{"DeleteRoute", "UpdateRoute"},
 		},
 		// What goes with what it belongs to.
 		goesWithRestAPI("aws_api_gateway_deployment"),
@@ -156,26 +177,31 @@ var apigateway = Service{
 			Type:     "aws_api_gateway_method_response",
 			Identity: method,
 			GoesWith: []string{"DeleteMethod"},
+			Seen:     []string{"DeleteMethod"},
 		},
 		{
 			Type:     "aws_api_gateway_integration",
 			Identity: method,
 			GoesWith: []string{"DeleteMethod"},
+			Seen:     []string{"DeleteMethod"},
 		},
 		{
 			Type:     "aws_api_gateway_integration_response",
 			Identity: method,
 			GoesWith: []string{"DeleteIntegration", "DeleteMethod"},
+			Seen:     []string{"DeleteIntegration", "DeleteMethod"},
 		},
 		{
 			Type:     "aws_apigatewayv2_integration",
 			Identity: Fields{"api_id": {{"request.apiId", ""}}},
 			GoesWith: []string{"DeleteApi", "ReimportApi"},
+			Seen:     []string{"DeleteApi"},
 		},
 		{
 			Type:     "aws_apigatewayv2_route",
 			Identity: Fields{"api_id": {{"request.apiId", ""}}},
 			GoesWith: []string{"DeleteApi", "ReimportApi"},
+			Seen:     []string{"DeleteApi"},
 		},
 	},
 	Unnamed: map[string]string{
@@ -230,7 +256,10 @@ func withStatus(f Fields) Fields {
 }
 
 func goesWithRestAPI(typ string) Rule {
-	return Rule{Type: typ, Identity: Fields{"rest_api_id": {{"request.restApiId", ""}}}, GoesWith: []string{"DeleteRestApi", "PutRestApi"}}
+	return Rule{
+		Type: typ, Identity: Fields{"rest_api_id": {{"request.restApiId", ""}}},
+		GoesWith: []string{"DeleteRestApi", "PutRestApi"}, Seen: []string{"DeleteRestApi"},
+	}
 }
 
 func goesWithResource(typ string) Rule {
@@ -241,5 +270,6 @@ func goesWithResource(typ string) Rule {
 			"resource_id": {{"request.resourceId", ""}},
 		},
 		GoesWith: []string{"DeleteResource"},
+		Seen:     []string{"DeleteResource"},
 	}
 }
