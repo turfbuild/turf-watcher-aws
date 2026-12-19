@@ -13,21 +13,25 @@ var ecr = Service{
 			Calls: []string{
 				"CreateRepository", "DeleteRepository", "PutImageScanningConfiguration", "PutImageTagMutability",
 			},
+			Seen: []string{"CreateRepository", "DeleteRepository", "PutImageScanningConfiguration", "PutImageTagMutability"},
 		},
 		{
 			Type:     "aws_ecr_repository",
 			Identity: Fields{"name": {{"request.resourceArn", RepositoryOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecr_lifecycle_policy",
 			Identity: Fields{"repository": {{"request.repositoryName", ""}}},
 			Calls:    []string{"DeleteLifecyclePolicy", "DeleteRepository", "PutLifecyclePolicy"},
+			Seen:     []string{"DeleteLifecyclePolicy", "DeleteRepository", "PutLifecyclePolicy"},
 		},
 		{
 			Type:     "aws_ecr_repository_policy",
 			Identity: Fields{"repository": {{"request.repositoryName", ""}}},
 			Calls:    []string{"DeleteRepository", "DeleteRepositoryPolicy", "SetRepositoryPolicy"},
+			Seen:     []string{"DeleteRepository", "DeleteRepositoryPolicy", "SetRepositoryPolicy"},
 		},
 	},
 
