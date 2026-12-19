@@ -137,6 +137,21 @@ const (
 	// RepositoryOfARN is the name in an ECR repository's ARN, which may have
 	// slashes: arn:aws:ecr:us-west-2:111122223333:repository/team/app.
 	RepositoryOfARN Format = "RepositoryOfARN"
+	// EKSClusterOfARN is the cluster in the ARN of an EKS cluster, and
+	// EKSParentOfARN in that of anything that a cluster has, such as
+	// nodegroup/cluster/group/uuid. The others are the name or the ID of that
+	// kind of object in its ARN.
+	EKSClusterOfARN                Format = "EKSClusterOfARN"
+	EKSParentOfARN                 Format = "EKSParentOfARN"
+	EKSNodegroupOfARN              Format = "EKSNodegroupOfARN"
+	EKSAddonOfARN                  Format = "EKSAddonOfARN"
+	EKSFargateProfileOfARN         Format = "EKSFargateProfileOfARN"
+	EKSIdentityProviderConfigOfARN Format = "EKSIdentityProviderConfigOfARN"
+	EKSPodIdentityAssociationOfARN Format = "EKSPodIdentityAssociationOfARN"
+	// EKSAccessEntryClusterOfARN is the cluster in an access entry's ARN,
+	// access-entry/cluster/role/111122223333/name/uuid, which has no more of
+	// the entry's identity.
+	EKSAccessEntryClusterOfARN Format = "EKSAccessEntryClusterOfARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
 	// takes: https://sqs.us-west-2.amazonaws.com/111122223333/q and the older
 	// https://us-west-2.queue.amazonaws.com/111122223333/q, which are one queue.
@@ -195,7 +210,23 @@ var formats = map[Format]func(string) string{
 		}
 		return name
 	},
-	RepositoryOfARN: func(s string) string { return ofARN(s, "ecr", "repository/") },
+	RepositoryOfARN:            func(s string) string { return ofARN(s, "ecr", "repository/") },
+	EKSClusterOfARN:            func(s string) string { return ofEKS(s, "cluster", 1, 0) },
+	EKSAccessEntryClusterOfARN: func(s string) string { return ofEKS(s, "access-entry", 0, 0) },
+	EKSParentOfARN: func(s string) string {
+		for _, kind := range []string{"nodegroup", "addon", "fargateprofile", "identityproviderconfig", "podidentityassociation"} {
+			if cluster := ofEKS(s, kind, 0, 0); cluster != "" {
+				return cluster
+			}
+		}
+		return ""
+	},
+	EKSNodegroupOfARN:      func(s string) string { return ofEKS(s, "nodegroup", 3, 1) },
+	EKSAddonOfARN:          func(s string) string { return ofEKS(s, "addon", 3, 1) },
+	EKSFargateProfileOfARN: func(s string) string { return ofEKS(s, "fargateprofile", 3, 1) },
+	// identityproviderconfig/cluster/oidc/name/uuid
+	EKSIdentityProviderConfigOfARN: func(s string) string { return ofEKS(s, "identityproviderconfig", 4, 2) },
+	EKSPodIdentityAssociationOfARN: func(s string) string { return ofEKS(s, "podidentityassociation", 2, 1) },
 	CIDR: func(s string) string {
 		p, err := netip.ParsePrefix(s)
 		if err != nil {
@@ -246,6 +277,16 @@ func function(s string) (name, qualifier string) {
 	}
 	name, qualifier, _ = strings.Cut(s, ":")
 	return name, qualifier
+}
+
+// ofEKS is the part at index i of what follows kind/ in an EKS ARN, which must
+// have exactly n parts there, or any number when n is 0.
+func ofEKS(s, kind string, n, i int) string {
+	p := strings.Split(ofARN(s, "eks", kind+"/"), "/")
+	if n > 0 && len(p) != n || i >= len(p) {
+		return ""
+	}
+	return p[i]
 }
 
 func alphanumeric(s string) bool {

@@ -159,7 +159,7 @@ type compiled struct {
 // All are the services with rules.
 func All() []Service {
 	return []Service{
-		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr,
+		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks,
 	}
 }
 

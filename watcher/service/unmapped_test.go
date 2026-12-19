@@ -149,11 +149,6 @@ var unmapped = map[string][]string{
 		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
 		"aws_efs_mount_target", "aws_efs_replication_configuration",
 	},
-	"eks": {
-		"aws_eks_access_entry", "aws_eks_access_policy_association", "aws_eks_addon", "aws_eks_capability",
-		"aws_eks_cluster", "aws_eks_fargate_profile", "aws_eks_identity_provider_config", "aws_eks_node_group",
-		"aws_eks_pod_identity_association",
-	},
 	"elb": {"aws_elb"},
 	"elbv2": {
 		"aws_alb", "aws_alb_listener", "aws_alb_listener_rule", "aws_alb_target_group", "aws_alb_target_group_attachment",

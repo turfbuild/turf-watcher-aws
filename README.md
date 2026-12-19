@@ -135,21 +135,23 @@ the engine's sweep keeps reading it.
 | SQS | `aws_sqs_queue`, `aws_sqs_queue_policy`, `aws_sqs_queue_redrive_allow_policy`, `aws_sqs_queue_redrive_policy` |
 | Secrets Manager | `aws_secretsmanager_secret`, `aws_secretsmanager_secret_policy`, `aws_secretsmanager_secret_rotation`, `aws_secretsmanager_secret_version` |
 | ECR | `aws_ecr_lifecycle_policy`, `aws_ecr_repository`, `aws_ecr_repository_policy` |
+| EKS | `aws_eks_access_entry`, `aws_eks_access_policy_association`, `aws_eks_addon`, `aws_eks_capability`, `aws_eks_cluster`, `aws_eks_fargate_profile`, `aws_eks_identity_provider_config`, `aws_eks_node_group`, `aws_eks_pod_identity_association` |
 
 Not covered:
 
 - **Types without an identity.** The AWS provider gives a resource identity to 594 of its 1,775
   types (6.75.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
   change to a function's URL is found by the sweep and not by the watcher.
-- **Changes through something else.** A call is matched to the objects that it names, and some
-  calls name only a part of what they change. Detaching an Elastic IP names an association and not
-  the address, and detaching a network interface names an attachment and neither the interface nor
-  the instance. Security groups changed on a network interface are not matched to its instance, nor
-  is a volume's new size. Tags of a key pair go by its ID, and so does a key pair that is deleted by
-  ID: the identity has its name. Deleting a security group does not name the rules that are
-  resources of their own, deleting a subnet does not name its route table associations, and the
-  deletion of a KMS key does not name its aliases. A Systems Manager association that is deleted by
-  its document and instance, the older form, is not named by its ID. The sweep finds these.
+- **Changes through something else.** A call is matched to the objects that it names, and some calls
+  name only a part of what they change. Detaching an Elastic IP names an association and not the
+  address, and detaching a network interface names an attachment and neither the interface nor the
+  instance. Security groups changed on a network interface are not matched to its instance, nor is a
+  volume's new size. Tags of a key pair go by its ID, and so does a key pair that is deleted by ID:
+  the identity has its name. Deleting a security group does not name the rules that are resources of
+  their own, deleting a subnet does not name its route table associations, and the deletion of a KMS
+  key does not name its aliases. A Systems Manager association that is deleted by its document and
+  instance, the older form, is not named by its ID. Tags of an EKS capability are not matched, since
+  no rule reads its ARN. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.
