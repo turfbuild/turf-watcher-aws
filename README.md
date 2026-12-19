@@ -147,6 +147,7 @@ the engine's sweep keeps reading it.
 | Auto Scaling | `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
 | RDS | `aws_db_instance`, `aws_db_parameter_group`, `aws_db_subnet_group`, `aws_rds_certificate`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_integration`, `aws_rds_tenant_database` |
 | Elastic Load Balancing | `aws_alb`, `aws_alb_listener`, `aws_alb_listener_rule`, `aws_alb_target_group`, `aws_alb_target_group_attachment`, `aws_elb`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_lb_trust_store` |
+| API Gateway | `aws_api_gateway_deployment`, `aws_api_gateway_domain_name_access_association`, `aws_api_gateway_integration`, `aws_api_gateway_integration_response`, `aws_api_gateway_method`, `aws_api_gateway_method_response`, `aws_api_gateway_resource`, `aws_api_gateway_rest_api`, `aws_apigatewayv2_api`, `aws_apigatewayv2_integration`, `aws_apigatewayv2_route` |
 
 Not covered:
 
@@ -168,8 +169,8 @@ Not covered:
   goes to and not the one that it leaves, and tags of a key value store go by an ID that its
   identity does not have. An instance terminated in an Auto Scaling group by its ID alone, the older
   form, does not name the group. An RDS failover names the instance that becomes the writer and not
-  the one that stops being it, and a blue/green switchover names neither instance. The sweep finds
-  these.
+  the one that stops being it, and a blue/green switchover names neither instance. Deleting an API
+  Gateway resource deletes the resources under it, which it does not name. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.

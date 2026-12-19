@@ -247,6 +247,14 @@ const (
 	LoadBalancerOfListenerARN Format = "LoadBalancerOfListenerARN"
 	ListenerOfRuleARN         Format = "ListenerOfRuleARN"
 	LoadBalancerOfRuleARN     Format = "LoadBalancerOfRuleARN"
+	// RestAPIOfARN and APIOfARN are the ID in the ARN of an API Gateway REST
+	// API, arn:aws:apigateway:us-west-2::/restapis/id, and of an HTTP or
+	// WebSocket API, /apis/id.
+	RestAPIOfARN Format = "RestAPIOfARN"
+	APIOfARN     Format = "APIOfARN"
+	// DomainNameAccessAssociationARN is an ARN, if it is a domain name access
+	// association's.
+	DomainNameAccessAssociationARN Format = "DomainNameAccessAssociationARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -434,6 +442,14 @@ var formats = map[Format]func(string) string{
 	LoadBalancerOfListenerARN: func(s string) string { return elb(s, "listener", 4, "loadbalancer", 1) },
 	ListenerOfRuleARN:         func(s string) string { return elb(s, "listener-rule", 5, "listener", 1) },
 	LoadBalancerOfRuleARN:     func(s string) string { return elb(s, "listener-rule", 5, "loadbalancer", 2) },
+	RestAPIOfARN:              func(s string) string { return whole(ofARN(s, "apigateway", "/restapis/")) },
+	APIOfARN:                  func(s string) string { return whole(ofARN(s, "apigateway", "/apis/")) },
+	DomainNameAccessAssociationARN: func(s string) string {
+		if ofARN(s, "apigateway", "/domainnameaccessassociations/") == "" {
+			return ""
+		}
+		return s
+	},
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""
@@ -528,6 +544,16 @@ func elb(s, kind string, n int, as string, drop int) string {
 		return s
 	}
 	return s[:strings.LastIndex(s, ":"+kind+"/")] + ":" + as + "/" + strings.Join(p[:n-drop], "/")
+}
+
+// whole is an ID that is the whole of what follows its prefix in an ARN, and
+// not a part of something that it has: /restapis/id and not
+// /restapis/id/stages/prod.
+func whole(id string) string {
+	if strings.Contains(id, "/") {
+		return ""
+	}
+	return id
 }
 
 func alphanumeric(s string) bool {

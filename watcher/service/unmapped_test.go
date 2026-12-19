@@ -16,12 +16,6 @@ var unmapped = map[string][]string{
 		"aws_prometheus_anomaly_detector", "aws_prometheus_rule_group_namespace", "aws_prometheus_scraper",
 		"aws_prometheus_scraper_logging_configuration",
 	},
-	"apigateway": {
-		"aws_api_gateway_deployment", "aws_api_gateway_domain_name_access_association", "aws_api_gateway_integration",
-		"aws_api_gateway_integration_response", "aws_api_gateway_method", "aws_api_gateway_method_response",
-		"aws_api_gateway_resource", "aws_api_gateway_rest_api",
-	},
-	"apigatewayv2":   {"aws_apigatewayv2_api", "aws_apigatewayv2_integration", "aws_apigatewayv2_route"},
 	"appautoscaling": {"aws_appautoscaling_policy", "aws_appautoscaling_target"},
 	"appfabric":      {"aws_appfabric_app_bundle"},
 	"appflow":        {"aws_appflow_connector_profile", "aws_appflow_flow"},
