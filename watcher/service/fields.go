@@ -195,6 +195,8 @@ const (
 	// EventRuleOfARN is a rule's name in its ARN, rule/name on the default bus
 	// and rule/bus/name on another.
 	EventRuleOfARN Format = "EventRuleOfARN"
+	// CertificateARN is an ARN, if it is an ACM certificate's.
+	CertificateARN Format = "CertificateARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -320,6 +322,12 @@ var formats = map[Format]func(string) string{
 	EventRuleOfARN: func(s string) string {
 		rule := ofARN(s, "events", "rule/")
 		return rule[strings.LastIndexByte(rule, '/')+1:]
+	},
+	CertificateARN: func(s string) string {
+		if ofARN(s, "acm", "certificate/") == "" {
+			return ""
+		}
+		return s
 	},
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {

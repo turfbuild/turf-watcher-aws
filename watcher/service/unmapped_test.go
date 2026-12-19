@@ -7,7 +7,6 @@ package service
 // service's Without, or a place here. Mapping a service takes its types out.
 var unmapped = map[string][]string{
 	"accountaccess": {"aws_accountaccess_application", "aws_accountaccess_entitlement"},
-	"acm":           {"aws_acm_certificate", "aws_acm_certificate_validation"},
 	"acmpca": {
 		"aws_acmpca_certificate", "aws_acmpca_certificate_authority", "aws_acmpca_certificate_authority_certificate",
 		"aws_acmpca_policy",
