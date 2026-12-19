@@ -134,6 +134,7 @@ the engine's sweep keeps reading it.
 | KMS | `aws_kms_alias`, `aws_kms_key` |
 | SQS | `aws_sqs_queue`, `aws_sqs_queue_policy`, `aws_sqs_queue_redrive_allow_policy`, `aws_sqs_queue_redrive_policy` |
 | Secrets Manager | `aws_secretsmanager_secret`, `aws_secretsmanager_secret_policy`, `aws_secretsmanager_secret_rotation`, `aws_secretsmanager_secret_version` |
+| ECR | `aws_ecr_lifecycle_policy`, `aws_ecr_repository`, `aws_ecr_repository_policy` |
 
 Not covered:
 

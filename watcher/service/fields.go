@@ -134,6 +134,9 @@ const (
 	NetworkInterfaceOfARN Format = "NetworkInterfaceOfARN"
 	// KeyID is a KMS key's ID, from the ID or the ARN.
 	KeyID Format = "KeyID"
+	// RepositoryOfARN is the name in an ECR repository's ARN, which may have
+	// slashes: arn:aws:ecr:us-west-2:111122223333:repository/team/app.
+	RepositoryOfARN Format = "RepositoryOfARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
 	// takes: https://sqs.us-west-2.amazonaws.com/111122223333/q and the older
 	// https://us-west-2.queue.amazonaws.com/111122223333/q, which are one queue.
@@ -192,6 +195,7 @@ var formats = map[Format]func(string) string{
 		}
 		return name
 	},
+	RepositoryOfARN: func(s string) string { return ofARN(s, "ecr", "repository/") },
 	CIDR: func(s string) string {
 		p, err := netip.ParsePrefix(s)
 		if err != nil {
