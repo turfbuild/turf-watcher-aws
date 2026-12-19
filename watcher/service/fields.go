@@ -214,6 +214,11 @@ const (
 	// RealtimeLogConfig is a CloudFront real-time log configuration's name,
 	// from the name or the ARN.
 	RealtimeLogConfig Format = "RealtimeLogConfig"
+	// ScalingPolicy is an Auto Scaling policy's name, from the name or the
+	// ARN, which ends in autoScalingGroupName/group:policyName/name.
+	// ScalingPolicyGroupOfARN is the group in that ARN.
+	ScalingPolicy           Format = "ScalingPolicy"
+	ScalingPolicyGroupOfARN Format = "ScalingPolicyGroupOfARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -359,6 +364,19 @@ var formats = map[Format]func(string) string{
 	},
 	DistributionOfARN: func(s string) string { return ofARN(s, "cloudfront", "distribution/") },
 	RealtimeLogConfig: func(s string) string { return nameOrARN(s, "cloudfront", "realtime-log-config/") },
+	ScalingPolicy: func(s string) string {
+		if !isARN(s) {
+			return s
+		}
+		_, name, _ := strings.Cut(ofARN(s, "autoscaling", "scalingPolicy:"), ":policyName/")
+		return name
+	},
+	ScalingPolicyGroupOfARN: func(s string) string {
+		rest := ofARN(s, "autoscaling", "scalingPolicy:")
+		_, rest, _ = strings.Cut(rest, ":autoScalingGroupName/")
+		group, _, _ := strings.Cut(rest, ":policyName/")
+		return group
+	},
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""

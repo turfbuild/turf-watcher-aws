@@ -37,10 +37,6 @@ var unmapped = map[string][]string{
 		"aws_auditmanager_account_registration", "aws_auditmanager_assessment", "aws_auditmanager_control",
 		"aws_auditmanager_framework", "aws_auditmanager_framework_share",
 	},
-	"autoscaling": {
-		"aws_autoscaling_group", "aws_autoscaling_lifecycle_hook", "aws_autoscaling_policy", "aws_autoscaling_schedule",
-		"aws_launch_configuration",
-	},
 	"backup": {
 		"aws_backup_plan", "aws_backup_region_settings", "aws_backup_selection", "aws_backup_vault",
 	},
