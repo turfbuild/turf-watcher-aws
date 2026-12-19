@@ -1,5 +1,7 @@
 package service
 
+import "slices"
+
 // EKS names a cluster's objects by the cluster's name and their own. Deleting
 // a cluster deletes what it has but its node groups and Fargate profiles,
 // which must be gone first, and deleting an access entry deletes its
@@ -212,9 +214,9 @@ var eks = Service{
 		},
 	},
 
-	Unnamed: map[string]string{
-		"TagResource":   "a capability is tagged by its ARN, which no rule reads",
-		"UntagResource": "a capability is tagged by its ARN, which no rule reads",
+	Unnamed: map[string][]Form{
+		"TagResource":   eksTagged,
+		"UntagResource": eksTagged,
 	},
 
 	NotMapped: map[string][]string{
@@ -226,3 +228,9 @@ var eks = Service{
 		"it refreshes insights and configures nothing":                                   {"StartInsightsRefresh"},
 	},
 }
+
+// eksTagged are the kinds of ARN that the tag calls take and no rule reads.
+var eksTagged = slices.Concat(
+	kinds("request.resourceArn", "a capability is tagged by its ARN, which no rule reads", "capability/"),
+	kinds("request.resourceArn", "no resource type manages an EKS Anywhere subscription", "eks-anywhere-subscription/"),
+)

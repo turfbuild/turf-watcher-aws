@@ -14,6 +14,7 @@ package service
 
 import (
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -51,11 +52,12 @@ type Service struct {
 	// A type that is not here is read as it is.
 	Identities map[string]Fields
 
-	// Unnamed are the calls of a rule that have a form in which nothing names
-	// the object as a rule can read it, such as the ARN of a kind that no rule
-	// reads, with the reason. Resolve answers Unnamed
-	// for that form, and the rule is not wrong.
-	Unnamed map[string]string
+	// Unnamed are the forms of a rule's calls in which nothing names the
+	// object as a rule can read it, such as the ARN of a kind that no rule
+	// reads, by call. Resolve answers Unnamed for such a call, and Known gives
+	// the reason only if the event has one of these forms: any other is a miss
+	// of the rules.
+	Unnamed map[string][]Form
 
 	// Without are the types that have an identity and no rule, with the
 	// reason.
@@ -64,6 +66,61 @@ type Service struct {
 	NotMapped map[string][]string
 	// Ignored are calls that change nothing a configuration holds, by reason.
 	Ignored map[string][]string
+}
+
+// Form is a form of a call that names nothing a rule can read, told by one
+// place in its event.
+type Form struct {
+	// At is the place: a path as in From.
+	At string
+	// Resource is the kind of ARN that the place has: a pattern of the ARN's
+	// resource, what follows its account, as path.Match takes it. A pattern
+	// that ends in / matches the start of the resource, so that capability/
+	// is every ARN of a capability and what it has. Value is instead the
+	// value that the place has. Without either, any value there will do.
+	Resource, Value string
+	// Why is the reason.
+	Why string
+}
+
+// kinds are the forms of a call that has an ARN of one of these kinds at a
+// place, for one reason.
+func kinds(at, why string, resources ...string) []Form {
+	out := make([]Form, len(resources))
+	for i, r := range resources {
+		out[i] = Form{At: at, Resource: r, Why: why}
+	}
+	return out
+}
+
+// has reports whether a value at the form's place is of the form.
+func (f Form) has(v string) bool {
+	switch {
+	case f.Value != "":
+		return v == f.Value
+	case f.Resource == "":
+		return true
+	}
+	p := strings.SplitN(v, ":", 6)
+	if len(p) < 6 || p[0] != "arn" {
+		return false
+	}
+	resource, pattern := p[5], f.Resource
+	if prefix, ok := strings.CutSuffix(pattern, "/"); ok {
+		n := strings.Count(prefix, "/") + 1
+		parts := strings.SplitN(resource, "/", n+1)
+		if len(parts) <= n || parts[n] == "" {
+			return false
+		}
+		resource, pattern = strings.Join(parts[:n], "/"), prefix
+	}
+	ok, _ := path.Match(pattern, resource)
+	return ok
+}
+
+// String spells a form for the log and to tell it from the others.
+func (f Form) String() string {
+	return strings.TrimSpace(f.At + " " + f.Resource + f.Value)
 }
 
 // Rule says which calls write an object of one type, and how they name it. A
@@ -265,18 +322,27 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	return out, Mapped
 }
 
-// Known says why a call that a rule has does not always name its object, or
-// "" when it should: the reason of an Unnamed that is expected. For a call
-// that is NotMapped, it is what the call writes that no rule covers.
-func (r *Registry) Known(e trail.Event) string {
-	if s := r.services[e.Source]; s != nil {
-		name := s.call(e.Name)
-		if why := s.Unnamed[name]; why != "" {
-			return why
-		}
-		return s.notMapped[name]
+// Known says why a call that a rule has does not name its object, or "" when
+// it should: the reason of an Unnamed that is expected, for the form of the
+// call that the event has. form spells that form, and is "" for any other.
+// For a call that is NotMapped, why is what the call writes that no rule
+// covers.
+func (r *Registry) Known(e trail.Event) (why, form string) {
+	s := r.services[e.Source]
+	if s == nil {
+		return "", ""
 	}
-	return ""
+	name := s.call(e.Name)
+	if forms := s.Unnamed[name]; len(forms) > 0 {
+		root := s.root(e)
+		for _, f := range forms {
+			found, _ := at(root, f.At)
+			if slices.ContainsFunc(found, f.has) {
+				return f.Why, f.String()
+			}
+		}
+	}
+	return s.notMapped[name], ""
 }
 
 // root is what the paths of a call's rules start in.

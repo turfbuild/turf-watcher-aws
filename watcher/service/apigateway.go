@@ -1,5 +1,7 @@
 package service
 
+import "slices"
+
 // API Gateway records the calls of both its APIs as apigateway: REST APIs
 // (aws_api_gateway_*) and HTTP and WebSocket APIs (aws_apigatewayv2_*). Some
 // calls have one name in both, and name a REST API's objects by restApiId and
@@ -201,14 +203,14 @@ var apigateway = Service{
 			Seen:     []string{"DeleteApi"},
 		},
 	},
-	Unnamed: map[string]string{
-		"TagResource":               "it tags stages, usage plans and other objects that have no identity",
-		"UntagResource":             "it tags stages, usage plans and other objects that have no identity",
-		"CreateDeployment":          "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_deployment, which has no identity",
-		"DeleteDeployment":          "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_deployment, which has no identity",
-		"UpdateDeployment":          "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_deployment, which has no identity",
-		"DeleteIntegrationResponse": "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_integration_response, which has no identity",
-		"UpdateIntegrationResponse": "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_integration_response, which has no identity",
+	Unnamed: map[string][]Form{
+		"TagResource":               apigatewayTagged,
+		"UntagResource":             apigatewayTagged,
+		"CreateDeployment":          {apigatewayV2("aws_apigatewayv2_deployment")},
+		"DeleteDeployment":          {apigatewayV2("aws_apigatewayv2_deployment")},
+		"UpdateDeployment":          {apigatewayV2("aws_apigatewayv2_deployment")},
+		"DeleteIntegrationResponse": {apigatewayV2("aws_apigatewayv2_integration_response")},
+		"UpdateIntegrationResponse": {apigatewayV2("aws_apigatewayv2_integration_response")},
 	},
 
 	NotMapped: map[string][]string{
@@ -271,4 +273,26 @@ func goesWithResource(typ string) Rule {
 		GoesWith: []string{"DeleteResource"},
 		Seen:     []string{"DeleteResource"},
 	}
+}
+
+// apigatewayTagged are the objects of either API that a tag call names and
+// that have no identity. A REST API's tag calls are recorded with resourceArn,
+// and an HTTP or WebSocket API's with resource-arn.
+var apigatewayTagged = slices.Concat(
+	kinds("request.resourceArn", "a stage has no identity", "/restapis/*/stages/"),
+	kinds("request.resource-arn", "a stage has no identity", "/apis/*/stages/"),
+	kinds("request.resourceArn", "aws_api_gateway_usage_plan has no identity", "/usageplans/"),
+	kinds("request.resourceArn", "aws_api_gateway_api_key has no identity", "/apikeys/"),
+	kinds("request.resourceArn", "aws_api_gateway_client_certificate has no identity", "/clientcertificates/"),
+	kinds("request.resourceArn", "the domain names of both APIs have no identity", "/domainnames/"),
+	kinds("request.resource-arn", "the domain names of both APIs have no identity", "/domainnames/"),
+	kinds("request.resourceArn", "the VPC links of both APIs have no identity", "/vpclinks/"),
+	kinds("request.resource-arn", "the VPC links of both APIs have no identity", "/vpclinks/"),
+)
+
+// apigatewayV2 is the form of a call of HTTP and WebSocket APIs that has the
+// name of a REST API's: it names an API by apiId, for a type that has no
+// identity.
+func apigatewayV2(typ string) Form {
+	return Form{At: "request.apiId", Why: "HTTP and WebSocket APIs have a call of this name, for " + typ + ", which has no identity"}
 }

@@ -37,8 +37,9 @@ var acm = Service{
 		},
 	},
 
-	Unnamed: map[string]string{
-		"TagResource": "it tags ACME endpoints too, which have no identity",
+	Unnamed: map[string][]Form{
+		"TagResource":   acme,
+		"UntagResource": acme,
 	},
 
 	NotMapped: map[string][]string{
@@ -59,3 +60,7 @@ var acm = Service{
 		"it sends an email and configures nothing": {"ResendValidationEmail"},
 	},
 }
+
+// acme are the ARNs of an ACME endpoint and of what it has, which ACM's tag
+// calls take too.
+var acme = kinds("request.resourceArn", "no resource type manages ACME", "acme-endpoint/")

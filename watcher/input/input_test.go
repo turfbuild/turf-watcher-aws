@@ -669,6 +669,12 @@ func TestMissingRules(t *testing.T) {
 		// A call whose rules find an object of another kind where they look.
 		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
 			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:capability/hunter2/argocd/c-1"})
+		// The same call in another form that the rules know, and then in one
+		// that they do not: each is logged, the last as a miss.
+		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
+			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:eks-anywhere-subscription/hunter2"})
+		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
+			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:widget/hunter2"})
 		// Calls that write what no rule covers, and one that changes nothing.
 		for range 2 {
 			call(t, f, 0, "eventSource", "ecs.amazonaws.com", "eventName", "CreateTaskSet", "requestParameters", map[string]any{"service": "hunter2"})
@@ -676,7 +682,7 @@ func TestMissingRules(t *testing.T) {
 		call(t, f, 0, "eventSource", "ecs.amazonaws.com", "eventName", "RunTask", "requestParameters", map[string]any{"cluster": "hunter2"})
 		time.Sleep(20 * time.Second)
 		wantSignals(t, s)
-		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 3, "not_mapped": 2, "ignored": 2, "other_service": 1, "unmatched": 0} {
+		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 5, "not_mapped": 2, "ignored": 2, "other_service": 1, "unmatched": 0} {
 			if got := testutil.ToFloat64(a.cfg.Metrics.events.WithLabelValues(west, outcome)); got != n {
 				t.Errorf("%s: %v, want %v", outcome, got, n)
 			}
@@ -687,8 +693,10 @@ func TestMissingRules(t *testing.T) {
 		if strings.Count(out, "ReinventFunction") != 1 || strings.Count(out, "UpdateAlias20150331") != 1 || strings.Contains(out, "hunter2") || strings.Contains(out, "CreateQueue") {
 			t.Errorf("log %s", out)
 		}
-		// Nobody is asked to report what the rules know.
-		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 || strings.Count(out, "TagResource") != 1 {
+		// Nobody is asked to report what the rules know, and a call in a form
+		// that they do not know is reported even after one that they do.
+		if strings.Count(out, "please report it") != 3 || strings.Count(out, "DeleteAssociation") != 1 || strings.Count(out, "TagResource") != 3 ||
+			strings.Count(out, `form="request.resourceArn capability/"`) != 1 || strings.Count(out, `form="request.resourceArn eks-anywhere-subscription/"`) != 1 {
 			t.Errorf("log %s", out)
 		}
 		// What no rule covers is logged once, at debug, with the reason; what

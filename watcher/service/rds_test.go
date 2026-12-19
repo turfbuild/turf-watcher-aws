@@ -94,17 +94,6 @@ func TestRDSModel(t *testing.T) {
 	})
 }
 
-// Some RDS calls are known not to name what they write in some forms.
-func TestRDSKnown(t *testing.T) {
-	for _, name := range []string{"SwitchoverBlueGreenDeployment", "CreateGlobalCluster"} {
-		e := event(t, `{"eventID":"e","eventTime":"2026-11-20T07:07:17Z","eventSource":"rds.amazonaws.com","eventName":"`+name+`",
-			"awsRegion":"us-west-2","recipientAccountId":"111122223333","requestParameters":{"globalClusterIdentifier":"g"},"responseElements":null}`)
-		if Default.Known(e) == "" {
-			t.Errorf("%s: no reason", name)
-		}
-	}
-}
-
 // An identity's name is compared in lower case.
 func TestRDSIdentity(t *testing.T) {
 	if got := Default.Identity("aws_db_instance", map[string]any{"identifier": "Orders-DB"}); got["identifier"] != "orders-db" {

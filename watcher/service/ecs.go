@@ -148,9 +148,9 @@ var ecs = Service{
 		"aws_ecs_daemon_task_definition": {"arn": {{"arn", DaemonTaskDefinition}}},
 	},
 
-	Unnamed: map[string]string{
-		"TagResource":   "a service by the older form of its ARN does not name its cluster, and tasks, task sets and container instances have no identity",
-		"UntagResource": "a service by the older form of its ARN does not name its cluster, and tasks, task sets and container instances have no identity",
+	Unnamed: map[string][]Form{
+		"TagResource":   ecsTagged,
+		"UntagResource": ecsTagged,
 	},
 
 	NotMapped: map[string][]string{
@@ -179,3 +179,7 @@ var ecs = Service{
 		"it is a permission and not a call":                                                          {"AllowVendedLogDeliveryForResource"},
 	},
 }
+
+// ecsTagged are the objects that the tag calls take and that have no
+// identity. A service by the older form of its ARN cannot be tagged.
+var ecsTagged = kinds("request.resourceArn", "tasks and container instances have no identity", "task/", "container-instance/")

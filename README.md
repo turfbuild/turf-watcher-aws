@@ -166,12 +166,11 @@ Not covered:
   - Systems Manager: an association that is deleted by its document and instance, the older form,
     is not named by its ID.
   - EKS: tags of a capability are not matched, since no rule reads its ARN.
-  - ECS: a service tagged by the older form of its ARN, which has no cluster, is not matched.
   - CloudWatch: a managed Contributor Insights rule is deleted by its rule's name, which its
     identity does not have.
   - CloudFront: moving an alias or a domain names the distribution that it goes to and not the one
     that it leaves, and tags of a key value store go by an ID that its identity does not have.
-  - Auto Scaling: an instance terminated by its ID alone, the older form, does not name its group.
+  - Auto Scaling: terminating an instance in its group names the instance and not the group.
   - RDS: a failover names the instance that becomes the writer and not the one that stops being
     it. A blue/green switchover names the objects that it renames only in its response, and a
     global cluster's engine upgrade names none of its clusters.
@@ -329,7 +328,7 @@ Plus the Go and process collectors.
 | `ignored` | The rules say that the call changes nothing a configuration holds, or `--ignore-events` leaves it out. Also what is not a call: sign-in, Insight and VPC endpoint events. |
 | `not_mapped` | The rules say that the call writes something that no rule covers, such as a type without an identity. Logged once by name at `debug`, with the reason. |
 | `no_rule` | A mapped service's call that the rules do not know. Logged once by name. |
-| `unnamed` | A call that has a rule, and does not name its object where the rule looks, or names there an object of a kind that no rule reads. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
+| `unnamed` | A call that has a rule, and does not name its object where the rule looks, or names there an object of a kind that no rule reads. Logged as information once for each form of the call that is known to name nothing a rule can read, and otherwise once by name as a warning. |
 | `other_service` | A call of a service without rules. |
 | `failed`, `unreadable` | A call that failed, and a record that could not be decoded. |
 

@@ -131,11 +131,18 @@ var rds = Service{
 		"aws_db_subnet_group":      {"name": {{"name", RDSName}}},
 	},
 
-	Unnamed: map[string]string{
-		"AddTagsToResource":             "it tags snapshots and other objects that have no identity",
-		"RemoveTagsFromResource":        "it tags snapshots and other objects that have no identity",
-		"CreateGlobalCluster":           "a global cluster made without a source cluster takes none in, and aws_rds_global_cluster has no identity",
-		"SwitchoverBlueGreenDeployment": "its request names only the deployment, and the objects that it renames are in its response",
+	Unnamed: map[string][]Form{
+		"AddTagsToResource":      rdsTagged,
+		"RemoveTagsFromResource": rdsTagged,
+		// The engine is given only when there is no source cluster.
+		"CreateGlobalCluster": {{
+			At:  "request.engine",
+			Why: "a global cluster made without a source cluster takes none in, and aws_rds_global_cluster has no identity",
+		}},
+		"SwitchoverBlueGreenDeployment": {{
+			At:  "request.blueGreenDeploymentIdentifier",
+			Why: "its request names only the deployment, and the objects that it renames are in its response",
+		}},
 	},
 
 	NotMapped: map[string][]string{
@@ -236,3 +243,9 @@ func blueGreenSource(format Format) []From {
 		{"response.blueGreenDeployment.source", format},
 	}
 }
+
+// rdsTagged are the kinds of ARN that the tag calls take and whose objects have
+// no identity.
+var rdsTagged = kinds("request.resourceName", "it tags an object that has no identity",
+	"snapshot:*", "cluster-snapshot:*", "og:*", "cluster-pg:*", "es:*", "db-proxy:*", "db-proxy-endpoint:*",
+	"target-group:*", "cluster-endpoint:*", "deployment:*", "global-cluster:*", "ri:*", "secgrp:*", "shard-group:*")

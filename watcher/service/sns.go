@@ -79,8 +79,8 @@ var sns = Service{
 		},
 	},
 
-	Unnamed: map[string]string{
-		"Subscribe": "a subscription that waits for confirmation has no ARN yet",
+	Unnamed: map[string][]Form{
+		"Subscribe": {{At: "response.subscriptionArn", Value: "pending confirmation", Why: "a subscription that waits for confirmation has no ARN yet"}},
 	},
 
 	NotMapped: map[string][]string{

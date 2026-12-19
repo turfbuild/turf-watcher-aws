@@ -86,8 +86,8 @@ var autoscaling = Service{
 			Calls:    []string{"CreateLaunchConfiguration", "DeleteLaunchConfiguration"},
 		},
 	},
-	Unnamed: map[string]string{
-		"TerminateInstanceInAutoScalingGroup": "the older form names an instance and not its group",
+	Unnamed: map[string][]Form{
+		"TerminateInstanceInAutoScalingGroup": {{At: "request.instanceId", Why: "it names an instance and not its group"}},
 	},
 
 	NotMapped: map[string][]string{

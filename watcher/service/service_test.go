@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -231,44 +232,93 @@ func TestRulesAreWellFormed(t *testing.T) {
 		}
 		// hack/draft-rules marks with TODO what a reviewer must decide.
 		reasons := slices.Concat(slices.Collect(maps.Keys(s.NotMapped)), slices.Collect(maps.Keys(s.Ignored)),
-			slices.Collect(maps.Values(s.Without)), slices.Collect(maps.Values(s.Unnamed)))
+			slices.Collect(maps.Values(s.Without)))
+		for _, forms := range s.Unnamed {
+			for _, f := range forms {
+				reasons = append(reasons, f.Why)
+			}
+		}
 		for _, why := range reasons {
 			if strings.Contains(why, "TODO") {
 				t.Errorf("%s: a draft's TODO is left: %q", s.name(), why)
 			}
 		}
-		for call, why := range s.Unnamed {
-			if why == "" || !slices.ContainsFunc(s.Rules, func(r Rule) bool { return slices.Contains(slices.Concat(r.Calls, r.GoesWith), call) }) {
-				t.Errorf("%s: %s is said not to name its object: no reason, or no rule has it", s.name(), call)
+		for call, forms := range s.Unnamed {
+			if len(forms) == 0 || !slices.ContainsFunc(s.Rules, func(r Rule) bool { return slices.Contains(slices.Concat(r.Calls, r.GoesWith), call) }) {
+				t.Errorf("%s: %s is said not to name its object: no form, or no rule has it", s.name(), call)
+			}
+			for _, f := range forms {
+				_, bad := path.Match(f.Resource, "")
+				if f.At == "" || f.Why == "" || f.Resource != "" && f.Value != "" || bad != nil {
+					t.Errorf("%s: %s: the form %+v needs a place, a reason, and one of a valid pattern and a value", s.name(), call, f)
+				}
 			}
 		}
 	}
 }
 
 // Some calls have a form that names their object in no way that a rule can
-// read. They are unnamed, and known to be: a call that the rules get wrong is
-// not.
+// read. They are unnamed, and known to be in that form only: a call that the
+// rules get wrong is not, nor one in a form that is not listed.
 func TestKnownNotToNameTheirObject(t *testing.T) {
+	const (
+		eks = "arn:aws:eks:us-west-2:111122223333:"
+		rds = "arn:aws:rds:us-west-2:111122223333:"
+		api = "arn:aws:apigateway:us-west-2::"
+	)
 	for _, tt := range []struct {
-		source, name, request string
-		known                 bool
+		source, name, request, response string
+		form                            string // "" when not known
 	}{
-		{"ec2", "ModifyImageAttribute", `{"imageId":"ami-1","description":{"value":"new"}}`, true},
-		{"ec2", "DeleteKeyPair", `{"keyPairId":"key-1"}`, true},
-		{"ssm", "DeleteAssociation", `{"name":"patch","instanceId":"i-1"}`, true},
-		// The rules find an ARN where they look, of a kind that they do not read.
-		{"eks", "TagResource", `{"resourceArn":"arn:aws:eks:us-west-2:111122223333:capability/prod/argocd/c-1"}`, true},
-		{"cloudfront", "UntagResource", `{"resource":"arn:aws:cloudfront::111122223333:key-value-store/0b3c"}`, true},
+		{"ec2", "ModifyImageAttribute", `{"imageId":"ami-1","description":{"value":"new"}}`, "", "request.description.value"},
+		{"ec2", "ModifyImageAttribute", `{"imageId":"ami-1","productCodes":{"items":[{"productCode":"p"}]}}`, "", ""},
+		{"ec2", "DeleteKeyPair", `{"keyPairId":"key-1"}`, "", "request.keyPairId"},
+		{"ssm", "DeleteAssociation", `{"name":"patch","instanceId":"i-1"}`, "", "request.instanceId"},
+		{"autoscaling", "TerminateInstanceInAutoScalingGroup", `{"instanceId":"i-1"}`, "", "request.instanceId"},
+		{"sns", "Subscribe", `{"topicArn":"arn:aws:sns:us-west-2:111122223333:t"}`, `{"subscriptionArn":"pending confirmation"}`, "response.subscriptionArn pending confirmation"},
+		{"sns", "Subscribe", `{"topicArn":"arn:aws:sns:us-west-2:111122223333:t"}`, `{"subscriptionArn":"arn:aws:sns:us-west-2:111122223333"}`, ""},
+		{"rds", "CreateGlobalCluster", `{"globalClusterIdentifier":"g","engine":"aurora-postgresql"}`, "", "request.engine"},
+		{"rds", "CreateGlobalCluster", `{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"aurora"}`, "", ""},
+		{"rds", "SwitchoverBlueGreenDeployment", `{"blueGreenDeploymentIdentifier":"bgd-1"}`, "", "request.blueGreenDeploymentIdentifier"},
+		{"logs", "AssociateKmsKey", `{"resourceIdentifier":"arn:aws:logs:us-west-2:111122223333:query-result:*"}`, "", "request.resourceIdentifier query-result:*"},
+		{"logs", "AssociateKmsKey", `{"resourceIdentifier":"arn:aws:logs:us-west-2:111122223333:destination:d"}`, "", ""},
+		{"cloudfront", "UpdateDomainAssociation", `{"domain":"www.example.com","targetResource":{"distributionTenantId":"dt-1"}}`, "", "request.targetResource.distributionTenantId"},
+		{"apigateway", "CreateDeployment", `{"apiId":"a1","stageName":"prod"}`, `{"deploymentId":"d1"}`, "request.apiId"},
+		// The rules find an ARN where they look, of a kind that they do not
+		// read: known for the kinds listed, and for no other.
+		{"eks", "TagResource", `{"resourceArn":"` + eks + `capability/prod/argocd/c-1"}`, "", "request.resourceArn capability/"},
+		{"eks", "UntagResource", `{"resourceArn":"` + eks + `eks-anywhere-subscription/s-1"}`, "", "request.resourceArn eks-anywhere-subscription/"},
+		{"eks", "TagResource", `{"resourceArn":"` + eks + `capability"}`, "", ""},
+		{"eks", "TagResource", `{"resourceArn":"` + eks + `widget/prod/w-1"}`, "", ""},
+		{"eks", "TagResource", `{"resourceArn":"capability/prod/argocd/c-1"}`, "", ""},
+		{"cloudfront", "UntagResource", `{"resource":"arn:aws:cloudfront::111122223333:key-value-store/0b3c"}`, "", "request.resource key-value-store/"},
+		{"cloudfront", "TagResource", `{"resource":"arn:aws:cloudfront::111122223333:function/f"}`, "", ""},
+		{"acm", "UntagResource", `{"resourceArn":"arn:aws:acm:us-west-2:111122223333:acme-endpoint/e-1/acme-domain-validation/v-1"}`, "", "request.resourceArn acme-endpoint/"},
+		{"apigateway", "TagResource", `{"resourceArn":"` + api + `/restapis/r1/stages/prod"}`, "", "request.resourceArn /restapis/*/stages/"},
+		{"apigateway", "TagResource", `{"resourceArn":"` + api + `/restapis/r1/resources/x"}`, "", ""},
+		{"apigateway", "TagResource", `{"resource-arn":"` + api + `/apis/a1/stages/prod"}`, "", "request.resource-arn /apis/*/stages/"},
+		{"apigateway", "UntagResource", `{"resourceArn":"` + api + `/usageplans/u1"}`, "", "request.resourceArn /usageplans/"},
+		{"ecs", "TagResource", `{"resourceArn":"arn:aws:ecs:us-west-2:111122223333:task/prod/t1"}`, "", "request.resourceArn task/"},
+		{"ecs", "TagResource", `{"resourceArn":"arn:aws:ecs:us-west-2:111122223333:task-set/prod/web/ts-1"}`, "", ""},
+		{"lambda", "TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:code-signing-config:csc-1"}`, "", "request.resource code-signing-config:*"},
+		{"lambda", "TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:layer:l"}`, "", ""},
+		{"rds", "AddTagsToResource", `{"resourceName":"` + rds + `snapshot:s-1"}`, "", "request.resourceName snapshot:*"},
+		{"rds", "RemoveTagsFromResource", `{"resourceName":"` + rds + `widget:w-1"}`, "", ""},
+		{"s3", "TagResource", `{"resourceArn":"arn:aws:s3:us-west-2:111122223333:access-grants/default/grant/g-1"}`, "", "request.resourceArn access-grants/"},
 		// A rule has it, and here the event is cut short.
-		{"lambda", "DeleteFunctionCodeSigningConfig20200630", `null`, false},
+		{"lambda", "DeleteFunctionCodeSigningConfig20200630", `null`, "", ""},
 	} {
+		response := tt.response
+		if response == "" {
+			response = "null"
+		}
 		e := event(t, fmt.Sprintf(`{"eventID":"e","eventTime":"2026-11-20T07:07:17Z","eventSource":"%s.amazonaws.com","eventName":%q,
-			"awsRegion":"us-west-2","recipientAccountId":"111122223333","requestParameters":%s,"responseElements":null}`, tt.source, tt.name, tt.request))
+			"awsRegion":"us-west-2","recipientAccountId":"111122223333","requestParameters":%s,"responseElements":%s}`, tt.source, tt.name, tt.request, response))
 		if _, outcome := Default.Resolve(e); outcome != Unnamed {
 			t.Errorf("%s %s: %s, want unnamed", tt.name, tt.request, outcome)
 		}
-		if why := Default.Known(e); (why != "") != tt.known {
-			t.Errorf("%s %s: known for %q", tt.name, tt.request, why)
+		if why, form := Default.Known(e); form != tt.form || (why != "") != (tt.form != "") {
+			t.Errorf("%s %s: known in the form %q for %q, want %q", tt.name, tt.request, form, why, tt.form)
 		}
 	}
 }

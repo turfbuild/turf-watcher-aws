@@ -1,5 +1,7 @@
 package service
 
+import "slices"
+
 // CloudFront is global: its calls are recorded in the partition's global
 // region, and its ARNs name no region. A distribution is named by its ID, and
 // by its ARN in the tag calls. A key value store's ARN has an ID that is not
@@ -51,10 +53,12 @@ var cloudfront = Service{
 			Calls:    []string{"CreateRealtimeLogConfig", "DeleteRealtimeLogConfig", "UpdateRealtimeLogConfig"},
 		},
 	},
-	Unnamed: map[string]string{
-		"TagResource":             "a key value store is tagged by its ARN, which has an ID and not the store's name",
-		"UntagResource":           "a key value store is tagged by its ARN, which has an ID and not the store's name",
-		"UpdateDomainAssociation": "a domain moved to a distribution tenant names no distribution",
+	Unnamed: map[string][]Form{
+		"TagResource":   cloudfrontTagged,
+		"UntagResource": cloudfrontTagged,
+		"UpdateDomainAssociation": {{
+			At: "request.targetResource.distributionTenantId", Why: "a domain moved to a distribution tenant names no distribution",
+		}},
 	},
 	Identities: map[string]Fields{
 		"aws_cloudfront_realtime_log_config": {"arn": {{"arn", RealtimeLogConfig}}},
@@ -106,3 +110,11 @@ var cloudfront = Service{
 		"it is a permission and not a call": {"AllowVendedLogDeliveryForResource"},
 	},
 }
+
+// cloudfrontTagged are the kinds of ARN that the tag calls take and no rule
+// reads.
+var cloudfrontTagged = slices.Concat(
+	kinds("request.resource", "a key value store is tagged by its ARN, which has an ID and not the store's name", "key-value-store/"),
+	kinds("request.resource", "it has no identity",
+		"anycast-ip-list/", "connection-group/", "distribution-tenant/", "trust-store/", "vpcorigin/"),
+)
