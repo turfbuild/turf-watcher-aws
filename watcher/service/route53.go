@@ -63,8 +63,19 @@ var route53 = Service{
 				"vpc_id":     {{"request.vPC.vPCId", ""}},
 				"vpc_region": {{"request.vPC.vPCRegion", ""}},
 			},
-			Optional: []string{"vpc_region"},
-			Calls:    []string{"AssociateVPCWithHostedZone", "DisassociateVPCFromHostedZone"},
+			Calls: []string{"AssociateVPCWithHostedZone", "DisassociateVPCFromHostedZone"},
+		},
+		{
+			// AWS documents the VPC's region as optional, and no region that
+			// it takes then. The call names every association of the zone and
+			// the VPC.
+			Type: "aws_route53_zone_association",
+			Identity: Fields{
+				"zone_id": {{"request.hostedZoneId", HostedZone}},
+				"vpc_id":  {{"request.vPC.vPCId", ""}},
+			},
+			Unless:   []From{{"request.vPC.vPCRegion", ""}},
+			GoesWith: []string{"AssociateVPCWithHostedZone", "DisassociateVPCFromHostedZone"},
 		},
 		{
 			Type:     "aws_route53_zone_association",

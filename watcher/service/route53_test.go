@@ -46,6 +46,11 @@ func TestRoute53Model(t *testing.T) {
 		{"AssociateVPCWithHostedZone", `{"hostedZoneId":"Z1","vPC":{"vPCId":"vpc-1","vPCRegion":"us-west-2"}}`, "", lines(
 			"route53_zone zone_id=Z1", "route53_zone_association vpc_id=vpc-1 vpc_region=us-west-2 zone_id=Z1",
 		)},
+		// AWS documents vPCRegion as optional and no region that it takes then.
+		// The call names the zone and the VPC, and every association of the two.
+		{"DisassociateVPCFromHostedZone", `{"hostedZoneId":"Z1","vPC":{"vPCId":"vpc-1"}}`, "", lines(
+			"route53_zone zone_id=Z1", "+route53_zone_association vpc_id=vpc-1 zone_id=Z1",
+		)},
 		{"DeleteVPCAssociationAuthorization", `{"hostedZoneId":"Z1","vPC":{"vPCId":"vpc-1","vPCRegion":"us-west-2"}}`, "",
 			"route53_vpc_association_authorization vpc_id=vpc-1 zone_id=Z1"},
 		{"CreateHealthCheck", `{"callerReference":"r"}`, "", "not_mapped"},
