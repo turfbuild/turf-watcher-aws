@@ -6,9 +6,11 @@ import "slices"
 // own and lists in items: instancesSet.items[].instanceId. The newer ones are
 // wrapped XML: see Service.Wrapped.
 var ec2 = Service{
-	Source:   "ec2.amazonaws.com",
-	Wrapped:  true,
-	Internal: []string{"CreateVpcResourceCreation", "DeleteVpcResourceDeletion", "SharedSnapshotVolumeCreated"},
+	Source:  "ec2.amazonaws.com",
+	Wrapped: true,
+	Internal: []string{
+		"CreateVpcResourceCreation", "DeleteVpcResourceDeletion", "NetworkInterfaceAttachmentCompleted", "SharedSnapshotVolumeCreated",
+	},
 
 	Rules: slices.Concat([]Rule{
 		{
@@ -924,6 +926,9 @@ var ec2 = Service{
 		},
 		"no resource of the address holds an offer to transfer it": []string{"DisableAddressTransfer", "EnableAddressTransfer"},
 		"the snapshot's volume is in another account":              []string{"SharedSnapshotVolumeCreated"},
+		"it says that an attachment of a network interface completed, and the call that attached it is the change": []string{
+			"NetworkInterfaceAttachmentCompleted",
+		},
 	},
 }
 
