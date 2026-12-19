@@ -79,6 +79,9 @@ type Rule struct {
 	// Optional are the attributes that a call may leave out. The object is then
 	// the one whose identity has none.
 	Optional []string
+	// Defaults are the values of attributes that a call may leave out, as AWS
+	// takes them then: ECS's cluster is the one named default.
+	Defaults map[string]string
 	// When are values that a call must have, by path: a call that writes
 	// several kinds of object says which one.
 	When map[string]string
@@ -159,7 +162,7 @@ type compiled struct {
 // All are the services with rules.
 func All() []Service {
 	return []Service{
-		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks,
+		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks, ecs,
 	}
 }
 
@@ -237,7 +240,7 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 			named = true
 			continue
 		}
-		for _, a := range product(root, rule.Identity) {
+		for _, a := range product(root, rule.Identity, rule.Defaults) {
 			if len(a) > 0 {
 				named = true
 				out = append(out, Object{Type: rule.Type, Attributes: a, Partial: true})
@@ -311,11 +314,11 @@ func (r *Rule) applies(root map[string]any) bool {
 // that is there in a format for another kind of object yields none.
 func (r *Rule) read(root map[string]any) (out []map[string]string, ok bool) {
 	for name, from := range r.Identity {
-		if _, there := values(root, from); !there && !slices.Contains(r.Optional, name) {
+		if _, there := values(root, from); !there && !slices.Contains(r.Optional, name) && r.Defaults[name] == "" {
 			return nil, false
 		}
 	}
-	for _, a := range product(root, r.Identity) {
+	for _, a := range product(root, r.Identity, r.Defaults) {
 		whole := true
 		for name := range r.Identity {
 			whole = whole && (a[name] != "" || slices.Contains(r.Optional, name))
@@ -328,10 +331,14 @@ func (r *Rule) read(root map[string]any) (out []map[string]string, ok bool) {
 }
 
 // product answers the attributes found, once for each combination of values.
-func product(root map[string]any, fields Fields) []map[string]string {
+// A default stands for an attribute that is not there.
+func product(root map[string]any, fields Fields, defaults map[string]string) []map[string]string {
 	out := []map[string]string{{}}
 	for name, from := range fields {
-		found, _ := values(root, from)
+		found, there := values(root, from)
+		if !there && defaults[name] != "" {
+			found = []string{defaults[name]}
+		}
 		if len(found) == 0 {
 			continue
 		}

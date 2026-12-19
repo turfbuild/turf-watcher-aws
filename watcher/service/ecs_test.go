@@ -1,0 +1,50 @@
+package service
+
+import "testing"
+
+func TestECSModel(t *testing.T) {
+	const arn = "arn:aws:ecs:us-west-2:111122223333:"
+	testModelled(t, ecs, []modelled{
+		{"CreateCluster", `{"clusterName":"prod"}`, "", "ecs_cluster name=prod"},
+		// A call without a cluster is for the one named default.
+		{"CreateCluster", `{}`, "", "ecs_cluster name=default"},
+		{"UpdateClusterSettings", `{"cluster":"` + arn + `cluster/prod"}`, "", "ecs_cluster name=prod"},
+		{"TagResource", `{"resourceArn":"` + arn + `cluster/prod"}`, "", "ecs_cluster name=prod"},
+		{"CreateService", `{"cluster":"prod","serviceName":"web"}`, "", "ecs_service cluster=prod name=web"},
+		{"CreateService", `{"serviceName":"web"}`, "", "ecs_service cluster=default name=web"},
+		{"UpdateService", `{"cluster":"` + arn + `cluster/prod","service":"web","desiredCount":3}`, "", "ecs_service cluster=prod name=web"},
+		// The newer ARN of a service has its cluster. The older does not, and
+		// is not read as the default cluster's.
+		{"DeleteService", `{"service":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
+		{"DeleteService", `{"service":"` + arn + `service/web"}`, "", ""},
+		{"DeleteService", `{"cluster":"prod","service":"` + arn + `service/web"}`, "", "ecs_service cluster=prod name=web"},
+		{"TagResource", `{"resourceArn":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
+		{"TagResource", `{"resourceArn":"` + arn + `service/web"}`, "", ""},
+		{"StopServiceDeployment", `{"serviceDeploymentArn":"` + arn + `service-deployment/prod/web/d-1"}`, "", "ecs_service cluster=prod name=web"},
+		{"RegisterTaskDefinition", `{"family":"web"}`, `{"taskDefinition":{"family":"web","revision":7}}`, "ecs_task_definition family=web revision=7"},
+		{"DeregisterTaskDefinition", `{"taskDefinition":"web:7"}`, "", "ecs_task_definition family=web revision=7"},
+		{"DeregisterTaskDefinition", `{"taskDefinition":"` + arn + `task-definition/web:7"}`, "", "ecs_task_definition family=web revision=7"},
+		{"UntagResource", `{"resourceArn":"` + arn + `task-definition/web:7"}`, "", "ecs_task_definition family=web revision=7"},
+		{"CreateCapacityProvider", `{"name":"spot"}`, "", "ecs_capacity_provider arn=spot"},
+		{"DeleteCapacityProvider", `{"capacityProvider":"` + arn + `capacity-provider/spot"}`, "", "ecs_capacity_provider arn=spot"},
+		{"CreateDaemon", `{"daemonName":"logs"}`, `{"daemonArn":"` + arn + `daemon/prod/logs"}`, "ecs_daemon arn=" + arn + "daemon/prod/logs"},
+		{"TagResource", `{"resourceArn":"` + arn + `daemon/prod/logs"}`, "", "ecs_daemon arn=" + arn + "daemon/prod/logs"},
+		{"DeleteDaemonTaskDefinition", `{"daemonTaskDefinition":"agent:2"}`, "", "ecs_daemon_task_definition arn=agent:2"},
+		{"RegisterDaemonTaskDefinition", `{"family":"agent"}`, `{"daemonTaskDefinitionArn":"` + arn + `daemon-task-definition/agent:2"}`, "ecs_daemon_task_definition arn=agent:2"},
+		{"RunTask", `{"cluster":"prod"}`, "", "ignored"},
+		{"DeleteTaskDefinitions", `{"taskDefinitions":["web:6","api:2"]}`, "", "ignored"},
+	})
+}
+
+// An identity of a service may have its cluster's name or its ARN.
+func TestECSIdentity(t *testing.T) {
+	for cluster, want := range map[string]string{"prod": "prod", "arn:aws:ecs:us-west-2:111122223333:cluster/prod": "prod"} {
+		got := Default.Identity("aws_ecs_service", map[string]any{"cluster": cluster, "name": "web"})
+		if got["cluster"] != want || got["name"] != "web" {
+			t.Errorf("%s: %v", cluster, got)
+		}
+	}
+	if got := Default.Identity("aws_ecs_capacity_provider", map[string]any{"arn": "arn:aws:ecs:us-west-2:111122223333:capacity-provider/spot"}); got["arn"] != "spot" {
+		t.Errorf("capacity provider: %v", got)
+	}
+}

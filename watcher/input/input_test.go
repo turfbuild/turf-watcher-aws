@@ -588,8 +588,8 @@ func TestTypesOfOneIdentity(t *testing.T) {
 			return watcher.Object{ResourceType: typ, IdentityJSON: identity}
 		}
 		policy, block, versioning := of("aws_s3_bucket_policy", bucket), of("aws_s3_bucket_public_access_block", bucket), of("aws_s3_bucket_versioning", bucket)
-		// A cluster has no rule, and no more to do with a parameter than its name.
-		parameter, cluster := of("aws_ssm_parameter", web), of("aws_ecs_cluster", web)
+		// A widget has no rule, and no more to do with a parameter than its name.
+		parameter, widget := of("aws_ssm_parameter", web), of("aws_example_widget", web)
 
 		f, s := fakeaws.New(), &sink{}
 		in := start(t, f, nil).Input("prod", s)
@@ -611,11 +611,11 @@ func TestTypesOfOneIdentity(t *testing.T) {
 				t.Errorf("signalled %v, want %v", got, want)
 			}
 		}
-		ws := setOf(policy, block, cluster, parameter)
+		ws := setOf(policy, block, widget, parameter)
 		in.Apply(t.Context(), ws, startup)
 		time.Sleep(5 * time.Second)
 		items, _ := in.Resync(t.Context(), feed.ResyncRequest{})
-		if want := []watcher.ResyncItem{{Object: cluster, Uncovered: true, Reason: "no rule for aws_ecs_cluster"}}; !slices.Equal(items, want) {
+		if want := []watcher.ResyncItem{{Object: widget, Uncovered: true, Reason: "no rule for aws_example_widget"}}; !slices.Equal(items, want) {
 			t.Errorf("resync %+v, want %+v", items, want)
 		}
 
@@ -629,7 +629,7 @@ func TestTypesOfOneIdentity(t *testing.T) {
 		// Another type of the same bucket joins. What was read of the bucket just
 		// before is news for it alone, and the engine's version of one type says
 		// nothing about another.
-		ws = setOf(policy, block, versioning, cluster, parameter)
+		ws = setOf(policy, block, versioning, widget, parameter)
 		ws.Items[0].ResourceVersion = at + "/" + changed
 		in.Apply(t.Context(), ws, feed.Reason{Cause: feed.WatchSet})
 		time.Sleep(30 * time.Second)

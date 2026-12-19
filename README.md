@@ -136,6 +136,7 @@ the engine's sweep keeps reading it.
 | Secrets Manager | `aws_secretsmanager_secret`, `aws_secretsmanager_secret_policy`, `aws_secretsmanager_secret_rotation`, `aws_secretsmanager_secret_version` |
 | ECR | `aws_ecr_lifecycle_policy`, `aws_ecr_repository`, `aws_ecr_repository_policy` |
 | EKS | `aws_eks_access_entry`, `aws_eks_access_policy_association`, `aws_eks_addon`, `aws_eks_capability`, `aws_eks_cluster`, `aws_eks_fargate_profile`, `aws_eks_identity_provider_config`, `aws_eks_node_group`, `aws_eks_pod_identity_association` |
+| ECS | `aws_ecs_capacity_provider`, `aws_ecs_cluster`, `aws_ecs_daemon`, `aws_ecs_daemon_task_definition`, `aws_ecs_service`, `aws_ecs_task_definition` |
 
 Not covered:
 
@@ -151,7 +152,8 @@ Not covered:
   their own, deleting a subnet does not name its route table associations, and the deletion of a KMS
   key does not name its aliases. A Systems Manager association that is deleted by its document and
   instance, the older form, is not named by its ID. Tags of an EKS capability are not matched, since
-  no rule reads its ARN. The sweep finds these.
+  no rule reads its ARN. An ECS service named only by the older form of its ARN, which has no
+  cluster, is not matched. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.

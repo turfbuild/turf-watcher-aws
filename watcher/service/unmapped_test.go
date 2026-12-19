@@ -141,10 +141,6 @@ var unmapped = map[string][]string{
 		"aws_dynamodb_global_secondary_index", "aws_dynamodb_resource_policy", "aws_dynamodb_table",
 		"aws_dynamodb_table_export", "aws_dynamodb_table_item",
 	},
-	"ecs": {
-		"aws_ecs_capacity_provider", "aws_ecs_cluster", "aws_ecs_daemon", "aws_ecs_daemon_task_definition",
-		"aws_ecs_service", "aws_ecs_task_definition",
-	},
 	"efs": {
 		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
 		"aws_efs_mount_target", "aws_efs_replication_configuration",

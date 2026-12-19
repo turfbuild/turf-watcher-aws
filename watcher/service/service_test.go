@@ -215,6 +215,11 @@ func TestRulesAreWellFormed(t *testing.T) {
 					t.Errorf("%s: %s is optional and not there", r.Type, name)
 				}
 			}
+			for name, value := range r.Defaults {
+				if r.Identity[name] == nil || value == "" || slices.Contains(r.Optional, name) {
+					t.Errorf("%s: %s has a default %q, and is not there, or is optional", r.Type, name, value)
+				}
+			}
 			for _, call := range r.Seen {
 				if !slices.Contains(slices.Concat(r.Calls, r.GoesWith), call) {
 					t.Errorf("%s: %s was seen and is not in the rule", r.Type, call)

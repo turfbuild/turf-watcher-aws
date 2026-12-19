@@ -152,6 +152,30 @@ const (
 	// access-entry/cluster/role/111122223333/name/uuid, which has no more of
 	// the entry's identity.
 	EKSAccessEntryClusterOfARN Format = "EKSAccessEntryClusterOfARN"
+	// ECSCluster is an ECS cluster's name, from the name or the ARN.
+	ECSCluster Format = "ECSCluster"
+	// ECSService is a service's name, from the name or either form of its ARN:
+	// service/cluster/name, or the older service/name. ECSServiceClusterOfARN
+	// is the cluster in the newer form.
+	ECSService             Format = "ECSService"
+	ECSServiceClusterOfARN Format = "ECSServiceClusterOfARN"
+	// ECSDeploymentClusterOfARN and ECSDeploymentServiceOfARN are the cluster
+	// and the service in a service deployment's ARN,
+	// service-deployment/cluster/service/id.
+	ECSDeploymentClusterOfARN Format = "ECSDeploymentClusterOfARN"
+	ECSDeploymentServiceOfARN Format = "ECSDeploymentServiceOfARN"
+	// TaskDefinitionFamily and TaskDefinitionRevision read family:revision, or
+	// a task definition's ARN, which ends in it.
+	TaskDefinitionFamily   Format = "TaskDefinitionFamily"
+	TaskDefinitionRevision Format = "TaskDefinitionRevision"
+	// DaemonTaskDefinition is family:revision, from itself or from a daemon
+	// task definition's ARN.
+	DaemonTaskDefinition Format = "DaemonTaskDefinition"
+	// ECSCapacityProvider is a capacity provider's name, from the name or the
+	// ARN.
+	ECSCapacityProvider Format = "ECSCapacityProvider"
+	// DaemonARN is an ARN, if it is an ECS daemon's.
+	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
 	// takes: https://sqs.us-west-2.amazonaws.com/111122223333/q and the older
 	// https://us-west-2.queue.amazonaws.com/111122223333/q, which are one queue.
@@ -227,6 +251,42 @@ var formats = map[Format]func(string) string{
 	// identityproviderconfig/cluster/oidc/name/uuid
 	EKSIdentityProviderConfigOfARN: func(s string) string { return ofEKS(s, "identityproviderconfig", 4, 2) },
 	EKSPodIdentityAssociationOfARN: func(s string) string { return ofEKS(s, "podidentityassociation", 2, 1) },
+	ECSCluster:                     func(s string) string { return nameOrARN(s, "ecs", "cluster/") },
+	ECSService: func(s string) string {
+		if !isARN(s) {
+			return s
+		}
+		p := strings.Split(ofARN(s, "ecs", "service/"), "/")
+		return p[len(p)-1]
+	},
+	ECSServiceClusterOfARN:    func(s string) string { return ofECS(s, "service", 2, 0) },
+	ECSDeploymentClusterOfARN: func(s string) string { return ofECS(s, "service-deployment", 3, 0) },
+	ECSDeploymentServiceOfARN: func(s string) string { return ofECS(s, "service-deployment", 3, 1) },
+	TaskDefinitionFamily: func(s string) string {
+		family, revision, _ := strings.Cut(nameOrARN(s, "ecs", "task-definition/"), ":")
+		if !digits(revision) {
+			return ""
+		}
+		return family
+	},
+	TaskDefinitionRevision: func(s string) string {
+		_, revision, _ := strings.Cut(nameOrARN(s, "ecs", "task-definition/"), ":")
+		if !digits(revision) {
+			return ""
+		}
+		return revision
+	},
+	DaemonTaskDefinition: func(s string) string { return nameOrARN(s, "ecs", "daemon-task-definition/") },
+	DaemonARN: func(s string) string {
+		if ofECS(s, "daemon", 2, 0) == "" {
+			return ""
+		}
+		return s
+	},
+	ECSCapacityProvider: func(s string) string {
+		p := strings.Split(nameOrARN(s, "ecs", "capacity-provider/"), "/")
+		return p[len(p)-1]
+	},
 	CIDR: func(s string) string {
 		p, err := netip.ParsePrefix(s)
 		if err != nil {
@@ -284,6 +344,16 @@ func function(s string) (name, qualifier string) {
 func ofEKS(s, kind string, n, i int) string {
 	p := strings.Split(ofARN(s, "eks", kind+"/"), "/")
 	if n > 0 && len(p) != n || i >= len(p) {
+		return ""
+	}
+	return p[i]
+}
+
+// ofECS is the part at index i of what follows kind/ in an ECS ARN, which must
+// have exactly n parts there.
+func ofECS(s, kind string, n, i int) string {
+	p := strings.Split(ofARN(s, "ecs", kind+"/"), "/")
+	if len(p) != n {
 		return ""
 	}
 	return p[i]
