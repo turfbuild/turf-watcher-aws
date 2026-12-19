@@ -40,6 +40,13 @@ func TestECSModel(t *testing.T) {
 		{"DeleteService", `{"service":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
 		{"DeleteService", `{"service":"` + arn + `service/web"}`, "", "ecs_service cluster=default name=web"},
 		{"DeleteService", `{"cluster":"prod","service":"` + arn + `service/web"}`, "", "ecs_service cluster=prod name=web"},
+		// A default stands only for a cluster left out, and not for one of
+		// another kind, or an ARN of something else.
+		{"DeleteCluster", `{"cluster":"` + arn + `service/prod/web"}`, "", "unnamed"},
+		{"UpdateCluster", `{"cluster":"arn:aws:eks:us-west-2:111122223333:cluster/prod"}`, "", "unnamed"},
+		{"DeleteService", `{"cluster":"` + arn + `capacity-provider/spot","service":"web"}`, "", "unnamed"},
+		{"CreateService", `{"cluster":"` + arn + `task/prod/t1","serviceName":"web"}`, "", "unnamed"},
+		{"UpdateService", `{"cluster":"","service":"web"}`, "", "ecs_service cluster=default name=web"},
 		{"TagResource", `{"resourceArn":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
 		// A tag by the older ARN has no cluster to default.
 		{"TagResource", `{"resourceArn":"` + arn + `service/web"}`, "", "unnamed"},

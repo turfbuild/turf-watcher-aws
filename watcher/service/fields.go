@@ -27,6 +27,21 @@ func values(root map[string]any, from []From) (out []string, there bool) {
 	return nil, there
 }
 
+// given reports whether a call gives an attribute at any of its places, in any
+// form, but for a place whose format may lack it.
+func given(root map[string]any, from []From) bool {
+	for _, f := range from {
+		if _, ok := at(root, f.Path); ok && !lacking[f.Format] {
+			return true
+		}
+	}
+	return false
+}
+
+// lacking are the formats that may find nothing in a value that is right: a
+// service named by its name, or by the older form of its ARN, has no cluster.
+var lacking = map[Format]bool{ECSServiceClusterOfARN: true}
+
 // at answers the scalars at a path, as text, and whether there is one.
 func at(root map[string]any, path string) ([]string, bool) {
 	var out []string
@@ -163,7 +178,8 @@ const (
 	ECSCluster Format = "ECSCluster"
 	// ECSService is a service's name, from the name or either form of its ARN:
 	// service/cluster/name, or the older service/name. ECSServiceClusterOfARN
-	// is the cluster in the newer form.
+	// is the cluster in the newer form; the name and the older form have
+	// none, so it may lack one in a value that is right.
 	ECSService             Format = "ECSService"
 	ECSServiceClusterOfARN Format = "ECSServiceClusterOfARN"
 	// ECSDeploymentClusterOfARN and ECSDeploymentServiceOfARN are the cluster

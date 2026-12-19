@@ -40,6 +40,8 @@ func TestEventBridgeModel(t *testing.T) {
 		// Recorded: the CLI leaves the default bus out, and the provider names it.
 		{"RemoveTargets", `{"rule":"r","ids":["t"],"force":false}`, "", "cloudwatch_event_target event_bus_name=default rule=r target_id=t"},
 		{"RemoveTargets", `{"rule":"r","eventBusName":"default","ids":["t"]}`, "", "cloudwatch_event_target event_bus_name=default rule=r target_id=t"},
+		// The default bus is not taken for one of another kind.
+		{"PutTargets", `{"rule":"r","targets":[{"id":"t"}],"eventBusName":"` + arn + `rule/x"}`, "", "unnamed"},
 		{"CreateEventBus", `{"name":"orders"}`, "", "cloudwatch_event_bus name=orders"},
 		{"TagResource", `{"resourceARN":"` + arn + `event-bus/orders"}`, "", "cloudwatch_event_bus name=orders"},
 		{"DeleteEventBus", `{"name":"orders"}`, "", lines(
