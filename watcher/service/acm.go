@@ -11,6 +11,7 @@ var acm = Service{
 			Type:     "aws_acm_certificate",
 			Identity: Fields{"arn": {{"response.certificateArn", ""}}},
 			Calls:    []string{"RequestCertificate"},
+			Seen:     []string{"RequestCertificate"},
 		},
 		{
 			// A first import has the ARN in its response, a later one in its
@@ -21,6 +22,7 @@ var acm = Service{
 				"AddTagsToCertificate", "DeleteCertificate", "ImportCertificate", "RemoveTagsFromCertificate",
 				"RenewCertificate", "RevokeCertificate", "UpdateCertificateOptions",
 			},
+			Seen: []string{"AddTagsToCertificate", "DeleteCertificate", "RemoveTagsFromCertificate"},
 		},
 		{
 			Type:     "aws_acm_certificate",
@@ -31,6 +33,7 @@ var acm = Service{
 			Type:     "aws_acm_certificate_validation",
 			Identity: Fields{"certificate_arn": {{"request.certificateArn", ""}}},
 			Calls:    []string{"DeleteCertificate", "ImportCertificate", "RevokeCertificate"},
+			Seen:     []string{"DeleteCertificate"},
 		},
 	},
 
