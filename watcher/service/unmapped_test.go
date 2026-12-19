@@ -74,11 +74,6 @@ var unmapped = map[string][]string{
 	},
 	"cloudfrontkeyvaluestore": {"aws_cloudfrontkeyvaluestore_key"},
 	"cloudtrail":              {"aws_cloudtrail", "aws_cloudtrail_event_data_store"},
-	"cloudwatch": {
-		"aws_cloudwatch_alarm_mute_rule", "aws_cloudwatch_composite_alarm", "aws_cloudwatch_contributor_insight_rule",
-		"aws_cloudwatch_contributor_managed_insight_rule", "aws_cloudwatch_dashboard", "aws_cloudwatch_metric_alarm",
-		"aws_cloudwatch_metric_stream", "aws_cloudwatch_otel_enrichment", "aws_cloudwatch_resource_metrics_configuration",
-	},
 	"cloudwatchomni": {
 		"aws_cloudwatchomni_access_grant", "aws_cloudwatchomni_access_profile", "aws_cloudwatchomni_alert",
 		"aws_cloudwatchomni_dashboard", "aws_cloudwatchomni_domain", "aws_cloudwatchomni_organization_access_grant",

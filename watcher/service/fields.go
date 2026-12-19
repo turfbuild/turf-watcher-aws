@@ -182,6 +182,12 @@ const (
 	// SubscriptionTopic is the ARN of the topic in an SNS subscription's ARN,
 	// which is the topic's with an ID after it.
 	SubscriptionTopic Format = "SubscriptionTopic"
+	// AlarmOfARN, InsightRuleOfARN, MetricStreamOfARN and AlarmMuteRuleOfARN
+	// are the name in a CloudWatch ARN of that kind.
+	AlarmOfARN         Format = "AlarmOfARN"
+	InsightRuleOfARN   Format = "InsightRuleOfARN"
+	MetricStreamOfARN  Format = "MetricStreamOfARN"
+	AlarmMuteRuleOfARN Format = "AlarmMuteRuleOfARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -298,6 +304,10 @@ var formats = map[Format]func(string) string{
 		}
 		return ""
 	},
+	AlarmOfARN:         func(s string) string { return ofARN(s, "cloudwatch", "alarm:") },
+	InsightRuleOfARN:   func(s string) string { return ofARN(s, "cloudwatch", "insight-rule/") },
+	MetricStreamOfARN:  func(s string) string { return ofARN(s, "cloudwatch", "metric-stream/") },
+	AlarmMuteRuleOfARN: func(s string) string { return ofARN(s, "cloudwatch", "alarm-mute-rule:") },
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""

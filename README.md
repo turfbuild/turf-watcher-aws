@@ -139,6 +139,7 @@ the engine's sweep keeps reading it.
 | ECS | `aws_ecs_capacity_provider`, `aws_ecs_cluster`, `aws_ecs_daemon`, `aws_ecs_daemon_task_definition`, `aws_ecs_service`, `aws_ecs_task_definition` |
 | DynamoDB | `aws_dynamodb_global_secondary_index`, `aws_dynamodb_resource_policy`, `aws_dynamodb_table`, `aws_dynamodb_table_export` |
 | SNS | `aws_sns_topic`, `aws_sns_topic_data_protection_policy`, `aws_sns_topic_policy`, `aws_sns_topic_subscription` |
+| CloudWatch | `aws_cloudwatch_alarm_mute_rule`, `aws_cloudwatch_composite_alarm`, `aws_cloudwatch_contributor_insight_rule`, `aws_cloudwatch_contributor_managed_insight_rule`, `aws_cloudwatch_dashboard`, `aws_cloudwatch_metric_alarm`, `aws_cloudwatch_metric_stream`, `aws_cloudwatch_otel_enrichment`, `aws_cloudwatch_resource_metrics_configuration` |
 
 Not covered:
 
@@ -155,7 +156,8 @@ Not covered:
   key does not name its aliases. A Systems Manager association that is deleted by its document and
   instance, the older form, is not named by its ID. Tags of an EKS capability are not matched, since
   no rule reads its ARN. An ECS service named only by the older form of its ARN, which has no
-  cluster, is not matched. The sweep finds these.
+  cluster, is not matched. A managed Contributor Insights rule is deleted by its rule's name, which
+  its identity does not have. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.

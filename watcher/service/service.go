@@ -162,7 +162,7 @@ type compiled struct {
 // All are the services with rules.
 func All() []Service {
 	return []Service{
-		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks, ecs, dynamodb, sns,
+		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks, ecs, dynamodb, sns, monitoring,
 	}
 }
 
