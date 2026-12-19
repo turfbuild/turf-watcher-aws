@@ -12,27 +12,32 @@ var sqs = Service{
 			Type:     "aws_sqs_queue",
 			Identity: Fields{"url": {{"response.queueUrl", QueueURL}}},
 			Calls:    []string{"CreateQueue"},
+			Seen:     []string{"CreateQueue"},
 		},
 		{
 			Type:     "aws_sqs_queue",
 			Identity: Fields{"url": {{"request.queueUrl", QueueURL}}},
 			Calls:    []string{"AddPermission", "DeleteQueue", "RemovePermission", "SetQueueAttributes", "TagQueue", "UntagQueue"},
+			Seen:     []string{"DeleteQueue", "SetQueueAttributes", "TagQueue", "UntagQueue"},
 		},
 		{
 			// A permission is a statement in the queue's policy.
 			Type:     "aws_sqs_queue_policy",
 			Identity: Fields{"queue_url": {{"request.queueUrl", QueueURL}}},
 			Calls:    []string{"AddPermission", "DeleteQueue", "RemovePermission", "SetQueueAttributes"},
+			Seen:     []string{"DeleteQueue", "SetQueueAttributes"},
 		},
 		{
 			Type:     "aws_sqs_queue_redrive_policy",
 			Identity: Fields{"queue_url": {{"request.queueUrl", QueueURL}}},
 			Calls:    []string{"DeleteQueue", "SetQueueAttributes"},
+			Seen:     []string{"DeleteQueue", "SetQueueAttributes"},
 		},
 		{
 			Type:     "aws_sqs_queue_redrive_allow_policy",
 			Identity: Fields{"queue_url": {{"request.queueUrl", QueueURL}}},
 			Calls:    []string{"DeleteQueue", "SetQueueAttributes"},
+			Seen:     []string{"DeleteQueue", "SetQueueAttributes"},
 		},
 	},
 	Identities: map[string]Fields{

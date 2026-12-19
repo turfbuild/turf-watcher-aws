@@ -4,6 +4,28 @@ import "testing"
 
 const queue = "https://sqs.us-west-2.amazonaws.com/111122223333/jobs"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestSQSEvents(t *testing.T) {
+	testEvents(t, sqs, map[string]string{
+		"CreateQueue": "sqs_queue url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+		"DeleteQueue": lines(
+			"sqs_queue url=https://sqs.us-west-2.amazonaws.com/111122223333/example-sns-q",
+			"sqs_queue_policy queue_url=https://sqs.us-west-2.amazonaws.com/111122223333/example-sns-q",
+			"sqs_queue_redrive_allow_policy queue_url=https://sqs.us-west-2.amazonaws.com/111122223333/example-sns-q",
+			"sqs_queue_redrive_policy queue_url=https://sqs.us-west-2.amazonaws.com/111122223333/example-sns-q",
+		),
+		"SetQueueAttributes": lines(
+			"sqs_queue url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+			"sqs_queue_policy queue_url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+			"sqs_queue_redrive_allow_policy queue_url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+			"sqs_queue_redrive_policy queue_url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+		),
+		"TagQueue":   "sqs_queue url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+		"UntagQueue": "sqs_queue url=https://sqs.us-west-2.amazonaws.com/111122223333/example-q",
+	})
+}
+
 func TestSQSModel(t *testing.T) {
 	testModelled(t, sqs, []modelled{
 		{"CreateQueue", `{"queueName":"jobs"}`, `{"queueUrl":"` + queue + `"}`, "sqs_queue url=" + queue},
