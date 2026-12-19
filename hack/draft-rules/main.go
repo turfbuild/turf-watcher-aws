@@ -7,7 +7,9 @@
 //	    -packages eks,ecs -out ../../watcher/service
 //
 // -only-new drafts only the types that no rule or reason covers yet, for a
-// newer provider. -calibrate compares the drafts with the rules there are.
+// newer provider. -calibrate compares the drafts with the rules there are. A
+// draft does not overwrite a service's file or its test, which are owned by
+// hand once reviewed, unless -force says so.
 package main
 
 import (
@@ -34,6 +36,7 @@ func main() {
 	onlyNew := flag.Bool("only-new", false, "draft only the types that no rule, reason or list covers")
 	calibrate := flag.Bool("calibrate", false, "compare the drafts with the rules of the same services")
 	debug := flag.String("debug", "", "print what the provider's source says of this type")
+	force := flag.Bool("force", false, "overwrite a service's file and its test if they are there")
 	flag.Parse()
 	if *provider == "" || *models == "" || *packages == "" {
 		flag.Usage()
@@ -61,16 +64,39 @@ func main() {
 		if err != nil {
 			log.Fatalf("%s test: %v", d.Name, err)
 		}
-		if err := os.WriteFile(filepath.Join(*out, d.Name+".go"), src, 0o644); err != nil {
-			log.Fatal(err)
+		files := map[string][]byte{filepath.Join(*out, d.Name+".go"): src, filepath.Join(*out, d.Name+"_test.go"): test}
+		for path := range files {
+			if _, err := os.Stat(path); err == nil && !*force {
+				log.Fatalf("%s is there; -force overwrites it", path)
+			}
 		}
-		if err := os.WriteFile(filepath.Join(*out, d.Name+"_test.go"), test, 0o644); err != nil {
-			log.Fatal(err)
+		for path, b := range files {
+			if err := writeNew(path, b, *force); err != nil {
+				log.Fatal(err)
+			}
 		}
 	}
 	if *calibrate {
 		compare(drafts, identities)
 	}
+}
+
+// writeNew writes a file that is not there yet, or any file when force is
+// set.
+func writeNew(path string, b []byte, force bool) error {
+	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	if !force {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_EXCL
+	}
+	f, err := os.OpenFile(path, flags, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(b); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 func readJSON(path string, into any) bool {
