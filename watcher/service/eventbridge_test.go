@@ -2,9 +2,44 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestEventBridgeEvents(t *testing.T) {
+	testEvents(t, events, map[string]string{
+		"CreateApiDestination": "cloudwatch_event_api_destination name=example-dest",
+		"CreateArchive":        "cloudwatch_event_archive name=example-archive",
+		"CreateConnection":     "cloudwatch_event_connection name=example-conn",
+		"CreateEventBus":       "cloudwatch_event_bus name=example-bus",
+		"DeleteApiDestination": "cloudwatch_event_api_destination name=example-dest",
+		"DeleteArchive":        "cloudwatch_event_archive name=example-archive",
+		"DeleteConnection":     "cloudwatch_event_connection name=example-conn",
+		"DeleteEventBus": lines(
+			"cloudwatch_event_bus name=example-bus",
+			"cloudwatch_event_bus_policy event_bus_name=example-bus",
+		),
+		"DeleteInternalRule":    "ignored",
+		"DeleteRule":            "cloudwatch_event_rule name=example-rule",
+		"DisableRule":           "cloudwatch_event_rule name=example-rule",
+		"PutInternalTargets":    "ignored",
+		"PutRule":               "cloudwatch_event_rule name=example-rule-custom",
+		"PutTargets":            "cloudwatch_event_target event_bus_name=default rule=example-rule target_id=example-target",
+		"RemoveInternalTargets": "ignored",
+		"RemoveTargets":         "cloudwatch_event_target event_bus_name=default rule=example-rule target_id=example-target",
+		"TagResource":           "cloudwatch_event_rule name=example-rule",
+		"UntagResource":         "cloudwatch_event_rule name=example-rule",
+		"UpdateApiDestination":  "cloudwatch_event_api_destination name=example-dest",
+		"UpdateArchive":         "cloudwatch_event_archive name=example-archive",
+		"UpdateConnection":      "cloudwatch_event_connection name=example-conn",
+		"UpdateEventBus":        "cloudwatch_event_bus name=example-bus",
+	})
+}
+
 func TestEventBridgeModel(t *testing.T) {
 	const arn = "arn:aws:events:us-west-2:111122223333:"
 	testModelled(t, events, []modelled{
+		// Recorded: the CLI leaves the default bus out, and the provider names it.
+		{"RemoveTargets", `{"rule":"r","ids":["t"],"force":false}`, "", "cloudwatch_event_target event_bus_name=default rule=r target_id=t"},
+		{"RemoveTargets", `{"rule":"r","eventBusName":"default","ids":["t"]}`, "", "cloudwatch_event_target event_bus_name=default rule=r target_id=t"},
 		{"CreateEventBus", `{"name":"orders"}`, "", "cloudwatch_event_bus name=orders"},
 		{"TagResource", `{"resourceARN":"` + arn + `event-bus/orders"}`, "", "cloudwatch_event_bus name=orders"},
 		{"DeleteEventBus", `{"name":"orders"}`, "", lines(

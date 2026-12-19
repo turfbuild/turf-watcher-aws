@@ -6,17 +6,22 @@ package service
 // bus of the region. A permission's identity is its statement's ID alone.
 var events = Service{
 	Source: "events.amazonaws.com",
+	// EventBridge writes the rule and the target that an archive keeps for
+	// itself, Events-Archive-<name>, by calls that its API does not have.
+	Internal: []string{"DeleteInternalRule", "PutInternalTargets", "RemoveInternalTargets"},
 
 	Rules: []Rule{
 		{
 			Type:     "aws_cloudwatch_event_bus",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"CreateEventBus", "DeleteEventBus", "UpdateEventBus"},
+			Seen:     []string{"CreateEventBus", "DeleteEventBus", "UpdateEventBus"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_bus",
 			Identity: Fields{"name": {{"request.resourceARN", EventBusOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_bus_policy",
@@ -28,6 +33,7 @@ var events = Service{
 			Type:     "aws_cloudwatch_event_bus_policy",
 			Identity: Fields{"event_bus_name": {{"request.name", ""}}},
 			Calls:    []string{"DeleteEventBus"},
+			Seen:     []string{"DeleteEventBus"},
 		},
 		{
 			// A call with a whole policy and no statement names no permission.
@@ -39,11 +45,13 @@ var events = Service{
 			Type:     "aws_cloudwatch_event_rule",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"DeleteRule", "DisableRule", "EnableRule", "PutRule"},
+			Seen:     []string{"DeleteRule", "DisableRule", "PutRule"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_rule",
 			Identity: Fields{"name": {{"request.resourceARN", EventRuleOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_cloudwatch_event_target",
@@ -54,6 +62,7 @@ var events = Service{
 			},
 			Defaults: map[string]string{"event_bus_name": "default"},
 			Calls:    []string{"PutTargets"},
+			Seen:     []string{"PutTargets"},
 		},
 		{
 			Type: "aws_cloudwatch_event_target",
@@ -64,21 +73,25 @@ var events = Service{
 			},
 			Defaults: map[string]string{"event_bus_name": "default"},
 			Calls:    []string{"RemoveTargets"},
+			Seen:     []string{"RemoveTargets"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_api_destination",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"CreateApiDestination", "DeleteApiDestination", "UpdateApiDestination"},
+			Seen:     []string{"CreateApiDestination", "DeleteApiDestination", "UpdateApiDestination"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_archive",
 			Identity: Fields{"name": {{"request.archiveName", ""}}},
 			Calls:    []string{"CreateArchive", "DeleteArchive", "UpdateArchive"},
+			Seen:     []string{"CreateArchive", "DeleteArchive", "UpdateArchive"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_connection",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"CreateConnection", "DeauthorizeConnection", "DeleteConnection", "UpdateConnection"},
+			Seen:     []string{"CreateConnection", "DeleteConnection", "UpdateConnection"},
 		},
 		{
 			Type:     "aws_cloudwatch_event_endpoint",
@@ -111,5 +124,8 @@ var events = Service{
 		},
 		"it reads a connection's credentials": {"RetrieveConnectionCredentials"},
 		"it is a permission and not a call":   {"AllowVendedLogDeliveryForResource"},
+		"the service writes an archive's own rule, which no configuration holds": {
+			"DeleteInternalRule", "PutInternalTargets", "RemoveInternalTargets",
+		},
 	},
 }
