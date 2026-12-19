@@ -20,6 +20,7 @@ var route53 = Service{
 			},
 			Optional: []string{"set_identifier"},
 			Calls:    []string{"ChangeResourceRecordSets"},
+			Seen:     []string{"ChangeResourceRecordSets"},
 		},
 		{
 			// A zone with records cannot be deleted, but for its NS and SOA ones,
@@ -27,16 +28,19 @@ var route53 = Service{
 			Type:     "aws_route53_record",
 			Identity: Fields{"zone_id": {{"request.id", HostedZone}}},
 			GoesWith: []string{"DeleteHostedZone"},
+			Seen:     []string{"DeleteHostedZone"},
 		},
 		{
 			Type:     "aws_route53_zone",
 			Identity: Fields{"zone_id": {{"response.hostedZone.id", HostedZone}}},
 			Calls:    []string{"CreateHostedZone"},
+			Seen:     []string{"CreateHostedZone"},
 		},
 		{
 			Type:     "aws_route53_zone",
 			Identity: Fields{"zone_id": {{"request.id", HostedZone}}},
 			Calls:    []string{"DeleteHostedZone", "UpdateHostedZoneComment"},
+			Seen:     []string{"DeleteHostedZone", "UpdateHostedZoneComment"},
 		},
 		{
 			Type:     "aws_route53_zone",
@@ -50,6 +54,7 @@ var route53 = Service{
 			Identity: Fields{"zone_id": {{"request.resourceId", HostedZone}}},
 			When:     map[string]string{"request.resourceType": "hostedzone"},
 			Calls:    []string{"ChangeTagsForResource"},
+			Seen:     []string{"ChangeTagsForResource"},
 		},
 		{
 			Type: "aws_route53_zone_association",
@@ -65,6 +70,7 @@ var route53 = Service{
 			Type:     "aws_route53_zone_association",
 			Identity: Fields{"zone_id": {{"request.id", HostedZone}}},
 			GoesWith: []string{"DeleteHostedZone"},
+			Seen:     []string{"DeleteHostedZone"},
 		},
 		{
 			Type: "aws_route53_vpc_association_authorization",
@@ -78,6 +84,7 @@ var route53 = Service{
 			Type:     "aws_route53_vpc_association_authorization",
 			Identity: Fields{"zone_id": {{"request.id", HostedZone}}},
 			GoesWith: []string{"DeleteHostedZone"},
+			Seen:     []string{"DeleteHostedZone"},
 		},
 	},
 	Identities: map[string]Fields{

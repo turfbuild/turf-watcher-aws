@@ -2,8 +2,32 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestRoute53Events(t *testing.T) {
+	testEvents(t, route53, map[string]string{
+		"ChangeResourceRecordSets": lines(
+			"route53_record name=*.w.example.internal type=TXT zone_id=Z0EXAMPLEZONE00000001",
+			"route53_record name=a.example.internal type=A zone_id=Z0EXAMPLEZONE00000001",
+			"route53_record name=b.example.internal type=A zone_id=Z0EXAMPLEZONE00000001",
+		),
+		"ChangeTagsForResource": "route53_zone zone_id=Z0EXAMPLEZONE00000001",
+		"CreateHostedZone":      "route53_zone zone_id=Z0EXAMPLEZONE00000001",
+		"DeleteHostedZone": lines(
+			"+route53_record zone_id=Z0EXAMPLEZONE00000001",
+			"+route53_vpc_association_authorization zone_id=Z0EXAMPLEZONE00000001",
+			"+route53_zone_association zone_id=Z0EXAMPLEZONE00000001",
+			"route53_zone zone_id=Z0EXAMPLEZONE00000001",
+		),
+		"UpdateHostedZoneComment": "route53_zone zone_id=Z0EXAMPLEZONE00000001",
+	})
+}
+
 func TestRoute53Model(t *testing.T) {
 	testModelled(t, route53, []modelled{
+		// Recorded: the provider writes a wildcard as \052, and its deletes name a record with the final dot.
+		{"ChangeResourceRecordSets", `{"hostedZoneId":"Z1","changeBatch":{"changes":[{"action":"DELETE",` +
+			`"resourceRecordSet":{"name":"\\052.w.example.internal.","type":"TXT"}}]}}`, "", "route53_record name=*.w.example.internal type=TXT zone_id=Z1"},
 		{"CreateHostedZone", `{"name":"example.com","callerReference":"r"}`, `{"hostedZone":{"id":"/hostedzone/Z1"}}`, "route53_zone zone_id=Z1"},
 		{"UpdateHostedZoneComment", `{"id":"/hostedzone/Z1","comment":"c"}`, "", "route53_zone zone_id=Z1"},
 		{"DeleteHostedZone", `{"id":"Z1"}`, "", lines(
