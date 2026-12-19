@@ -140,7 +140,11 @@ const (
 	// NoRule: the service has rules, and neither they nor its lists have the
 	// call.
 	NoRule Outcome = "no_rule"
-	// Ignored: the service's lists say why there is nothing to do.
+	// NotMapped: the call writes something that no rule covers, and the
+	// service's NotMapped says what. Known gives the reason.
+	NotMapped Outcome = "not_mapped"
+	// Ignored: the call changes nothing a configuration holds, and the
+	// service's Ignored says why.
 	Ignored Outcome = "ignored"
 	// OtherService: no rules for this service.
 	OtherService Outcome = "other_service"
@@ -158,7 +162,10 @@ type compiled struct {
 	*Service
 	rules   map[string][]*Rule // by call
 	partial map[string][]*Rule // by call that goes with
-	ignored map[string]bool
+	// listed are the outcomes of the calls in NotMapped and Ignored, and
+	// notMapped the reasons of the first.
+	listed    map[string]Outcome
+	notMapped map[string]string
 }
 
 // All are the services with rules.
@@ -184,7 +191,7 @@ func New(services []Service) *Registry {
 	r := &Registry{services: map[string]*compiled{}, types: map[string]*Service{}, takenBy: map[string]bool{}, without: map[string]string{}}
 	for i := range services {
 		s := &services[i]
-		c := &compiled{Service: s, rules: map[string][]*Rule{}, partial: map[string][]*Rule{}, ignored: map[string]bool{}}
+		c := &compiled{Service: s, rules: map[string][]*Rule{}, partial: map[string][]*Rule{}, listed: map[string]Outcome{}, notMapped: map[string]string{}}
 		for j := range s.Rules {
 			rule := &s.Rules[j]
 			r.types[rule.Type] = s
@@ -196,11 +203,14 @@ func New(services []Service) *Registry {
 				r.takenBy[rule.Type] = true
 			}
 		}
-		for _, lists := range []map[string][]string{s.NotMapped, s.Ignored} {
-			for _, calls := range lists {
-				for _, call := range calls {
-					c.ignored[call] = true
-				}
+		for why, calls := range s.NotMapped {
+			for _, call := range calls {
+				c.listed[call], c.notMapped[call] = NotMapped, why
+			}
+		}
+		for _, calls := range s.Ignored {
+			for _, call := range calls {
+				c.listed[call] = Ignored
 			}
 		}
 		maps.Copy(r.without, s.Without)
@@ -218,8 +228,8 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	name := s.call(e.Name)
 	direct, partial := s.rules[name], s.partial[name]
 	if len(direct)+len(partial) == 0 {
-		if s.ignored[name] {
-			return nil, Ignored
+		if listed, ok := s.listed[name]; ok {
+			return nil, listed
 		}
 		return nil, NoRule
 	}
@@ -268,10 +278,15 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 }
 
 // Known says why a call that a rule has does not always name its object, or
-// "" when it should: the reason of an Unnamed that is expected.
+// "" when it should: the reason of an Unnamed that is expected. For a call
+// that is NotMapped, it is what the call writes that no rule covers.
 func (r *Registry) Known(e trail.Event) string {
 	if s := r.services[e.Source]; s != nil {
-		return s.Unnamed[s.call(e.Name)]
+		name := s.call(e.Name)
+		if why := s.Unnamed[name]; why != "" {
+			return why
+		}
+		return s.notMapped[name]
 	}
 	return ""
 }

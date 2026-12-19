@@ -77,7 +77,7 @@ func TestEC2Model(t *testing.T) {
 		{"AllocateAddress", `{"domain":"vpc"}`, `{"allocationId":"eipalloc-1"}`, "eip id=eipalloc-1"},
 		{"AssociateAddress", `{"allocationId":"eipalloc-1","instanceId":"i-1"}`, `{"associationId":"eipassoc-1"}`, lines("eip id=eipalloc-1", "instance id=i-1")},
 		{"AssociateAddress", `{"allocationId":"eipalloc-1","networkInterfaceId":"eni-1"}`, `{"associationId":"eipassoc-1"}`, "eip id=eipalloc-1"},
-		{"DisassociateAddress", `{"associationId":"eipassoc-1"}`, "", "ignored"},
+		{"DisassociateAddress", `{"associationId":"eipassoc-1"}`, "", "not_mapped"},
 		{"CreateNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":100,"egress":false,"aclProtocol":"6"}`, "", lines("network_acl id=acl-1", "network_acl_rule egress=false network_acl_id=acl-1 rule_number=100")},
 		{"DeleteNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":100,"egress":true}`, "", lines("network_acl id=acl-1", "network_acl_rule egress=true network_acl_id=acl-1 rule_number=100")},
 		{"DeleteNetworkAcl", `{"networkAclId":"acl-1"}`, "", lines("network_acl id=acl-1", "+network_acl_rule network_acl_id=acl-1")},

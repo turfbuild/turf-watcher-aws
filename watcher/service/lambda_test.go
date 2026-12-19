@@ -15,7 +15,7 @@ func TestLambdaEvents(t *testing.T) {
 		"CreateFunction20150331 failed": "lambda_function function_name=example-fleet-demo-1",
 		"CreateFunction20150331":        "lambda_function function_name=example-fleet-demo-0",
 		// A function's URL has no identity.
-		"CreateFunctionUrlConfig": "ignored",
+		"CreateFunctionUrlConfig": "not_mapped",
 		"DeleteFunction20150331": lines(
 			"+lambda_alias function_name=hello-1",
 			"+lambda_function_scaling_config function_name=hello-1",
@@ -23,7 +23,7 @@ func TestLambdaEvents(t *testing.T) {
 			"+lambda_resource_policy function_name=hello-1",
 			"lambda_function function_name=hello-1",
 		),
-		"DeleteFunctionUrlConfig": "ignored",
+		"DeleteFunctionUrlConfig": "not_mapped",
 		"RemovePermission20150331v2": lines(
 			"lambda_permission function_name=example-fleet-prod-1 statement_id=AllowPublicFunctionUrl",
 			"lambda_resource_policy function_name=example-fleet-prod-1",

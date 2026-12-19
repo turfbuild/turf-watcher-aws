@@ -88,6 +88,6 @@ func TestEKSModel(t *testing.T) {
 		{"TagResource", `{"resourceArn":"arn:aws:ecr:us-west-2:111122223333:repository/prod"}`, "", "unnamed"},
 		{"TagResource", `{"resourceArn":"` + arn + `cluster/prod/extra"}`, "", "unnamed"},
 		{"MutateViaKubernetesApi", `{}`, "", "ignored"},
-		{"RegisterCluster", `{"name":"prod"}`, "", "ignored"},
+		{"RegisterCluster", `{"name":"prod"}`, "", "not_mapped"},
 	})
 }

@@ -34,7 +34,8 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		events: prometheus.NewCounterVec(prometheus.CounterOpts{
 			Name: "turf_watcher_aws_events_total",
 			Help: "CloudTrail write events read, by outcome: delivered (a signal was queued), known (it wrote only objects " +
-				"that were signalled for it or a later one), unmatched (it wrote no watched object), ignored (a call that the rules leave out), " +
+				"that were signalled for it or a later one), unmatched (it wrote no watched object), ignored (a call that changes nothing a configuration holds), " +
+				"not_mapped (a call that writes something no rule covers), " +
 				"no_rule (a call of a mapped service that the rules do not have), unnamed (a call that does not name its object where the rule looks, or names an object of a kind that no rule reads there), " +
 				"other_service (a service without rules), failed (a call that failed) or unreadable. An event that is read again counts again.",
 		}, []string{"region", "outcome"}),

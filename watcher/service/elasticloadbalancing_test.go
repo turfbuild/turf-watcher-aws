@@ -136,6 +136,6 @@ func TestElasticLoadBalancingModel(t *testing.T) {
 			"+lb_target_group_attachment target_group_arn="+tg+" target_id=i-1", "+alb_target_group_attachment target_group_arn="+tg+" target_id=i-1",
 			"+lb_target_group_attachment target_group_arn="+tg+" target_id=i-2", "+alb_target_group_attachment target_group_arn="+tg+" target_id=i-2",
 		)},
-		{"SetLoadBalancerPoliciesOfListener", `{"loadBalancerName":"classic"}`, "", "ignored"},
+		{"SetLoadBalancerPoliciesOfListener", `{"loadBalancerName":"classic"}`, "", "not_mapped"},
 	})
 }

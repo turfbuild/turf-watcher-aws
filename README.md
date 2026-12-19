@@ -297,7 +297,7 @@ rest with `extraArgs` or `extraEnv`.
 | `--watch-ceiling` | `TURF_WATCHER_WATCH_CEILING` | `0` (the engine's: 30s, at most 5m) | How long a watch set long poll waits. |
 | `--max-pending` | `TURF_WATCHER_MAX_PENDING` | `10000` | Queue bound for each source. |
 | `--log-format` | `TURF_WATCHER_LOG_FORMAT` | `json` | `json` or `text`. |
-| `--log-level` | `TURF_WATCHER_LOG_LEVEL` | `info` | `debug` logs every signal's metadata, never content. |
+| `--log-level` | `TURF_WATCHER_LOG_LEVEL` | `info` | `debug` logs every signal's metadata, never content, and once each call that writes something no rule covers. |
 | `--version` | | | Print the version and exit. |
 
 The AWS SDK's environment variables work too, `AWS_REGION` and `AWS_PROFILE` among them.
@@ -325,7 +325,8 @@ Plus the Go and process collectors.
 | `delivered` | It wrote a watched object, and a signal was queued. |
 | `known` | It wrote a watched object, and was signalled before. |
 | `unmatched` | It wrote an object that is not in a watch set. |
-| `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. Also what is not a call: sign-in, Insight and VPC endpoint events. |
+| `ignored` | The rules say that the call changes nothing a configuration holds, or `--ignore-events` leaves it out. Also what is not a call: sign-in, Insight and VPC endpoint events. |
+| `not_mapped` | The rules say that the call writes something that no rule covers, such as a type without an identity. Logged once by name at `debug`, with the reason. |
 | `no_rule` | A mapped service's call that the rules do not know. Logged once by name. |
 | `unnamed` | A call that has a rule, and does not name its object where the rule looks, or names there an object of a kind that no rule reads. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
 | `other_service` | A call of a service without rules. |

@@ -48,7 +48,7 @@ func TestRoute53Model(t *testing.T) {
 		)},
 		{"DeleteVPCAssociationAuthorization", `{"hostedZoneId":"Z1","vPC":{"vPCId":"vpc-1","vPCRegion":"us-west-2"}}`, "",
 			"route53_vpc_association_authorization vpc_id=vpc-1 zone_id=Z1"},
-		{"CreateHealthCheck", `{"callerReference":"r"}`, "", "ignored"},
+		{"CreateHealthCheck", `{"callerReference":"r"}`, "", "not_mapped"},
 	})
 }
 

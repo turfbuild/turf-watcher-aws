@@ -12,7 +12,7 @@ func TestAPIGatewayEvents(t *testing.T) {
 		"CreateResource":    "api_gateway_resource id=res123 rest_api_id=abcde12345",
 		"CreateRestApi":     "api_gateway_rest_api id=abcde12345",
 		"CreateRoute":       "apigatewayv2_route api_id=fghij67890 id=rte1234",
-		"CreateStage":       "ignored",
+		"CreateStage":       "not_mapped",
 		"DeleteApi": lines(
 			"+apigatewayv2_integration api_id=fghij67890",
 			"+apigatewayv2_route api_id=fghij67890",
@@ -48,7 +48,7 @@ func TestAPIGatewayEvents(t *testing.T) {
 			"api_gateway_rest_api id=abcde12345",
 		),
 		"DeleteRoute":            "apigatewayv2_route api_id=fghij67890 id=rte1234",
-		"DeleteStage":            "ignored",
+		"DeleteStage":            "not_mapped",
 		"PutIntegration":         "api_gateway_integration http_method=GET resource_id=res123 rest_api_id=abcde12345",
 		"PutIntegrationResponse": "api_gateway_integration_response http_method=GET resource_id=res123 rest_api_id=abcde12345 status_code=200",
 		"PutMethod":              "api_gateway_method http_method=GET resource_id=res123 rest_api_id=abcde12345",
@@ -61,7 +61,7 @@ func TestAPIGatewayEvents(t *testing.T) {
 		"UpdateMethod":           "api_gateway_method http_method=GET resource_id=res123 rest_api_id=abcde12345",
 		"UpdateRestApi":          "api_gateway_rest_api id=abcde12345",
 		"UpdateRoute":            "apigatewayv2_route api_id=fghij67890 id=rte1234",
-		"UpdateStage":            "ignored",
+		"UpdateStage":            "not_mapped",
 	})
 }
 

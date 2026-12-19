@@ -57,6 +57,6 @@ func TestIAMModel(t *testing.T) {
 		{"CreateSAMLProvider", `{"name":"okta"}`, `{"sAMLProviderArn":"arn:aws:iam::111122223333:saml-provider/okta"}`, "iam_saml_provider arn=arn:aws:iam::111122223333:saml-provider/okta"},
 		{"UpdateSAMLProvider", `{"sAMLProviderArn":"arn:aws:iam::111122223333:saml-provider/okta"}`, "", "iam_saml_provider arn=arn:aws:iam::111122223333:saml-provider/okta"},
 		{"EnableOutboundWebIdentityFederation", "", "", "iam_outbound_web_identity_federation"},
-		{"PutGroupPolicy", `{"groupName":"ops"}`, "", "ignored"},
+		{"PutGroupPolicy", `{"groupName":"ops"}`, "", "not_mapped"},
 	})
 }

@@ -212,12 +212,15 @@ func (a *Account) deliver(e trail.Event) {
 		if of == service.Mapped {
 			outcome = outcomeUnmatched
 		}
-		if (of == service.NoRule || of == service.Unnamed) && !a.noted[call] {
+		if (of == service.NoRule || of == service.Unnamed || of == service.NotMapped) && !a.noted[call] {
 			// Once, and with no more of it than its name.
 			a.noted[call] = true
-			if why := a.cfg.Rules.Known(e); of == service.Unnamed && why != "" {
+			switch why := a.cfg.Rules.Known(e); {
+			case of == service.NotMapped:
+				a.log.Debug("a call writes something that no rule covers", "call", call, "why", why, "event_id", e.ID)
+			case of == service.Unnamed && why != "":
 				a.log.Info("a call does not name the object that it may have written; the engine's sweep finds the change", "call", call, "why", why, "event_id", e.ID)
-			} else {
+			default:
 				a.log.Warn("the rules miss a call that may write a watched object; please report it", "call", call, "why", of, "event_id", e.ID)
 			}
 		}

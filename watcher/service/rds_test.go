@@ -74,7 +74,7 @@ func TestRDSModel(t *testing.T) {
 		{"ModifyIntegration", `{"integrationIdentifier":"i-1"}`, `{"integrationArn":"` + arn + `integration:i-1"}`, "rds_integration arn=" + arn + "integration:i-1"},
 		{"DeleteTenantDatabase", `{"dBInstanceIdentifier":"orders-db","tenantDBName":"t1"}`, `{"tenantDatabase":{"tenantDatabaseResourceId":"tdb-1"}}`,
 			"rds_tenant_database tenant_database_resource_id=tdb-1"},
-		{"CreateDBSnapshot", `{"dBInstanceIdentifier":"orders-db"}`, "", "ignored"},
+		{"CreateDBSnapshot", `{"dBInstanceIdentifier":"orders-db"}`, "", "not_mapped"},
 	})
 }
 

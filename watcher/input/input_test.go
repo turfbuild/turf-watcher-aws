@@ -653,7 +653,7 @@ func TestMissingRules(t *testing.T) {
 		f, s := fakeaws.New(), &sink{}
 		var log bytes.Buffer
 		a := start(t, f, func(c *Config) {
-			c.Logger = slog.New(slog.NewTextHandler(&log, nil))
+			c.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			c.Ignore = []string{"lambda.amazonaws.com:UpdateFunctionCode20150331v2"}
 		})
 		a.Input("prod", s).Apply(t.Context(), set(hello), startup)
@@ -669,9 +669,14 @@ func TestMissingRules(t *testing.T) {
 		// A call whose rules find an object of another kind where they look.
 		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
 			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:capability/hunter2/argocd/c-1"})
+		// Calls that write what no rule covers, and one that changes nothing.
+		for range 2 {
+			call(t, f, 0, "eventSource", "ecs.amazonaws.com", "eventName", "CreateTaskSet", "requestParameters", map[string]any{"service": "hunter2"})
+		}
+		call(t, f, 0, "eventSource", "ecs.amazonaws.com", "eventName", "RunTask", "requestParameters", map[string]any{"cluster": "hunter2"})
 		time.Sleep(20 * time.Second)
 		wantSignals(t, s)
-		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 3, "ignored": 1, "other_service": 1, "unmatched": 0} {
+		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 3, "not_mapped": 2, "ignored": 2, "other_service": 1, "unmatched": 0} {
 			if got := testutil.ToFloat64(a.cfg.Metrics.events.WithLabelValues(west, outcome)); got != n {
 				t.Errorf("%s: %v, want %v", outcome, got, n)
 			}
@@ -684,6 +689,12 @@ func TestMissingRules(t *testing.T) {
 		}
 		// Nobody is asked to report what the rules know.
 		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 || strings.Count(out, "TagResource") != 1 {
+			t.Errorf("log %s", out)
+		}
+		// What no rule covers is logged once, at debug, with the reason; what
+		// changes nothing is not logged.
+		if strings.Count(out, "level=DEBUG msg=\"a call writes something that no rule covers\" call=ecs.amazonaws.com:CreateTaskSet why=") != 1 ||
+			strings.Contains(out, "RunTask") {
 			t.Errorf("log %s", out)
 		}
 	})
