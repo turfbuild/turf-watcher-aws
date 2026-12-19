@@ -46,6 +46,17 @@ var rds = Service{
 				Calls:    []string{"DisableHttpEndpoint", "EnableHttpEndpoint"},
 			},
 			{
+				// A global cluster made from a cluster takes the cluster in.
+				Type:     "aws_rds_cluster",
+				Identity: Fields{"cluster_identifier": {{"request.sourceDBClusterIdentifier", RDSClusterOfARN}}},
+				Calls:    []string{"CreateGlobalCluster"},
+			},
+			{
+				Type:     "aws_rds_cluster",
+				Identity: Fields{"cluster_identifier": blueGreenSource(RDSClusterOfARN)},
+				Calls:    []string{"SwitchoverBlueGreenDeployment"},
+			},
+			{
 				Type:     "aws_rds_cluster",
 				Identity: Fields{"cluster_identifier": {{"request.resourceIdentifier", RDSClusterOfARN}}},
 				Calls:    []string{"ApplyPendingMaintenanceAction"},
@@ -126,8 +137,10 @@ var rds = Service{
 	},
 
 	Unnamed: map[string]string{
-		"AddTagsToResource":      "it tags snapshots and other objects that have no identity",
-		"RemoveTagsFromResource": "it tags snapshots and other objects that have no identity",
+		"AddTagsToResource":             "it tags snapshots and other objects that have no identity",
+		"RemoveTagsFromResource":        "it tags snapshots and other objects that have no identity",
+		"CreateGlobalCluster":           "a global cluster made without a source cluster takes none in, and aws_rds_global_cluster has no identity",
+		"SwitchoverBlueGreenDeployment": "its request names only the deployment, and the objects that it renames are in its response",
 	},
 
 	NotMapped: map[string][]string{
@@ -158,11 +171,11 @@ var rds = Service{
 			"CreateCustomDBEngineVersion", "DeleteCustomDBEngineVersion", "ModifyCustomDBEngineVersion",
 		},
 		"aws_rds_export_task has no identity":       {"CancelExportTask", "StartExportTask"},
-		"aws_rds_global_cluster has no identity":    {"CreateGlobalCluster", "DeleteGlobalCluster", "ModifyGlobalCluster"},
+		"aws_rds_global_cluster has no identity":    {"DeleteGlobalCluster", "ModifyGlobalCluster"},
 		"aws_rds_reserved_instance has no identity": {"PurchaseReservedDBInstancesOffering"},
 		"aws_rds_shard_group has no identity":       {"CreateDBShardGroup", "DeleteDBShardGroup", "ModifyDBShardGroup", "RebootDBShardGroup"},
-		"a blue/green deployment's calls name the deployment, and a switchover not the instances that it renames": {
-			"CreateBlueGreenDeployment", "DeleteBlueGreenDeployment", "SwitchoverBlueGreenDeployment",
+		"a blue/green deployment has no resource type, and the green objects that it makes or deletes are in no configuration": {
+			"CreateBlueGreenDeployment", "DeleteBlueGreenDeployment",
 		},
 		"no resource type manages it: a cluster group, a data group, a branch, a capacity reservation, a DB security group, a retained backup": {
 			"AddDBClusterToDBClusterGroup", "AuthorizeDBSecurityGroupIngress", "CancelDBCapacityReservation", "CreateBranch",
@@ -211,5 +224,20 @@ func rdsInstance(typ string) []Rule {
 			Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 		},
+		{
+			Type:     typ,
+			Identity: Fields{"identifier": blueGreenSource(RDSInstanceOfARN)},
+			Calls:    []string{"SwitchoverBlueGreenDeployment"},
+		},
+	}
+}
+
+// blueGreenSource is where a blue/green switchover names the blue objects,
+// whose names the green ones take: the members of its response's details, or
+// its source. format reads one kind of them.
+func blueGreenSource(format Format) []From {
+	return []From{
+		{"response.blueGreenDeployment.switchoverDetails[].sourceMember", format},
+		{"response.blueGreenDeployment.source", format},
 	}
 }

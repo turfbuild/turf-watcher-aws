@@ -173,7 +173,8 @@ Not covered:
     that it leaves, and tags of a key value store go by an ID that its identity does not have.
   - Auto Scaling: an instance terminated by its ID alone, the older form, does not name its group.
   - RDS: a failover names the instance that becomes the writer and not the one that stops being
-    it, and a blue/green switchover names neither instance.
+    it. A blue/green switchover names the objects that it renames only in its response, and a
+    global cluster's engine upgrade names none of its clusters.
   - API Gateway: deleting a resource deletes the resources under it, which it does not name.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.

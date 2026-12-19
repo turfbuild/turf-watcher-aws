@@ -75,7 +75,34 @@ func TestRDSModel(t *testing.T) {
 		{"DeleteTenantDatabase", `{"dBInstanceIdentifier":"orders-db","tenantDBName":"t1"}`, `{"tenantDatabase":{"tenantDatabaseResourceId":"tdb-1"}}`,
 			"rds_tenant_database tenant_database_resource_id=tdb-1"},
 		{"CreateDBSnapshot", `{"dBInstanceIdentifier":"orders-db"}`, "", "not_mapped"},
+		// A blue/green switchover gives the names of the blue objects to the
+		// green ones. Its response names the blue objects; its request names
+		// only the deployment.
+		{"SwitchoverBlueGreenDeployment", `{"blueGreenDeploymentIdentifier":"bgd-1"}`, `{"blueGreenDeployment":{"source":"` + arn + `db:orders-db",
+			"switchoverDetails":[{"sourceMember":"` + arn + `db:orders-db","targetMember":"` + arn + `db:orders-db-green-1"},
+			{"sourceMember":"` + arn + `db:orders-db-replica","targetMember":"` + arn + `db:orders-db-replica-green-1"}]}}`,
+			lines("db_instance identifier=orders-db", "db_instance identifier=orders-db-replica",
+				"rds_cluster_instance identifier=orders-db", "rds_cluster_instance identifier=orders-db-replica")},
+		{"SwitchoverBlueGreenDeployment", `{"blueGreenDeploymentIdentifier":"bgd-1"}`, `{"blueGreenDeployment":{"source":"` + arn + `cluster:aurora",
+			"switchoverDetails":[{"sourceMember":"` + arn + `cluster:aurora"},{"sourceMember":"` + arn + `db:aurora-1"}]}}`,
+			lines("rds_cluster cluster_identifier=aurora", "db_instance identifier=aurora-1", "rds_cluster_instance identifier=aurora-1")},
+		{"SwitchoverBlueGreenDeployment", `{"blueGreenDeploymentIdentifier":"bgd-1"}`, "", "unnamed"},
+		// A global cluster made from a cluster takes that cluster in.
+		{"CreateGlobalCluster", `{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"` + arn + `cluster:aurora"}`, "", "rds_cluster cluster_identifier=aurora"},
+		{"CreateGlobalCluster", `{"globalClusterIdentifier":"g","engine":"aurora-postgresql"}`, "", "unnamed"},
+		{"ModifyGlobalCluster", `{"globalClusterIdentifier":"g"}`, "", "not_mapped"},
 	})
+}
+
+// Some RDS calls are known not to name what they write in some forms.
+func TestRDSKnown(t *testing.T) {
+	for _, name := range []string{"SwitchoverBlueGreenDeployment", "CreateGlobalCluster"} {
+		e := event(t, `{"eventID":"e","eventTime":"2026-11-20T07:07:17Z","eventSource":"rds.amazonaws.com","eventName":"`+name+`",
+			"awsRegion":"us-west-2","recipientAccountId":"111122223333","requestParameters":{"globalClusterIdentifier":"g"},"responseElements":null}`)
+		if Default.Known(e) == "" {
+			t.Errorf("%s: no reason", name)
+		}
+	}
 }
 
 // An identity's name is compared in lower case.
