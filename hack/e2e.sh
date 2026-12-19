@@ -289,11 +289,13 @@ await 60 "the same function changed by Turf's own role: an echo with no version"
   signal_has "$id_function" '.echo == true and (.resource_version // "") == "" and .managers == ["arn:aws:sts::111122223333:assumed-role/turf/run-1"]'
 
 call "$ada" lambda CreateFunctionUrlConfig us-west-2 '{"functionName":"hello"}'
+call "$ada" lambda StopDurableExecution us-west-2 '{"functionName":"hello"}'
 call "$ada" logs DeleteLogGroup us-west-2 '{"logGroupName":"/aws/lambda/hello"}' AccessDenied
 call "$ada" logs CreateLogStream us-west-2 '{"logGroupName":"/aws/lambda/hello","logStreamName":"s"}'
 call "$ada" logs ReinventLogGroup us-west-2 '{"logGroupName":"/aws/lambda/hello"}'
 real=$(real_signals)
-await 60 "a call that the rules leave out is counted" metric 'turf_watcher_aws_events_total{outcome="ignored",region="us-west-2"}' 1
+await 60 "a call that writes something no rule covers is counted" metric 'turf_watcher_aws_events_total{outcome="not_mapped",region="us-west-2"}' 1
+await 30 "a call that changes nothing a configuration holds is counted" metric 'turf_watcher_aws_events_total{outcome="ignored",region="us-west-2"}' 1
 await 30 "a call that the rules miss is counted" metric 'turf_watcher_aws_events_total{outcome="no_rule",region="us-west-2"}' 1
 await 30 "a failed call is counted" metric 'turf_watcher_aws_events_total{outcome="failed",region="us-west-2"}' 1
 await 30 "a call on something not watched is counted" metric 'turf_watcher_aws_events_total{outcome="unmatched",region="us-west-2"}' 1
