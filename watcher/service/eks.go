@@ -153,13 +153,25 @@ var eks = Service{
 			Seen:     []string{"DeleteCluster"},
 		},
 		{
+			// The principal is in the body of the call that makes an entry, and
+			// in the URL's path of the others, which CloudTrail records
+			// percent-encoded.
+			Type: "aws_eks_access_entry",
+			Identity: Fields{
+				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
+				"principal_arn": {{"request.principalArn", ""}},
+			},
+			Calls: []string{"CreateAccessEntry"},
+			Seen:  []string{"CreateAccessEntry"},
+		},
+		{
 			Type: "aws_eks_access_entry",
 			Identity: Fields{
 				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
 				"principal_arn": {{"request.principalArn", PathEscaped}},
 			},
-			Calls: []string{"CreateAccessEntry", "DeleteAccessEntry", "UpdateAccessEntry"},
-			Seen:  []string{"CreateAccessEntry", "DeleteAccessEntry", "UpdateAccessEntry"},
+			Calls: []string{"DeleteAccessEntry", "UpdateAccessEntry"},
+			Seen:  []string{"DeleteAccessEntry", "UpdateAccessEntry"},
 		},
 		{
 			Type:     "aws_eks_access_entry",
@@ -174,14 +186,26 @@ var eks = Service{
 			GoesWith: []string{"TagResource", "UntagResource"},
 		},
 		{
+			// The policy is in the body, and the principal in the URL's path.
+			Type: "aws_eks_access_policy_association",
+			Identity: Fields{
+				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
+				"policy_arn":    {{"request.policyArn", ""}},
+				"principal_arn": {{"request.principalArn", PathEscaped}},
+			},
+			Calls: []string{"AssociateAccessPolicy"},
+			Seen:  []string{"AssociateAccessPolicy"},
+		},
+		{
+			// Both are in the URL's path.
 			Type: "aws_eks_access_policy_association",
 			Identity: Fields{
 				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
 				"policy_arn":    {{"request.policyArn", PathEscaped}},
 				"principal_arn": {{"request.principalArn", PathEscaped}},
 			},
-			Calls: []string{"AssociateAccessPolicy", "DisassociateAccessPolicy"},
-			Seen:  []string{"AssociateAccessPolicy", "DisassociateAccessPolicy"},
+			Calls: []string{"DisassociateAccessPolicy"},
+			Seen:  []string{"DisassociateAccessPolicy"},
 		},
 		{
 			Type: "aws_eks_access_policy_association",

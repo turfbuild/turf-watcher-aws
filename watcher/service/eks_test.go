@@ -50,6 +50,19 @@ func TestEKSModel(t *testing.T) {
 		{"CreateNodegroup", `{"name":"prod","nodegroupName":"workers"}`, "", "eks_node_group cluster_name=prod node_group_name=workers"},
 		// A value that is not percent-encoded right names nothing.
 		{"UpdateAccessEntry", `{"name":"prod","principalArn":"arn%ZZ"}`, "", "unnamed"},
+		{"DeleteAccessEntry", `{"name":"prod","principalArn":"arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fbad%zz"}`, "", "unnamed"},
+		{"DisassociateAccessPolicy", `{"name":"prod","principalArn":"arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fadmin",` +
+			`"policyArn":"arn%3Aaws%3Aeks%3A%3Aaws%3Acluster-access-policy%2F%zz"}`, "", "unnamed"},
+		// A body has a value as it is, and an IAM path may have a % of its own.
+		{"CreateAccessEntry", `{"clusterName":"prod","principalArn":"arn:aws:iam::111122223333:role/a%2Fb/r"}`, "",
+			"eks_access_entry cluster_name=prod principal_arn=arn:aws:iam::111122223333:role/a%2Fb/r"},
+		{"AssociateAccessPolicy", `{"name":"prod","principalArn":"arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fa%252Fb%2Fr",` +
+			`"policyArn":"arn:aws:eks::aws:cluster-access-policy/Team%Policy"}`, "",
+			"eks_access_policy_association cluster_name=prod policy_arn=arn:aws:eks::aws:cluster-access-policy/Team%Policy principal_arn=arn:aws:iam::111122223333:role/a%2Fb/r"},
+		{"DeleteAccessEntry", `{"name":"prod","principalArn":"arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fa%252Fb%2Fr"}`, "", lines(
+			"eks_access_entry cluster_name=prod principal_arn=arn:aws:iam::111122223333:role/a%2Fb/r",
+			"+eks_access_policy_association cluster_name=prod principal_arn=arn:aws:iam::111122223333:role/a%2Fb/r",
+		)},
 		{"CreateCluster", `{"name":"prod","version":"1.33"}`, "", "eks_cluster name=prod"},
 		{"UpdateClusterVersion", `{"name":"prod","version":"1.34"}`, "", "eks_cluster name=prod"},
 		{"AssociateEncryptionConfig", `{"clusterName":"prod"}`, "", "eks_cluster name=prod"},

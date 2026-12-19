@@ -366,6 +366,13 @@ func (r *Rule) build(root map[string]any, partial bool) (out []Object, applies, 
 		return nil, false, false
 	}
 	if partial {
+		// A value of another kind names nothing, and not every object that
+		// has the other attributes.
+		for _, from := range r.Identity {
+			if found, _ := values(root, from); len(found) == 0 && given(root, from) {
+				return nil, true, true
+			}
+		}
 		for _, a := range product(root, r.Identity, r.Defaults) {
 			if len(a) > 0 {
 				out = append(out, Object{Type: r.Type, Attributes: a, Partial: true})

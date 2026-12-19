@@ -39,8 +39,9 @@ func given(root map[string]any, from []From) bool {
 }
 
 // lacking are the formats that may find nothing in a value that is right: a
-// service named by its name, or by the older form of its ARN, has no cluster.
-var lacking = map[Format]bool{ECSServiceClusterOfARN: true}
+// service named by its name, or by the older form of its ARN, has no cluster,
+// and a function named without a qualifier has none.
+var lacking = map[Format]bool{ECSServiceClusterOfARN: true, FunctionQualifier: true}
 
 // at answers the scalars at a path, as text, and whether there is one.
 func at(root map[string]any, path string) ([]string, bool) {
@@ -286,7 +287,9 @@ const (
 	SecretName Format = "SecretName"
 	// PathEscaped is a value that a call has in its URL's path, as CloudTrail
 	// records some of them: percent-encoded, arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fr.
-	// A value that is not encoded reads as it is.
+	// Only such a place takes it: a value in a call's body is as it is, and
+	// may have a % of its own. A value that is not encoded reads as it is, and
+	// one that is not a valid encoding as nothing.
 	PathEscaped Format = "PathEscaped"
 )
 
