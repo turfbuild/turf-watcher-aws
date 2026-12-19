@@ -187,11 +187,16 @@ func All() []Service {
 // Default is the registry of All.
 var Default = New(All())
 
-// New makes a registry.
+// New makes a registry. It panics if two services have one Source, since the
+// rules of one would hide the other's: services that CloudTrail records under
+// one source are one Service here.
 func New(services []Service) *Registry {
 	r := &Registry{services: map[string]*compiled{}, types: map[string]*Service{}, takenBy: map[string]bool{}, without: map[string]string{}}
 	for i := range services {
 		s := &services[i]
+		if r.services[s.Source] != nil {
+			panic("service: two services have the source " + s.Source)
+		}
 		c := &compiled{Service: s, rules: map[string][]*Rule{}, partial: map[string][]*Rule{}, listed: map[string]Outcome{}, notMapped: map[string]string{}}
 		for j := range s.Rules {
 			rule := &s.Rules[j]

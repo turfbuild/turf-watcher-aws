@@ -309,3 +309,14 @@ func TestReadmeListsTheTypes(t *testing.T) {
 		t.Errorf("the README lists\n%v\nand the rules have\n%v", listed, ruled)
 	}
 }
+
+// Two services with one event source would hide one another's rules, as
+// Neptune and DocumentDB would RDS's: New refuses them.
+func TestNewRefusesASharedSource(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("New took two services with one source")
+		}
+	}()
+	New([]Service{{Source: "rds.amazonaws.com"}, {Source: "rds.amazonaws.com"}})
+}
