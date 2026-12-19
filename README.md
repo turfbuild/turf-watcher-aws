@@ -175,6 +175,8 @@ Not covered:
     it. A blue/green switchover names the objects that it renames only in its response, and a
     global cluster's engine upgrade names none of its clusters.
   - API Gateway: deleting a resource deletes the resources under it, which it does not name.
+  - Secrets Manager: a version that the service deletes once no staging label is on it is not
+    named.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet. Of the 594 types with an identity, 204 have rules

@@ -7,7 +7,7 @@ package service
 var secretsmanager = Service{
 	Source: "secretsmanager.amazonaws.com",
 	// A version that has lost its last staging label is deleted by the
-	// service, and these events name nothing.
+	// service, and these events do not name the version: see NotMapped.
 	Internal: []string{"EndSecretVersionDelete", "StartSecretVersionDelete"},
 
 	Rules: []Rule{
@@ -89,12 +89,12 @@ var secretsmanager = Service{
 	},
 
 	NotMapped: map[string][]string{
+		"the service deletes a version that no staging label is on, an aws_secretsmanager_secret_version, and the event names its secret and not the version": {
+			"EndSecretVersionDelete", "StartSecretVersionDelete",
+		},
 		"no resource type manages it": {"AcceptCrossAccountReplication"},
 	},
 	Ignored: map[string][]string{
 		"it checks a policy and changes nothing": {"ValidateResourcePolicy"},
-		"the service deletes a version that no staging label is on, which no configuration holds": {
-			"EndSecretVersionDelete", "StartSecretVersionDelete",
-		},
 	},
 }

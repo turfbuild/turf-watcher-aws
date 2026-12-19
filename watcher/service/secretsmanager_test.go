@@ -20,7 +20,7 @@ func TestSecretsManagerEvents(t *testing.T) {
 			"secretsmanager_secret_policy secret_arn=example-secret",
 			"secretsmanager_secret_rotation secret_id=example-secret",
 		),
-		"EndSecretVersionDelete": "ignored",
+		"EndSecretVersionDelete": "not_mapped",
 		"PutResourcePolicy": lines(
 			"secretsmanager_secret arn=example-secret",
 			"secretsmanager_secret_policy secret_arn=example-secret",
@@ -29,7 +29,7 @@ func TestSecretsManagerEvents(t *testing.T) {
 			"+secretsmanager_secret_version secret_id=example-secret",
 			"secretsmanager_secret_version secret_id=example-secret version_id=example-oob-token-000000000000000001",
 		),
-		"StartSecretVersionDelete": "ignored",
+		"StartSecretVersionDelete": "not_mapped",
 		"TagResource":              "secretsmanager_secret arn=example-secret",
 		"UntagResource":            "secretsmanager_secret arn=example-secret",
 		"UpdateSecret": lines(
