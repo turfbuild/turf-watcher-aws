@@ -20,7 +20,10 @@ make bench    # the index over 50,000 items
 make chart    # helm lint, kubeconform on the ci/ values files, refusals, no RBAC
 make example  # tofu fmt, validate and test of examples/iam-role, against a mock
 make teste2e  # hack/e2e.sh: the chart between fake-signals and fake-aws on a throwaway kind cluster
-hack/service-reference.sh [--check]   # refresh or check the copies of AWS's lists of calls
+hack/service-reference.sh [--check] [source…]  # refresh, fetch or check the copies of AWS's lists of calls
+hack/identities.sh [version|--check]  # refresh or check the copy of the provider's identities
+(cd hack/draft-rules && go run . -provider … -models … -packages eks -out ../../watcher/service)
+                                      # draft a service's rules; see hack/draft-rules/CALIBRATION.md
 ```
 
 A single test: `go test ./watcher/input -run TestRestart -count=1`. `KEEP=1 make teste2e` keeps the kind
@@ -42,27 +45,38 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
 
 1. Find the identity's attributes in the provider's documentation, and the calls that write the
    resource in AWS's API reference and in the provider's source.
-2. Add a `Rule` to the service's file. It is plain data. Say in `Seen` which calls a real event in
-   `testdata/<service>.json` has; the rest are drawn from the API's model, and belong in the modelled
-   cases of the test.
+2. Add a `Rule` to the service's file. It is plain data. Say in `Seen` which of its calls a real event
+   in `testdata/<service>.json` names an object of the rule's type with, where the rule looks; an event
+   of the call that names something else does not count. The rest are drawn from the API's model, and
+   belong in the modelled cases of the test.
 3. A value with a spelling of its own (a name, an ARN, `name:version`) takes a `Format`. Add one only
    for a form that AWS documents, and say where it is used.
    What is true of a whole service is a field of `Service`: `DatedNames`, `Recorded`, `Wrapped` (EC2's
    XML) and `Internal` (events of what a service does by itself, which name their objects only in
    `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
-   A call that in one of its forms names nothing a rule can read goes into `Unnamed` with the reason,
-   so that the log asks nobody to report it. If a covered type is missed that way, the README's list
-   of changes through something else says so.
-4. A new service also goes into `All`, `hack/service-reference.sh` and
-   `testdata/reference/identities.json`, and needs a list of every call that writes: in a rule, in
-   `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.
+   An argument that a call may leave out, and that AWS then takes as a named object (ECS's cluster
+   `default`, EventBridge's bus `default`), goes into the rule's `Defaults`. Attributes of one
+   identity that come from the elements of one list are read element by element. An identity whose
+   attributes have several spellings, or are not what calls name (a secret's ARN with its suffix, a
+   queue's URL), is read through `Service.Identities` with the same formats as the rules.
+   A call that in one of its forms names nothing a rule can read (an ARN of a kind that no rule
+   reads, say) goes into `Unnamed` as a `Form`: the place in the event, the kind of ARN or the value
+   that it has there, and the reason. The log asks nobody to report an event of that form, and still
+   asks for any other form of the call. If a covered type is missed that way, the README's list of
+   changes through something else says so.
+4. A new service also goes into `All`, gets its copy of AWS's list of calls with
+   `hack/service-reference.sh <event source>` (teach `prefix` there an IAM prefix that differs from
+   it), comes out of `unmapped_test.go` (`unmapped` and `unmappedSources`) and into its `packages`, and needs a list of every call that
+   writes: in a rule, in `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.
+   `hack/draft-rules` drafts the file; its `CALIBRATION.md` says what to check by hand.
 5. Scrub events before they go into testdata: account 111122223333, addresses from 192.0.2.0/24, no
    keys, no names of people or projects.
 
 ## Constraints
 
 - **Exact rules only.** A rule builds an identity from named fields, and the index compares it. No
-  search of an event's values, no match on a part of a name, no fallback. What has no rule is
+  search of an event's values, no match on a part of a name, no fallback but the default that AWS
+  documents for an argument left out. What has no rule is
   reported: a type as uncovered, a call in the metric and once in the log.
 - **Read-only.** The only AWS calls are `LookupEvents` and `GetCallerIdentity`, and the SDK's own to
   sign in.

@@ -3,6 +3,8 @@ package service
 import (
 	"encoding/json"
 	"net/netip"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,8 +27,35 @@ func values(root map[string]any, from []From) (out []string, there bool) {
 	return nil, there
 }
 
+// given reports whether a call gives an attribute at any of its places, in any
+// form, but for a place whose format may lack it.
+func given(root map[string]any, from []From) bool {
+	for _, f := range from {
+		if _, ok := at(root, f.Path); ok && !lacking[f.Format] {
+			return true
+		}
+	}
+	return false
+}
+
+// lacking are the formats that may find nothing in a value that is right: a
+// service named by its name, or by the older form of its ARN, has no cluster,
+// and a function named without a qualifier has none.
+var lacking = map[Format]bool{ECSServiceClusterOfARN: true, FunctionQualifier: true}
+
 // at answers the scalars at a path, as text, and whether there is one.
 func at(root map[string]any, path string) ([]string, bool) {
+	var out []string
+	for _, x := range nodes(root, path) {
+		if s := scalar(x); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, len(out) > 0
+}
+
+// nodes answers the values at a path, whatever they are.
+func nodes(root map[string]any, path string) []any {
 	found := []any{root}
 	for step := range strings.SplitSeq(path, ".") {
 		name, each := strings.CutSuffix(step, "[]")
@@ -47,13 +76,7 @@ func at(root map[string]any, path string) ([]string, bool) {
 		}
 		found = next
 	}
-	var out []string
-	for _, x := range found {
-		if s := scalar(x); s != "" {
-			out = append(out, s)
-		}
-	}
-	return out, len(out) > 0
+	return found
 }
 
 // member is an object's member by name, in any letter case.
@@ -134,9 +157,159 @@ const (
 	NetworkInterfaceOfARN Format = "NetworkInterfaceOfARN"
 	// KeyID is a KMS key's ID, from the ID or the ARN.
 	KeyID Format = "KeyID"
+	// RepositoryOfARN is the name in an ECR repository's ARN, which may have
+	// slashes: arn:aws:ecr:us-west-2:111122223333:repository/team/app.
+	RepositoryOfARN Format = "RepositoryOfARN"
+	// EKSClusterOfARN is the cluster in the ARN of an EKS cluster, and
+	// EKSParentOfARN in that of anything that a cluster has, such as
+	// nodegroup/cluster/group/uuid. The others are the name or the ID of that
+	// kind of object in its ARN.
+	EKSClusterOfARN                Format = "EKSClusterOfARN"
+	EKSParentOfARN                 Format = "EKSParentOfARN"
+	EKSNodegroupOfARN              Format = "EKSNodegroupOfARN"
+	EKSAddonOfARN                  Format = "EKSAddonOfARN"
+	EKSFargateProfileOfARN         Format = "EKSFargateProfileOfARN"
+	EKSIdentityProviderConfigOfARN Format = "EKSIdentityProviderConfigOfARN"
+	EKSPodIdentityAssociationOfARN Format = "EKSPodIdentityAssociationOfARN"
+	// EKSAccessEntryClusterOfARN is the cluster in an access entry's ARN,
+	// access-entry/cluster/role/111122223333/name/uuid, which has no more of
+	// the entry's identity.
+	EKSAccessEntryClusterOfARN Format = "EKSAccessEntryClusterOfARN"
+	// ECSCluster is an ECS cluster's name, from the name or the ARN.
+	ECSCluster Format = "ECSCluster"
+	// ECSService is a service's name, from the name or either form of its ARN:
+	// service/cluster/name, or the older service/name. ECSServiceClusterOfARN
+	// is the cluster in the newer form; the name and the older form have
+	// none, so it may lack one in a value that is right.
+	ECSService             Format = "ECSService"
+	ECSServiceClusterOfARN Format = "ECSServiceClusterOfARN"
+	// ECSDeploymentClusterOfARN and ECSDeploymentServiceOfARN are the cluster
+	// and the service in a service deployment's ARN,
+	// service-deployment/cluster/service/id.
+	ECSDeploymentClusterOfARN Format = "ECSDeploymentClusterOfARN"
+	ECSDeploymentServiceOfARN Format = "ECSDeploymentServiceOfARN"
+	// TaskDefinitionFamily and TaskDefinitionRevision read family:revision, or
+	// a task definition's ARN, which ends in it.
+	TaskDefinitionFamily   Format = "TaskDefinitionFamily"
+	TaskDefinitionRevision Format = "TaskDefinitionRevision"
+	// DaemonTaskDefinition is family:revision, from itself or from a daemon
+	// task definition's ARN.
+	DaemonTaskDefinition Format = "DaemonTaskDefinition"
+	// ECSCapacityProvider is a capacity provider's name, from the name or the
+	// ARN.
+	ECSCapacityProvider Format = "ECSCapacityProvider"
+	// DynamoDBTable is a DynamoDB table's name, from the name or the ARN.
+	// DynamoDBResource is what follows table/ in a table's or a stream's ARN:
+	// the table's name, or name/stream/label.
+	DynamoDBTable    Format = "DynamoDBTable"
+	DynamoDBResource Format = "DynamoDBResource"
+	// SubscriptionTopic is the ARN of the topic in an SNS subscription's ARN,
+	// which is the topic's with an ID after it.
+	SubscriptionTopic Format = "SubscriptionTopic"
+	// AlarmOfARN, InsightRuleOfARN, MetricStreamOfARN and AlarmMuteRuleOfARN
+	// are the name in a CloudWatch ARN of that kind.
+	AlarmOfARN         Format = "AlarmOfARN"
+	InsightRuleOfARN   Format = "InsightRuleOfARN"
+	MetricStreamOfARN  Format = "MetricStreamOfARN"
+	AlarmMuteRuleOfARN Format = "AlarmMuteRuleOfARN"
+	// EventBus is an EventBridge bus's name, from the name or the ARN.
+	// EventBusOfARN is the name in a bus's ARN alone.
+	EventBus      Format = "EventBus"
+	EventBusOfARN Format = "EventBusOfARN"
+	// EventRuleOfARN is a rule's name in its ARN, rule/name on the default bus
+	// and rule/bus/name on another.
+	EventRuleOfARN Format = "EventRuleOfARN"
+	// CertificateARN is an ARN, if it is an ACM certificate's.
+	CertificateARN Format = "CertificateARN"
+	// HostedZone is a Route 53 hosted zone's ID, with /hostedzone/ before it
+	// or without, as the API takes it and gives it.
+	HostedZone Format = "HostedZone"
+	// RecordName is a Route 53 record's name as the provider keeps it: in
+	// lower case, without the final dot, and with * for the \052 that Route 53
+	// writes at the start of a wildcard.
+	RecordName Format = "RecordName"
+	// DistributionOfARN is the ID in a CloudFront distribution's ARN.
+	DistributionOfARN Format = "DistributionOfARN"
+	// RealtimeLogConfig is a CloudFront real-time log configuration's name,
+	// from the name or the ARN.
+	RealtimeLogConfig Format = "RealtimeLogConfig"
+	// ScalingPolicy is an Auto Scaling policy's name, from the name or the
+	// ARN, which ends in autoScalingGroupName/group:policyName/name.
+	// ScalingPolicyGroupOfARN is the group in that ARN.
+	ScalingPolicy           Format = "ScalingPolicy"
+	ScalingPolicyGroupOfARN Format = "ScalingPolicyGroupOfARN"
+	// RDSName is the name of an RDS object, which RDS keeps in lower case,
+	// from the name or the ARN. RDSInstanceOfARN, RDSClusterOfARN and so on
+	// are the name in an ARN of that kind: db:, cluster:, pg:, subgrp: and
+	// tenant-database:.
+	RDSName                Format = "RDSName"
+	RDSInstanceOfARN       Format = "RDSInstanceOfARN"
+	RDSClusterOfARN        Format = "RDSClusterOfARN"
+	RDSParameterGroupOfARN Format = "RDSParameterGroupOfARN"
+	RDSSubnetGroupOfARN    Format = "RDSSubnetGroupOfARN"
+	RDSTenantDatabaseOfARN Format = "RDSTenantDatabaseOfARN"
+	// RDSIntegrationARN is an ARN, if it is an RDS integration's.
+	RDSIntegrationARN Format = "RDSIntegrationARN"
+	// LoadBalancerARN, ListenerARN, ListenerRuleARN, TargetGroupARN and
+	// TrustStoreARN are an ARN, if it is one of that kind of Elastic Load
+	// Balancing's. A listener's ARN is its load balancer's with listener/ for
+	// loadbalancer/ and an ID after it, and a rule's is its listener's with
+	// listener-rule/ and an ID after it: LoadBalancerOfListenerARN,
+	// ListenerOfRuleARN and LoadBalancerOfRuleARN read the one out of the
+	// other.
+	LoadBalancerARN           Format = "LoadBalancerARN"
+	ListenerARN               Format = "ListenerARN"
+	ListenerRuleARN           Format = "ListenerRuleARN"
+	TargetGroupARN            Format = "TargetGroupARN"
+	TrustStoreARN             Format = "TrustStoreARN"
+	LoadBalancerOfListenerARN Format = "LoadBalancerOfListenerARN"
+	ListenerOfRuleARN         Format = "ListenerOfRuleARN"
+	LoadBalancerOfRuleARN     Format = "LoadBalancerOfRuleARN"
+	// RestAPIOfARN and APIOfARN are the ID in the ARN of an API Gateway REST
+	// API, arn:aws:apigateway:us-west-2::/restapis/id, and of an HTTP or
+	// WebSocket API, /apis/id.
+	RestAPIOfARN Format = "RestAPIOfARN"
+	APIOfARN     Format = "APIOfARN"
+	// DomainNameAccessAssociationARN is an ARN, if it is a domain name access
+	// association's.
+	DomainNameAccessAssociationARN Format = "DomainNameAccessAssociationARN"
+	// DaemonARN is an ARN, if it is an ECS daemon's.
+	DaemonARN Format = "DaemonARN"
+	// QueueURL is the account and the name in an SQS queue's URL,
+	// 111122223333/q, from any spelling of its endpoint that Queue reads. With
+	// the region, which is the call's or the one in the identity's URL, they
+	// name the queue.
+	QueueURL Format = "QueueURL"
+	// SecretName is a Secrets Manager secret's name, from the name, the ARN, or
+	// the ARN without the six random characters that AWS adds to its end. A
+	// partial ARN of a name that itself ends in a hyphen and six letters or
+	// digits reads as a shorter name, which AWS's documentation warns of too.
+	SecretName Format = "SecretName"
+	// PathEscaped is a value that a call has in its URL's path, as CloudTrail
+	// records some of them: percent-encoded, arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fr.
+	// Only such a place takes it: a value in a call's body is as it is, and
+	// may have a % of its own. A value that is not encoded reads as it is, and
+	// one that is not a valid encoding as nothing.
+	PathEscaped Format = "PathEscaped"
+	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
+	// for an ARN without one or a value that is not an ARN.
+	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	ARNRegion: func(s string) string {
+		if p := strings.SplitN(s, ":", 6); len(p) == 6 && p[0] == "arn" {
+			return p[3]
+		}
+		return ""
+	},
+	PathEscaped: func(s string) string {
+		if u, err := url.PathUnescape(s); err == nil {
+			return u
+		}
+		return ""
+	},
+
 	FunctionName:      func(s string) string { name, _ := function(s); return name },
 	FunctionQualifier: func(s string) string { _, qualifier := function(s); return qualifier },
 	FunctionNameOfARN: func(s string) string { return upTo(ofARN(s, "lambda", "function:"), ":") },
@@ -166,6 +339,168 @@ var formats = map[Format]func(string) string{
 	NetworkACLOfARN:       func(s string) string { return ofARN(s, "ec2", "network-acl/") },
 	NetworkInterfaceOfARN: func(s string) string { return ofARN(s, "ec2", "network-interface/") },
 	KeyID:                 func(s string) string { return nameOrARN(s, "kms", "key/") },
+	QueueURL: func(s string) string {
+		_, account, name, ok := Queue(s)
+		if !ok {
+			return ""
+		}
+		return account + "/" + name
+	},
+	SecretName: func(s string) string {
+		if !isARN(s) {
+			return s
+		}
+		name := ofARN(s, "secretsmanager", "secret:")
+		if i := strings.LastIndexByte(name, '-'); i > 0 && len(name)-i == 7 && alphanumeric(name[i+1:]) {
+			return name[:i]
+		}
+		return name
+	},
+	RepositoryOfARN:            func(s string) string { return ofARN(s, "ecr", "repository/") },
+	EKSClusterOfARN:            func(s string) string { return ofEKS(s, "cluster", 1, 0) },
+	EKSAccessEntryClusterOfARN: func(s string) string { return ofEKS(s, "access-entry", 0, 0) },
+	EKSParentOfARN: func(s string) string {
+		for _, kind := range []string{"nodegroup", "addon", "fargateprofile", "identityproviderconfig", "podidentityassociation"} {
+			if cluster := ofEKS(s, kind, 0, 0); cluster != "" {
+				return cluster
+			}
+		}
+		return ""
+	},
+	EKSNodegroupOfARN:      func(s string) string { return ofEKS(s, "nodegroup", 3, 1) },
+	EKSAddonOfARN:          func(s string) string { return ofEKS(s, "addon", 3, 1) },
+	EKSFargateProfileOfARN: func(s string) string { return ofEKS(s, "fargateprofile", 3, 1) },
+	// identityproviderconfig/cluster/oidc/name/uuid
+	EKSIdentityProviderConfigOfARN: func(s string) string { return ofEKS(s, "identityproviderconfig", 4, 2) },
+	EKSPodIdentityAssociationOfARN: func(s string) string { return ofEKS(s, "podidentityassociation", 2, 1) },
+	ECSCluster:                     func(s string) string { return nameOrARN(s, "ecs", "cluster/") },
+	ECSService: func(s string) string {
+		if !isARN(s) {
+			return s
+		}
+		p := strings.Split(ofARN(s, "ecs", "service/"), "/")
+		return p[len(p)-1]
+	},
+	ECSServiceClusterOfARN:    func(s string) string { return ofECS(s, "service", 2, 0) },
+	ECSDeploymentClusterOfARN: func(s string) string { return ofECS(s, "service-deployment", 3, 0) },
+	ECSDeploymentServiceOfARN: func(s string) string { return ofECS(s, "service-deployment", 3, 1) },
+	TaskDefinitionFamily: func(s string) string {
+		family, revision, _ := strings.Cut(nameOrARN(s, "ecs", "task-definition/"), ":")
+		if !digits(revision) {
+			return ""
+		}
+		return family
+	},
+	TaskDefinitionRevision: func(s string) string {
+		_, revision, _ := strings.Cut(nameOrARN(s, "ecs", "task-definition/"), ":")
+		if !digits(revision) {
+			return ""
+		}
+		return revision
+	},
+	DaemonTaskDefinition: func(s string) string { return nameOrARN(s, "ecs", "daemon-task-definition/") },
+	DynamoDBTable: func(s string) string {
+		if name := nameOrARN(s, "dynamodb", "table/"); !strings.Contains(name, "/") {
+			return name
+		}
+		return ""
+	},
+	DynamoDBResource: func(s string) string { return nameOrARN(s, "dynamodb", "table/") },
+	SubscriptionTopic: func(s string) string {
+		if p := strings.Split(s, ":"); len(p) == 7 && p[0] == "arn" && p[2] == "sns" && p[6] != "" {
+			return strings.Join(p[:6], ":")
+		}
+		return ""
+	},
+	AlarmOfARN:         func(s string) string { return ofARN(s, "cloudwatch", "alarm:") },
+	InsightRuleOfARN:   func(s string) string { return ofARN(s, "cloudwatch", "insight-rule/") },
+	MetricStreamOfARN:  func(s string) string { return ofARN(s, "cloudwatch", "metric-stream/") },
+	AlarmMuteRuleOfARN: func(s string) string { return ofARN(s, "cloudwatch", "alarm-mute-rule:") },
+	EventBus:           func(s string) string { return nameOrARN(s, "events", "event-bus/") },
+	EventBusOfARN:      func(s string) string { return ofARN(s, "events", "event-bus/") },
+	EventRuleOfARN: func(s string) string {
+		rule := ofARN(s, "events", "rule/")
+		return rule[strings.LastIndexByte(rule, '/')+1:]
+	},
+	CertificateARN: func(s string) string {
+		if ofARN(s, "acm", "certificate/") == "" {
+			return ""
+		}
+		return s
+	},
+	HostedZone: func(s string) string { return strings.TrimPrefix(s, "/hostedzone/") },
+	RecordName: func(s string) string {
+		if s == "." {
+			return s
+		}
+		s = strings.ToLower(strings.TrimSuffix(s, "."))
+		if after, ok := strings.CutPrefix(s, `\052.`); ok {
+			s = "*." + after
+		}
+		return s
+	},
+	DistributionOfARN: func(s string) string { return ofARN(s, "cloudfront", "distribution/") },
+	RealtimeLogConfig: func(s string) string { return nameOrARN(s, "cloudfront", "realtime-log-config/") },
+	ScalingPolicy: func(s string) string {
+		if !isARN(s) {
+			return s
+		}
+		_, name, _ := strings.Cut(ofARN(s, "autoscaling", "scalingPolicy:"), ":policyName/")
+		return name
+	},
+	ScalingPolicyGroupOfARN: func(s string) string {
+		rest := ofARN(s, "autoscaling", "scalingPolicy:")
+		_, rest, _ = strings.Cut(rest, ":autoScalingGroupName/")
+		group, _, _ := strings.Cut(rest, ":policyName/")
+		return group
+	},
+	RDSName: func(s string) string {
+		if isARN(s) {
+			p := strings.SplitN(s, ":", 7)
+			if len(p) != 7 || p[2] != "rds" {
+				return ""
+			}
+			s = p[6]
+		}
+		return strings.ToLower(s)
+	},
+	RDSInstanceOfARN:       func(s string) string { return strings.ToLower(ofARN(s, "rds", "db:")) },
+	RDSClusterOfARN:        func(s string) string { return strings.ToLower(ofARN(s, "rds", "cluster:")) },
+	RDSParameterGroupOfARN: func(s string) string { return strings.ToLower(ofARN(s, "rds", "pg:")) },
+	RDSSubnetGroupOfARN:    func(s string) string { return strings.ToLower(ofARN(s, "rds", "subgrp:")) },
+	RDSTenantDatabaseOfARN: func(s string) string { return ofARN(s, "rds", "tenant-database:") },
+	RDSIntegrationARN: func(s string) string {
+		if ofARN(s, "rds", "integration:") == "" {
+			return ""
+		}
+		return s
+	},
+	LoadBalancerARN:           func(s string) string { return elb(s, "loadbalancer", 3, "", 0) },
+	ListenerARN:               func(s string) string { return elb(s, "listener", 4, "", 0) },
+	ListenerRuleARN:           func(s string) string { return elb(s, "listener-rule", 5, "", 0) },
+	TargetGroupARN:            func(s string) string { return elb(s, "targetgroup", 2, "", 0) },
+	TrustStoreARN:             func(s string) string { return elb(s, "truststore", 2, "", 0) },
+	LoadBalancerOfListenerARN: func(s string) string { return elb(s, "listener", 4, "loadbalancer", 1) },
+	ListenerOfRuleARN:         func(s string) string { return elb(s, "listener-rule", 5, "listener", 1) },
+	LoadBalancerOfRuleARN:     func(s string) string { return elb(s, "listener-rule", 5, "loadbalancer", 2) },
+	RestAPIOfARN:              func(s string) string { return whole(ofARN(s, "apigateway", "/restapis/")) },
+	APIOfARN:                  func(s string) string { return whole(ofARN(s, "apigateway", "/apis/")) },
+	DomainNameAccessAssociationARN: func(s string) string {
+		if ofARN(s, "apigateway", "/domainnameaccessassociations/") == "" {
+			return ""
+		}
+		return s
+	},
+	DaemonARN: func(s string) string {
+		if ofECS(s, "daemon", 2, 0) == "" {
+			return ""
+		}
+		return s
+	},
+	ECSCapacityProvider: func(s string) string {
+		p := strings.Split(nameOrARN(s, "ecs", "capacity-provider/"), "/")
+		return p[len(p)-1]
+	},
 	CIDR: func(s string) string {
 		p, err := netip.ParsePrefix(s)
 		if err != nil {
@@ -199,7 +534,10 @@ func (f Format) read(s string) string {
 	if f == "" {
 		return s
 	}
-	return formats[f](s)
+	if read := formats[f]; read != nil {
+		return read(s)
+	}
+	return "" // a draft's TODO, which a test rejects
 }
 
 // function splits my-function:v1,
@@ -213,6 +551,54 @@ func function(s string) (name, qualifier string) {
 	}
 	name, qualifier, _ = strings.Cut(s, ":")
 	return name, qualifier
+}
+
+// ofEKS is the part at index i of what follows kind/ in an EKS ARN, which must
+// have exactly n parts there, or any number when n is 0.
+func ofEKS(s, kind string, n, i int) string {
+	p := strings.Split(ofARN(s, "eks", kind+"/"), "/")
+	if n > 0 && len(p) != n || i >= len(p) {
+		return ""
+	}
+	return p[i]
+}
+
+// ofECS is the part at index i of what follows kind/ in an ECS ARN, which must
+// have exactly n parts there.
+func ofECS(s, kind string, n, i int) string {
+	p := strings.Split(ofARN(s, "ecs", kind+"/"), "/")
+	if len(p) != n {
+		return ""
+	}
+	return p[i]
+}
+
+// elb reads an Elastic Load Balancing ARN of a kind, whose resource has n
+// parts after kind/. It answers the ARN itself, or with as the kind and the
+// last drop parts left out: the ARN of what has the object.
+func elb(s, kind string, n int, as string, drop int) string {
+	p := strings.Split(ofARN(s, "elasticloadbalancing", kind+"/"), "/")
+	if len(p) != n || slices.Contains(p, "") {
+		return ""
+	}
+	if as == "" {
+		return s
+	}
+	return s[:strings.LastIndex(s, ":"+kind+"/")] + ":" + as + "/" + strings.Join(p[:n-drop], "/")
+}
+
+// whole is an ID that is the whole of what follows its prefix in an ARN, and
+// not a part of something that it has: /restapis/id and not
+// /restapis/id/stages/prod.
+func whole(id string) string {
+	if strings.Contains(id, "/") {
+		return ""
+	}
+	return id
+}
+
+func alphanumeric(s string) bool {
+	return strings.Trim(s, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
 }
 
 func isARN(s string) bool { return strings.HasPrefix(s, "arn:") }
@@ -241,4 +627,73 @@ func nameOrARN(s, service, prefix string) string {
 func upTo(s, separator string) string {
 	s, _, _ = strings.Cut(s, separator)
 	return s
+}
+
+// Queue reads an SQS queue's URL, https://sqs.us-west-2.amazonaws.com/111122223333/q,
+// with the host of any of SQS's endpoints: sqs-fips for FIPS, the dual-stack
+// sqs.us-west-2.api.aws, a VPC endpoint's
+// vpce-0123-abcd.sqs.us-west-2.vpce.amazonaws.com, those of the other
+// partitions, and the older us-west-2.queue.amazonaws.com and
+// queue.amazonaws.com, which is in us-east-1. A slash may end it. Its region
+// and account are where the queue is, which an identity of a queue names in no
+// other way.
+func Queue(url string) (region, account, name string, ok bool) {
+	rest, found := strings.CutPrefix(url, "https://")
+	if !found {
+		if rest, found = strings.CutPrefix(url, "http://"); !found {
+			return "", "", "", false
+		}
+	}
+	p := strings.Split(strings.TrimSuffix(rest, "/"), "/")
+	if len(p) != 3 || len(p[1]) != 12 || !digits(p[1]) || p[2] == "" {
+		return "", "", "", false
+	}
+	var labels []string
+	for _, domain := range sqsDomains {
+		if host, ok := strings.CutSuffix(p[0], "."+domain); ok {
+			labels = strings.Split(host, ".")
+			break
+		}
+	}
+	if slices.Equal(labels, []string{"queue"}) {
+		return "us-east-1", p[1], p[2], true
+	}
+	// The region follows sqs or sqs-fips, or comes before queue.
+	for i, label := range labels {
+		switch {
+		case (label == "sqs" || label == "sqs-fips") && i+1 < len(labels):
+			region = labels[i+1]
+		case label == "queue" && i > 0:
+			region = labels[i-1]
+		}
+		if region != "" {
+			break
+		}
+	}
+	if !isRegion(region) {
+		return "", "", "", false
+	}
+	return region, p[1], p[2], true
+}
+
+// sqsDomains are the domains of SQS's endpoints, as the AWS SDK's tables of
+// partitions have them, dual-stack ones among them.
+var sqsDomains = []string{
+	"amazonaws.com", "amazonaws.com.cn", "api.aws", "api.amazonwebservices.com.cn",
+	"c2s.ic.gov", "sc2s.sgov.gov", "cloud.adc-e.uk", "csp.hci.ic.gov", "amazonaws.eu",
+}
+
+// isRegion reports whether a label has the shape of a region's name:
+// us-west-2, us-gov-west-1, eu-isoe-west-1.
+func isRegion(s string) bool {
+	p := strings.Split(s, "-")
+	if len(p) < 3 || !digits(p[len(p)-1]) {
+		return false
+	}
+	for _, part := range p[:len(p)-1] {
+		if part == "" || strings.Trim(part, "abcdefghijklmnopqrstuvwxyz") != "" {
+			return false
+		}
+	}
+	return true
 }

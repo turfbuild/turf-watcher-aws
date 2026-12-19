@@ -1,5 +1,7 @@
 package service
 
+import "slices"
+
 // Lambda takes a function in several forms (FunctionName), and an identity may
 // hold the one that the configuration has: the provider keeps an alias's
 // function_name as it was written.
@@ -178,6 +180,11 @@ var lambda = Service{
 		"aws_lambdaweb_function_revision":  "Lambda's web functions are not mapped yet",
 		"aws_lambdaweb_resource_policy":    "Lambda's web functions are not mapped yet",
 	},
+	Unnamed: map[string][]Form{
+		"TagResource":   lambdaTagged,
+		"UntagResource": lambdaTagged,
+	},
+
 	NotMapped: map[string][]string{
 		"aws_lambda_function_url has no identity": {"CreateFunctionUrlConfig", "DeleteFunctionUrlConfig", "UpdateFunctionUrlConfig"},
 		"aws_lambda_function_event_invoke_config has no identity": {
@@ -215,3 +222,9 @@ var lambda = Service{
 		},
 	},
 }
+
+// lambdaTagged are the kinds of ARN that the tag calls take and no rule reads.
+var lambdaTagged = slices.Concat(
+	kinds("request.resource", "aws_lambda_code_signing_config has no identity", "code-signing-config:*"),
+	kinds("request.resource", "Lambda's network connectors are not mapped yet", "network-connector:*"),
+)

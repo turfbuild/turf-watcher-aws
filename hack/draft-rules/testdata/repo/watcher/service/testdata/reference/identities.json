@@ -1,0 +1,4 @@
+{
+  "aws_widget_gadget": ["account_id", "name", "region"],
+  "aws_widget_sprocket": ["account_id", "id", "region"]
+}

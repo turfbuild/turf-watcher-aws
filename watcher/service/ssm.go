@@ -143,8 +143,11 @@ var ssm = Service{
 		"aws_ssm_service_setting": {"setting": {{"arn", ServiceSetting}}},
 	},
 
-	Unnamed: map[string]string{
-		"DeleteAssociation": "the older form names a document and an instance, and the identity has the association's ID",
+	Unnamed: map[string][]Form{
+		"DeleteAssociation": {{
+			At:  "request.instanceId",
+			Why: "the older form names a document and an instance, and the identity has the association's ID",
+		}},
 	},
 
 	NotMapped: map[string][]string{

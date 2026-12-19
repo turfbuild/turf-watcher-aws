@@ -213,6 +213,11 @@ var logs = Service{
 		"aws_cloudwatch_log_transformer":            {"log_group_name": {{"log_group_arn", LogGroup}}},
 	},
 
+	Unnamed: map[string][]Form{
+		"AssociateKmsKey":    queryResults,
+		"DisassociateKmsKey": queryResults,
+	},
+
 	NotMapped: map[string][]string{
 		"no resource type manages it": {
 			"CreateLogDelivery", "CreateLookupTable", "CreateScheduledQuery",
@@ -234,3 +239,8 @@ var logs = Service{
 		},
 	},
 }
+
+// queryResults is the target of a key for the results of Logs Insights
+// queries, arn:aws:logs:us-west-2:111122223333:query-result:*.
+var queryResults = kinds("request.resourceIdentifier",
+	"a key for the results of Logs Insights queries is the account's, and no resource type manages it", "query-result:*")

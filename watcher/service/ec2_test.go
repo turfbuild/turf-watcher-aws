@@ -67,6 +67,9 @@ func TestEC2Model(t *testing.T) {
 		return lines(append(more, "default_security_group id="+id, "security_group id="+id)...)
 	}
 	testModelled(t, ec2, []modelled{
+		// What EC2 records when an attachment of a network interface completes,
+		// as for those that ELB and EKS attach.
+		{"NetworkInterfaceAttachmentCompleted", "", "", "ignored"},
 		// The older form.
 		{"StopInstances", `{"instancesSet":{"items":[{"instanceId":"i-1"},{"instanceId":"i-2"}]},"force":false}`, "", lines("instance id=i-1", "instance id=i-2")},
 		{"ModifyInstanceAttribute", `{"instanceId":"i-1","instanceType":{"value":"t3.large"}}`, "", "instance id=i-1"},
@@ -77,7 +80,7 @@ func TestEC2Model(t *testing.T) {
 		{"AllocateAddress", `{"domain":"vpc"}`, `{"allocationId":"eipalloc-1"}`, "eip id=eipalloc-1"},
 		{"AssociateAddress", `{"allocationId":"eipalloc-1","instanceId":"i-1"}`, `{"associationId":"eipassoc-1"}`, lines("eip id=eipalloc-1", "instance id=i-1")},
 		{"AssociateAddress", `{"allocationId":"eipalloc-1","networkInterfaceId":"eni-1"}`, `{"associationId":"eipassoc-1"}`, "eip id=eipalloc-1"},
-		{"DisassociateAddress", `{"associationId":"eipassoc-1"}`, "", "ignored"},
+		{"DisassociateAddress", `{"associationId":"eipassoc-1"}`, "", "not_mapped"},
 		{"CreateNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":100,"egress":false,"aclProtocol":"6"}`, "", lines("network_acl id=acl-1", "network_acl_rule egress=false network_acl_id=acl-1 rule_number=100")},
 		{"DeleteNetworkAclEntry", `{"networkAclId":"acl-1","ruleNumber":100,"egress":true}`, "", lines("network_acl id=acl-1", "network_acl_rule egress=true network_acl_id=acl-1 rule_number=100")},
 		{"DeleteNetworkAcl", `{"networkAclId":"acl-1"}`, "", lines("network_acl id=acl-1", "+network_acl_rule network_acl_id=acl-1")},

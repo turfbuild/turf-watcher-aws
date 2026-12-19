@@ -52,7 +52,7 @@ func TestS3Model(t *testing.T) {
 		{"PutPublicAccessBlock", `{"bucketName":"b"}`, "", "s3_bucket_public_access_block bucket=b"},
 		{"PutAccelerateConfiguration", `{"bucketName":"b"}`, "", "s3_bucket bucket=b"},
 		{"TagResource", `{"resourceArn":"arn:aws:s3:::b"}`, "", "s3_bucket bucket=b"},
-		{"TagResource", `{"resourceArn":"arn:aws:s3:us-west-2:111122223333:storage-lens-group/g"}`, "", ""},
-		{"PutBucketAbac", `{"bucketName":"b"}`, "", "ignored"},
+		{"TagResource", `{"resourceArn":"arn:aws:s3:us-west-2:111122223333:storage-lens-group/g"}`, "", "unnamed"},
+		{"PutBucketAbac", `{"bucketName":"b"}`, "", "not_mapped"},
 	})
 }
