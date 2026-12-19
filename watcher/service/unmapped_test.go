@@ -128,9 +128,8 @@ var unmapped = map[string][]string{
 		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
 		"aws_efs_mount_target", "aws_efs_replication_configuration",
 	},
-	"eventbridgev2": {"aws_eventbridgev2_event_bus"},
-	"firehose":      {"aws_kinesis_firehose_delivery_stream"},
-	"fis":           {"aws_fis_safety_lever_state"},
+	"firehose": {"aws_kinesis_firehose_delivery_stream"},
+	"fis":      {"aws_fis_safety_lever_state"},
 	"globalaccelerator": {
 		"aws_globalaccelerator_accelerator", "aws_globalaccelerator_cross_account_attachment",
 		"aws_globalaccelerator_custom_routing_accelerator", "aws_globalaccelerator_custom_routing_endpoint_group",
@@ -299,21 +298,135 @@ var packages = map[string]string{
 	"elb":                  "elasticloadbalancing.amazonaws.com",
 	"elbv2":                "elasticloadbalancing.amazonaws.com",
 	"events":               "events.amazonaws.com",
-	"iam":                  "iam.amazonaws.com",
-	"kms":                  "kms.amazonaws.com",
-	"lambda":               "lambda.amazonaws.com",
-	"logs":                 "logs.amazonaws.com",
-	"rds":                  "rds.amazonaws.com",
-	"route53":              "route53.amazonaws.com",
-	"s3":                   "s3.amazonaws.com",
-	"s3control":            "s3.amazonaws.com",
-	"secretsmanager":       "secretsmanager.amazonaws.com",
-	"sns":                  "sns.amazonaws.com",
-	"sqs":                  "sqs.amazonaws.com",
-	"ssm":                  "ssm.amazonaws.com",
+	// EventBridge's second API: its model names no event source, and its
+	// signing name is events. See events' Without.
+	"eventbridgev2":  "events.amazonaws.com",
+	"iam":            "iam.amazonaws.com",
+	"kms":            "kms.amazonaws.com",
+	"lambda":         "lambda.amazonaws.com",
+	"logs":           "logs.amazonaws.com",
+	"rds":            "rds.amazonaws.com",
+	"route53":        "route53.amazonaws.com",
+	"s3":             "s3.amazonaws.com",
+	"s3control":      "s3.amazonaws.com",
+	"secretsmanager": "secretsmanager.amazonaws.com",
+	"sns":            "sns.amazonaws.com",
+	"sqs":            "sqs.amazonaws.com",
+	"ssm":            "ssm.amazonaws.com",
 }
 
-// A type of a mapped service is not left in unmapped.
+// unmappedSources are the event sources of the packages in unmapped, from the
+// API's model: the CloudTrail event source that it names, or else its signing
+// name, which is what the event sources of other models follow.
+var unmappedSources = map[string]string{
+	"accountaccess":           "account-access.amazonaws.com", // signing name
+	"acmpca":                  "acm-pca.amazonaws.com",
+	"agentregistry":           "agent-registry.amazonaws.com",
+	"amp":                     "aps.amazonaws.com",
+	"appautoscaling":          "applicationautoscaling.amazonaws.com",
+	"appfabric":               "appfabric.amazonaws.com", // signing name
+	"appflow":                 "appflow.amazonaws.com",
+	"apprunner":               "apprunner.amazonaws.com",
+	"arcregionswitch":         "arc-region-switch.amazonaws.com", // signing name
+	"arczonalshift":           "arc-zonal-shift.amazonaws.com",   // signing name
+	"auditmanager":            "auditmanager.amazonaws.com",
+	"backup":                  "backup.amazonaws.com",
+	"batch":                   "batch.amazonaws.com",
+	"bcmdataexports":          "bcm-data-exports.amazonaws.com",
+	"bedrock":                 "bedrock.amazonaws.com", // signing name
+	"bedrockagentcore":        "bedrock-agentcore.amazonaws.com",
+	"bedrockdataautomation":   "bedrock.amazonaws.com",
+	"ce":                      "costexplorer.amazonaws.com",
+	"chimesdkmediapipelines":  "chimesdkmediapipelines.amazonaws.com",
+	"cleanrooms":              "cleanrooms.amazonaws.com",
+	"cloudfrontkeyvaluestore": "cloudfront-keyvaluestore.amazonaws.com", // signing name
+	"cloudtrail":              "cloudtrail.amazonaws.com",
+	"cloudwatchomni":          "cloudwatch.amazonaws.com", // signing name
+	"codeartifact":            "codeartifact.amazonaws.com",
+	"codebuild":               "codebuild.amazonaws.com",
+	"codeconnections":         "codeconnections.amazonaws.com",
+	"codegurureviewer":        "codeguru-reviewer.amazonaws.com",
+	"codepipeline":            "codepipeline.amazonaws.com",
+	"codestarconnections":     "codestarconnections.amazonaws.com",
+	"codestarnotifications":   "codestarnotifications.amazonaws.com",
+	"cognitoidp":              "cognito-idp.amazonaws.com",
+	"comprehend":              "comprehend.amazonaws.com",
+	"configservice":           "configservice.amazonaws.com",
+	"connect":                 "connect.amazonaws.com",
+	"continuum":               "continuum.amazonaws.com",
+	"datasync":                "datasync.amazonaws.com",
+	"datazone":                "datazone.amazonaws.com",
+	"detective":               "detective.amazonaws.com",
+	"devicefarm":              "devicefarm.amazonaws.com",
+	"devopsagent":             "aidevops.amazonaws.com",
+	"devopsguru":              "devopsguru.amazonaws.com",
+	"directconnect":           "directconnect.amazonaws.com",
+	"directoryservicedata":    "ds.amazonaws.com",
+	"dms":                     "dms.amazonaws.com",
+	"docdbelastic":            "docdb-elastic.amazonaws.com",
+	"ds":                      "ds.amazonaws.com",
+	"dsql":                    "dsql.amazonaws.com",
+	"efs":                     "elasticfilesystem.amazonaws.com",
+	"firehose":                "firehose.amazonaws.com",
+	"fis":                     "fis.amazonaws.com",
+	"globalaccelerator":       "globalaccelerator.amazonaws.com",
+	"glue":                    "glue.amazonaws.com",
+	"identitystore":           "identitystore.amazonaws.com",
+	"imagebuilder":            "imagebuilder.amazonaws.com",
+	"inspector":               "inspector.amazonaws.com",
+	"inspector2":              "inspector2.amazonaws.com",
+	"invoicing":               "invoicing.amazonaws.com",
+	"iot":                     "iot.amazonaws.com",
+	"ivs":                     "ivs.amazonaws.com",
+	"ivschat":                 "ivschat.amazonaws.com",
+	"kafka":                   "kafka.amazonaws.com",
+	"kinesis":                 "kinesis.amazonaws.com",
+	"lakeformation":           "lakeformation.amazonaws.com",
+	"macie2":                  "macie2.amazonaws.com",
+	"mailmanager":             "ses.amazonaws.com", // signing name
+	"medialive":               "medialive.amazonaws.com",
+	"neptunegraph":            "neptune-graph.amazonaws.com",
+	"networkfirewall":         "networkfirewall.amazonaws.com",
+	"networkmanager":          "networkmanager.amazonaws.com",
+	"networksecuritymanager":  "network-security-manager.amazonaws.com",
+	"observabilityadmin":      "observabilityadmin.amazonaws.com", // signing name
+	"odb":                     "odb.amazonaws.com",                // signing name
+	"opensearchserverless":    "aoss.amazonaws.com",               // signing name
+	"organizations":           "organizations.amazonaws.com",
+	"osis":                    "osis.amazonaws.com",
+	"outposts":                "outposts.amazonaws.com",
+	"paymentcryptography":     "payment-cryptography.amazonaws.com", // signing name
+	"pinpointsmsvoicev2":      "sms-voice.amazonaws.com",            // signing name
+	"pricingplanmanager":      "pricingplanmanager.amazonaws.com",
+	"quicksight":              "quicksight.amazonaws.com",
+	"ram":                     "ram.amazonaws.com",
+	"redshift":                "redshift.amazonaws.com",
+	"rekognition":             "rekognition.amazonaws.com",
+	"resiliencehubv2":         "resiliencehub.amazonaws.com",
+	"resourceexplorer2":       "resource-explorer-2.amazonaws.com", // signing name
+	"route53resolver":         "route53resolver.amazonaws.com",
+	"s3files":                 "s3files.amazonaws.com", // signing name
+	"s3tables":                "s3tables.amazonaws.com",
+	"s3vectors":               "s3vectors.amazonaws.com", // signing name
+	"sagemaker":               "sagemaker.amazonaws.com",
+	"scheduler":               "scheduler.amazonaws.com", // signing name
+	"securityhub":             "securityhub.amazonaws.com",
+	"securitylake":            "securitylake.amazonaws.com",
+	"servicequotas":           "servicequotas.amazonaws.com",
+	"sfn":                     "states.amazonaws.com",
+	"shield":                  "shield.amazonaws.com",
+	"ssmcontacts":             "ssmcontacts.amazonaws.com",
+	"ssoadmin":                "sso.amazonaws.com",
+	"timestreaminfluxdb":      "timestream-influxdb.amazonaws.com", // signing name
+	"uxc":                     "uxc.amazonaws.com",                 // signing name
+	"wafv2":                   "wafv2.amazonaws.com",
+	"workmail":                "workmail.amazonaws.com",
+	"workspaces":              "workspaces.amazonaws.com",
+	"xray":                    "xray.amazonaws.com",
+}
+
+// A type of a mapped service is not left in unmapped, and the event source of
+// each package in it is known.
 func TestUnmappedNamesNoMappedService(t *testing.T) {
 	mapped := map[string]bool{}
 	for _, s := range All() {
@@ -322,14 +435,26 @@ func TestUnmappedNamesNoMappedService(t *testing.T) {
 			t.Errorf("%s: no provider package names it in packages", s.Source)
 		}
 	}
-	for _, source := range packages {
+	for name, source := range packages {
 		if !mapped[source] {
-			t.Errorf("packages has %s, which is not mapped", source)
+			t.Errorf("packages has %s, whose %s is not mapped", name, source)
 		}
 	}
 	for name, types := range unmapped {
-		if mapped[packages[name]] {
-			t.Errorf("unmapped has %s, a package of %s, which is mapped: give %v a rule or a reason in Without", name, packages[name], types)
+		source, ok := unmappedSources[name]
+		switch {
+		case !ok:
+			t.Errorf("unmapped has %s, whose event source unmappedSources does not give", name)
+		case mapped[source]:
+			t.Errorf("unmapped has %s, whose %s is mapped: give %v a rule or a reason in Without", name, source, types)
+		}
+		if _, ok := packages[name]; ok {
+			t.Errorf("unmapped has %s, a package of a mapped service", name)
+		}
+	}
+	for name := range unmappedSources {
+		if _, ok := unmapped[name]; !ok {
+			t.Errorf("unmappedSources has %s, which is not in unmapped", name)
 		}
 	}
 }

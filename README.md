@@ -180,7 +180,7 @@ Not covered:
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet. Of the 594 types with an identity, 204 have rules
-  and 15 more a stated reason for having none; the others are listed by service in
+  and 16 more a stated reason for having none; the others are listed by service in
   [`unmapped_test.go`](watcher/service/unmapped_test.go).
 - **Changes that AWS makes without a call**, such as an automatic version upgrade, unless
   CloudTrail records one.

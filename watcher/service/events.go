@@ -107,6 +107,10 @@ var events = Service{
 		},
 	},
 
+	Without: map[string]string{
+		"aws_eventbridgev2_event_bus": "EventBridge's second API is not mapped yet: its model names no event source, its signing name is " +
+			"events, and some of its calls have the names of this API's",
+	},
 	NotMapped: map[string][]string{
 		"no resource type manages a partner's event source": {
 			"ActivateEventSource", "CreatePartnerEventSource", "DeactivateEventSource", "DeletePartnerEventSource",
