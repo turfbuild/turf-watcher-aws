@@ -5,6 +5,90 @@ import (
 	"testing"
 )
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestElasticLoadBalancingEvents(t *testing.T) {
+	testEvents(t, elasticloadbalancing, map[string]string{
+		"AddTags": lines(
+			"alb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"AddTags failed": lines(
+			"alb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"alb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"alb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"alb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"lb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+		),
+		"ConfigureHealthCheck": "elb name=example-clb",
+		"CreateListener": lines(
+			"alb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"CreateLoadBalancer": lines(
+			"alb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"CreateLoadBalancerListeners": "elb name=example-clb",
+		"CreateRule": lines(
+			"alb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"CreateTargetGroup": lines(
+			"alb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"lb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+		),
+		"DeleteListener": lines(
+			"+alb_listener_rule listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2",
+			"+lb_listener_rule listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2",
+			"alb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"DeleteLoadBalancer": lines(
+			"+alb_listener load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"+alb_listener_rule load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"+lb_listener load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"+lb_listener_rule load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"alb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"DeleteRule": lines(
+			"alb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"DeleteTargetGroup": lines(
+			"+alb_target_group_attachment target_group_arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"+lb_target_group_attachment target_group_arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"alb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"lb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+		),
+		"EnableAvailabilityZonesForLoadBalancer": "elb name=example-clb",
+		"ModifyListener": lines(
+			"alb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"ModifyLoadBalancerAttributes": lines(
+			"alb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"ModifyRule": lines(
+			"alb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+			"lb_listener_rule arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener-rule/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2/0aaaaaaaaaaaaaa4 listener=arn:aws:elasticloadbalancing:us-west-2:111122223333:listener/app/example-alb/0aaaaaaaaaaaaaa1/0aaaaaaaaaaaaaa2 load_balancer=arn:aws:elasticloadbalancing:us-west-2:111122223333:loadbalancer/app/example-alb/0aaaaaaaaaaaaaa1",
+		),
+		"ModifyTargetGroupAttributes": lines(
+			"alb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"lb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+		),
+		"RemoveTags": lines(
+			"alb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+			"lb_target_group arn=arn:aws:elasticloadbalancing:us-west-2:111122223333:targetgroup/example-tg/0aaaaaaaaaaaaaa3",
+		),
+	})
+}
+
 func TestElasticLoadBalancingModel(t *testing.T) {
 	const (
 		arn      = "arn:aws:elasticloadbalancing:us-west-2:111122223333:"

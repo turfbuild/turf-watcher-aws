@@ -24,11 +24,13 @@ var elasticloadbalancing = Service{
 					"EnableAvailabilityZonesForLoadBalancer", "ModifyLoadBalancerAttributes", "RegisterInstancesWithLoadBalancer",
 					"SetLoadBalancerListenerSSLCertificate",
 				},
+				Seen: []string{"ConfigureHealthCheck", "CreateLoadBalancer", "CreateLoadBalancerListeners", "DeleteLoadBalancer", "EnableAvailabilityZonesForLoadBalancer", "ModifyLoadBalancerAttributes"},
 			},
 			{
 				Type:     "aws_elb",
 				Identity: Fields{"name": {{"request.loadBalancerNames[]", ""}}},
 				Calls:    []string{"AddTags", "RemoveTags"},
+				Seen:     []string{"AddTags", "RemoveTags"},
 			},
 			{
 				Type:     "aws_lb_trust_store",
@@ -44,6 +46,7 @@ var elasticloadbalancing = Service{
 				Type:     "aws_lb_trust_store",
 				Identity: Fields{"arn": {{"request.resourceArns[]", TrustStoreARN}}},
 				Calls:    []string{"AddTags", "RemoveTags"},
+				Seen:     []string{"AddTags", "RemoveTags"},
 			},
 		},
 		loadBalancer("aws_lb"), loadBalancer("aws_alb"),
@@ -86,6 +89,7 @@ func loadBalancer(typ string) []Rule {
 			Type:     typ,
 			Identity: Fields{"arn": {{"response.loadBalancers[].loadBalancerArn", ""}}},
 			Calls:    []string{"CreateLoadBalancer"},
+			Seen:     []string{"CreateLoadBalancer"},
 		},
 		{
 			Type:     typ,
@@ -94,11 +98,13 @@ func loadBalancer(typ string) []Rule {
 				"DeleteLoadBalancer", "ModifyCapacityReservation", "ModifyIpPools", "ModifyLoadBalancerAttributes",
 				"SetIpAddressType", "SetSecurityGroups", "SetSubnets",
 			},
+			Seen: []string{"DeleteLoadBalancer", "ModifyLoadBalancerAttributes"},
 		},
 		{
 			Type:     typ,
 			Identity: Fields{"arn": {{"request.resourceArns[]", LoadBalancerARN}}},
 			Calls:    []string{"AddTags", "RemoveTags"},
+			Seen:     []string{"AddTags", "RemoveTags"},
 		},
 	}
 }
@@ -117,6 +123,7 @@ func listener(typ string) []Rule {
 				"load_balancer": {{"response.listeners[].listenerArn", LoadBalancerOfListenerARN}},
 			},
 			Calls: []string{"CreateListener"},
+			Seen:  []string{"CreateListener"},
 		},
 		{
 			Type: typ,
@@ -125,6 +132,7 @@ func listener(typ string) []Rule {
 				"load_balancer": {{"request.listenerArn", LoadBalancerOfListenerARN}},
 			},
 			Calls: []string{"DeleteListener", "ModifyListener", "ModifyListenerAttributes"},
+			Seen:  []string{"DeleteListener", "ModifyListener"},
 		},
 		{
 			Type: typ,
@@ -133,11 +141,13 @@ func listener(typ string) []Rule {
 				"load_balancer": {{"request.resourceArns[]", LoadBalancerOfListenerARN}},
 			},
 			Calls: []string{"AddTags", "RemoveTags"},
+			Seen:  []string{"AddTags", "RemoveTags"},
 		},
 		{
 			Type:     typ,
 			Identity: Fields{"load_balancer": {{"request.loadBalancerArn", ""}}},
 			GoesWith: []string{"DeleteLoadBalancer"},
+			Seen:     []string{"DeleteLoadBalancer"},
 		},
 	}
 }
@@ -149,7 +159,7 @@ var listenerRuleIdentity = Fields{
 }
 
 func listenerRule(typ string) []Rule {
-	byARN := func(path string, calls ...string) Rule {
+	byARN := func(path string, calls, seen []string) Rule {
 		return Rule{
 			Type: typ,
 			Identity: Fields{
@@ -158,22 +168,25 @@ func listenerRule(typ string) []Rule {
 				"load_balancer": {{path, LoadBalancerOfRuleARN}},
 			},
 			Calls: calls,
+			Seen:  seen,
 		}
 	}
 	return []Rule{
-		byARN("response.rules[].ruleArn", "CreateRule"),
-		byARN("request.ruleArn", "DeleteRule", "ModifyRule"),
-		byARN("request.rulePriorities[].ruleArn", "SetRulePriorities"),
-		byARN("request.resourceArns[]", "AddTags", "RemoveTags"),
+		byARN("response.rules[].ruleArn", []string{"CreateRule"}, []string{"CreateRule"}),
+		byARN("request.ruleArn", []string{"DeleteRule", "ModifyRule"}, []string{"DeleteRule", "ModifyRule"}),
+		byARN("request.rulePriorities[].ruleArn", []string{"SetRulePriorities"}, nil),
+		byARN("request.resourceArns[]", []string{"AddTags", "RemoveTags"}, []string{"AddTags", "RemoveTags"}),
 		{
 			Type:     typ,
 			Identity: Fields{"listener": {{"request.listenerArn", ""}}},
 			GoesWith: []string{"DeleteListener"},
+			Seen:     []string{"DeleteListener"},
 		},
 		{
 			Type:     typ,
 			Identity: Fields{"load_balancer": {{"request.loadBalancerArn", ""}}},
 			GoesWith: []string{"DeleteLoadBalancer"},
+			Seen:     []string{"DeleteLoadBalancer"},
 		},
 	}
 }
@@ -184,16 +197,19 @@ func targetGroup(typ string) []Rule {
 			Type:     typ,
 			Identity: Fields{"arn": {{"response.targetGroups[].targetGroupArn", ""}}},
 			Calls:    []string{"CreateTargetGroup"},
+			Seen:     []string{"CreateTargetGroup"},
 		},
 		{
 			Type:     typ,
 			Identity: Fields{"arn": {{"request.targetGroupArn", ""}}},
 			Calls:    []string{"DeleteTargetGroup", "ModifyTargetGroup", "ModifyTargetGroupAttributes"},
+			Seen:     []string{"DeleteTargetGroup", "ModifyTargetGroupAttributes"},
 		},
 		{
 			Type:     typ,
 			Identity: Fields{"arn": {{"request.resourceArns[]", TargetGroupARN}}},
 			Calls:    []string{"AddTags", "RemoveTags"},
+			Seen:     []string{"AddTags", "RemoveTags"},
 		},
 	}
 }
@@ -216,6 +232,7 @@ func targetGroupAttachment(typ string) []Rule {
 			Type:     typ,
 			Identity: Fields{"target_group_arn": {{"request.targetGroupArn", ""}}},
 			GoesWith: []string{"DeleteTargetGroup"},
+			Seen:     []string{"DeleteTargetGroup"},
 		},
 	}
 }
