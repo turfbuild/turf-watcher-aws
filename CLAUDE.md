@@ -59,14 +59,13 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    attributes have several spellings, or are not what calls name (a secret's ARN with its suffix, a
    queue's URL), is read through `Service.Identities` with the same formats as the rules.
    A call that in one of its forms names nothing a rule can read (an ARN of a kind that no rule
-   reads, say) goes into `Unnamed` with the reason,
-   so that the log asks nobody to report it. If a covered type is missed that way, the README's list
-   of changes through something else says so.
+   reads, say) goes into `Unnamed` with the reason, so that the log asks nobody to report it. If a
+   covered type is missed that way, the README's list of changes through something else says so.
 4. A new service also goes into `All`, gets its copy of AWS's list of calls with
    `hack/service-reference.sh <event source>` (teach `prefix` there an IAM prefix that differs from
-   it), comes out of `unmapped_test.go`, and needs a list of every call that writes: in a rule, in
-   `NotMapped` or in `Ignored`, with a reason. The tests hold you to it. `hack/draft-rules` drafts
-   the file; its `CALIBRATION.md` says what to check by hand.
+   it), comes out of `unmapped_test.go` and into its `packages`, and needs a list of every call that
+   writes: in a rule, in `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.
+   `hack/draft-rules` drafts the file; its `CALIBRATION.md` says what to check by hand.
 5. Scrub events before they go into testdata: account 111122223333, addresses from 192.0.2.0/24, no
    keys, no names of people or projects.
 

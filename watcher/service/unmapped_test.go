@@ -1,5 +1,11 @@
 package service
 
+import (
+	"maps"
+	"slices"
+	"testing"
+)
+
 // unmapped are the types with an identity whose AWS service has no rules yet,
 // by the provider's name for the service. They are uncovered, as any type with
 // no rule is. A type that the provider adds is in none of these lists, and
@@ -271,4 +277,59 @@ var unmapped = map[string][]string{
 		"aws_xray_encryption_config", "aws_xray_group", "aws_xray_indexing_rule", "aws_xray_resource_policy",
 		"aws_xray_sampling_rule", "aws_xray_trace_segment_destination",
 	},
+}
+
+// packages are the provider's names for the services in All, with their event
+// sources. A service that is mapped is here, and none of its packages is in
+// unmapped, so that a type that the provider adds to it needs a rule or a
+// reason in Without.
+var packages = map[string]string{
+	"acm":                  "acm.amazonaws.com",
+	"apigateway":           "apigateway.amazonaws.com",
+	"apigatewayv2":         "apigateway.amazonaws.com",
+	"autoscaling":          "autoscaling.amazonaws.com",
+	"cloudfront":           "cloudfront.amazonaws.com",
+	"cloudwatch":           "monitoring.amazonaws.com",
+	"dynamodb":             "dynamodb.amazonaws.com",
+	"ec2":                  "ec2.amazonaws.com",
+	"ecr":                  "ecr.amazonaws.com",
+	"ecs":                  "ecs.amazonaws.com",
+	"eks":                  "eks.amazonaws.com",
+	"elasticloadbalancing": "elasticloadbalancing.amazonaws.com",
+	"elb":                  "elasticloadbalancing.amazonaws.com",
+	"elbv2":                "elasticloadbalancing.amazonaws.com",
+	"events":               "events.amazonaws.com",
+	"iam":                  "iam.amazonaws.com",
+	"kms":                  "kms.amazonaws.com",
+	"lambda":               "lambda.amazonaws.com",
+	"logs":                 "logs.amazonaws.com",
+	"rds":                  "rds.amazonaws.com",
+	"route53":              "route53.amazonaws.com",
+	"s3":                   "s3.amazonaws.com",
+	"s3control":            "s3.amazonaws.com",
+	"secretsmanager":       "secretsmanager.amazonaws.com",
+	"sns":                  "sns.amazonaws.com",
+	"sqs":                  "sqs.amazonaws.com",
+	"ssm":                  "ssm.amazonaws.com",
+}
+
+// A type of a mapped service is not left in unmapped.
+func TestUnmappedNamesNoMappedService(t *testing.T) {
+	mapped := map[string]bool{}
+	for _, s := range All() {
+		mapped[s.Source] = true
+		if !slices.Contains(slices.Collect(maps.Values(packages)), s.Source) {
+			t.Errorf("%s: no provider package names it in packages", s.Source)
+		}
+	}
+	for _, source := range packages {
+		if !mapped[source] {
+			t.Errorf("packages has %s, which is not mapped", source)
+		}
+	}
+	for name, types := range unmapped {
+		if mapped[packages[name]] {
+			t.Errorf("unmapped has %s, a package of %s, which is mapped: give %v a rule or a reason in Without", name, packages[name], types)
+		}
+	}
 }
