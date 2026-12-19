@@ -138,6 +138,7 @@ the engine's sweep keeps reading it.
 | EKS | `aws_eks_access_entry`, `aws_eks_access_policy_association`, `aws_eks_addon`, `aws_eks_capability`, `aws_eks_cluster`, `aws_eks_fargate_profile`, `aws_eks_identity_provider_config`, `aws_eks_node_group`, `aws_eks_pod_identity_association` |
 | ECS | `aws_ecs_capacity_provider`, `aws_ecs_cluster`, `aws_ecs_daemon`, `aws_ecs_daemon_task_definition`, `aws_ecs_service`, `aws_ecs_task_definition` |
 | DynamoDB | `aws_dynamodb_global_secondary_index`, `aws_dynamodb_resource_policy`, `aws_dynamodb_table`, `aws_dynamodb_table_export` |
+| SNS | `aws_sns_topic`, `aws_sns_topic_data_protection_policy`, `aws_sns_topic_policy`, `aws_sns_topic_subscription` |
 
 Not covered:
 

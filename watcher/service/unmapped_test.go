@@ -289,10 +289,7 @@ var unmapped = map[string][]string{
 	"servicequotas": {"aws_servicequotas_auto_management"},
 	"sfn":           {"aws_sfn_activity", "aws_sfn_alias", "aws_sfn_state_machine"},
 	"shield":        {"aws_shield_application_layer_automatic_response"},
-	"sns": {
-		"aws_sns_topic", "aws_sns_topic_data_protection_policy", "aws_sns_topic_policy", "aws_sns_topic_subscription",
-	},
-	"ssmcontacts": {"aws_ssmcontacts_contact", "aws_ssmcontacts_contact_channel", "aws_ssmcontacts_rotation"},
+	"ssmcontacts":   {"aws_ssmcontacts_contact", "aws_ssmcontacts_contact_channel", "aws_ssmcontacts_rotation"},
 	"ssoadmin": {
 		"aws_ssoadmin_account_assignment", "aws_ssoadmin_application", "aws_ssoadmin_application_assignment_configuration",
 		"aws_ssoadmin_customer_managed_policy_attachments_exclusive", "aws_ssoadmin_managed_policy_attachment",

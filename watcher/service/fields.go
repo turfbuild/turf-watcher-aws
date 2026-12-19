@@ -179,6 +179,9 @@ const (
 	// the table's name, or name/stream/label.
 	DynamoDBTable    Format = "DynamoDBTable"
 	DynamoDBResource Format = "DynamoDBResource"
+	// SubscriptionTopic is the ARN of the topic in an SNS subscription's ARN,
+	// which is the topic's with an ID after it.
+	SubscriptionTopic Format = "SubscriptionTopic"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -289,6 +292,12 @@ var formats = map[Format]func(string) string{
 		return ""
 	},
 	DynamoDBResource: func(s string) string { return nameOrARN(s, "dynamodb", "table/") },
+	SubscriptionTopic: func(s string) string {
+		if p := strings.Split(s, ":"); len(p) == 7 && p[0] == "arn" && p[2] == "sns" && p[6] != "" {
+			return strings.Join(p[:6], ":")
+		}
+		return ""
+	},
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""
