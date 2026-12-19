@@ -188,6 +188,13 @@ const (
 	InsightRuleOfARN   Format = "InsightRuleOfARN"
 	MetricStreamOfARN  Format = "MetricStreamOfARN"
 	AlarmMuteRuleOfARN Format = "AlarmMuteRuleOfARN"
+	// EventBus is an EventBridge bus's name, from the name or the ARN.
+	// EventBusOfARN is the name in a bus's ARN alone.
+	EventBus      Format = "EventBus"
+	EventBusOfARN Format = "EventBusOfARN"
+	// EventRuleOfARN is a rule's name in its ARN, rule/name on the default bus
+	// and rule/bus/name on another.
+	EventRuleOfARN Format = "EventRuleOfARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -308,6 +315,12 @@ var formats = map[Format]func(string) string{
 	InsightRuleOfARN:   func(s string) string { return ofARN(s, "cloudwatch", "insight-rule/") },
 	MetricStreamOfARN:  func(s string) string { return ofARN(s, "cloudwatch", "metric-stream/") },
 	AlarmMuteRuleOfARN: func(s string) string { return ofARN(s, "cloudwatch", "alarm-mute-rule:") },
+	EventBus:           func(s string) string { return nameOrARN(s, "events", "event-bus/") },
+	EventBusOfARN:      func(s string) string { return ofARN(s, "events", "event-bus/") },
+	EventRuleOfARN: func(s string) string {
+		rule := ofARN(s, "events", "rule/")
+		return rule[strings.LastIndexByte(rule, '/')+1:]
+	},
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""

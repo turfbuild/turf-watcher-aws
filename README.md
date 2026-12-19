@@ -140,6 +140,7 @@ the engine's sweep keeps reading it.
 | DynamoDB | `aws_dynamodb_global_secondary_index`, `aws_dynamodb_resource_policy`, `aws_dynamodb_table`, `aws_dynamodb_table_export` |
 | SNS | `aws_sns_topic`, `aws_sns_topic_data_protection_policy`, `aws_sns_topic_policy`, `aws_sns_topic_subscription` |
 | CloudWatch | `aws_cloudwatch_alarm_mute_rule`, `aws_cloudwatch_composite_alarm`, `aws_cloudwatch_contributor_insight_rule`, `aws_cloudwatch_contributor_managed_insight_rule`, `aws_cloudwatch_dashboard`, `aws_cloudwatch_metric_alarm`, `aws_cloudwatch_metric_stream`, `aws_cloudwatch_otel_enrichment`, `aws_cloudwatch_resource_metrics_configuration` |
+| EventBridge | `aws_cloudwatch_event_api_destination`, `aws_cloudwatch_event_archive`, `aws_cloudwatch_event_bus`, `aws_cloudwatch_event_bus_policy`, `aws_cloudwatch_event_connection`, `aws_cloudwatch_event_endpoint`, `aws_cloudwatch_event_permission`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` |
 
 Not covered:
 

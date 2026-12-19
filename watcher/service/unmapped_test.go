@@ -143,13 +143,8 @@ var unmapped = map[string][]string{
 		"aws_lb_trust_store",
 	},
 	"eventbridgev2": {"aws_eventbridgev2_event_bus"},
-	"events": {
-		"aws_cloudwatch_event_api_destination", "aws_cloudwatch_event_archive", "aws_cloudwatch_event_bus",
-		"aws_cloudwatch_event_bus_policy", "aws_cloudwatch_event_connection", "aws_cloudwatch_event_endpoint",
-		"aws_cloudwatch_event_permission", "aws_cloudwatch_event_rule", "aws_cloudwatch_event_target",
-	},
-	"firehose": {"aws_kinesis_firehose_delivery_stream"},
-	"fis":      {"aws_fis_safety_lever_state"},
+	"firehose":      {"aws_kinesis_firehose_delivery_stream"},
+	"fis":           {"aws_fis_safety_lever_state"},
 	"globalaccelerator": {
 		"aws_globalaccelerator_accelerator", "aws_globalaccelerator_cross_account_attachment",
 		"aws_globalaccelerator_custom_routing_accelerator", "aws_globalaccelerator_custom_routing_endpoint_group",
