@@ -320,3 +320,21 @@ func TestNewRefusesASharedSource(t *testing.T) {
 	}()
 	New([]Service{{Source: "rds.amazonaws.com"}, {Source: "rds.amazonaws.com"}})
 }
+
+// Attributes from the elements of one list are read element by element, in any
+// letter case of the list's path, as paths are read.
+func TestSharedListInAnyCase(t *testing.T) {
+	var root map[string]any
+	if err := json.Unmarshal([]byte(`{"request":{"items":[{"a":"1","b":"x"},{"a":"2","b":"y"}]}}`), &root); err != nil {
+		t.Fatal(err)
+	}
+	got := product(root, Fields{"a": {{"request.Items[].a", ""}}, "b": {{"request.items[].b", ""}}}, nil)
+	var pairs []string
+	for _, a := range got {
+		pairs = append(pairs, a["a"]+a["b"])
+	}
+	slices.Sort(pairs)
+	if !slices.Equal(pairs, []string{"1x", "2y"}) {
+		t.Errorf("read %v", pairs)
+	}
+}

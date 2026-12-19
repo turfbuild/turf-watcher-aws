@@ -385,8 +385,8 @@ func product(root map[string]any, fields Fields, defaults map[string]string) []m
 		within := Fields{}
 		for name, from := range fields {
 			for _, f := range from {
-				if rest, ok := strings.CutPrefix(f.Path, list); ok {
-					f.Path = element + rest
+				if len(f.Path) >= len(list) && strings.EqualFold(f.Path[:len(list)], list) {
+					f.Path = element + f.Path[len(list):]
 				}
 				within[name] = append(within[name], f)
 			}
@@ -400,7 +400,8 @@ func product(root map[string]any, fields Fields, defaults map[string]string) []m
 const element = "\x00element"
 
 // sharedList is the list, as a path that ends in [], that two or more
-// attributes are read from, or "" if they are not all from one.
+// attributes are read from, or "" if they are not all from one. Letter case
+// does not matter, as it does not in a path.
 func sharedList(fields Fields) string {
 	list, names := "", 0
 	for _, from := range fields {
@@ -413,7 +414,7 @@ func sharedList(fields Fields) string {
 			switch prefix := f.Path[:i+2]; {
 			case list == "":
 				list = prefix
-			case list != prefix:
+			case !strings.EqualFold(list, prefix):
 				return ""
 			}
 			if !counted {
