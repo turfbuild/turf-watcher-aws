@@ -333,8 +333,68 @@ func (r *Rule) read(root map[string]any) (out []map[string]string, ok bool) {
 }
 
 // product answers the attributes found, once for each combination of values.
-// A default stands for an attribute that is not there.
+// A default stands for an attribute that is not there. Attributes that are in
+// the elements of one list are read element by element, so that a call that
+// names two records does not also name the first one's name with the second
+// one's type.
 func product(root map[string]any, fields Fields, defaults map[string]string) []map[string]string {
+	list := sharedList(fields)
+	if list == "" {
+		return combine(root, fields, defaults)
+	}
+	var out []map[string]string
+	for _, e := range nodes(root, list) {
+		if e == nil {
+			continue
+		}
+		inner := maps.Clone(root)
+		inner[element] = e
+		within := Fields{}
+		for name, from := range fields {
+			for _, f := range from {
+				if rest, ok := strings.CutPrefix(f.Path, list); ok {
+					f.Path = element + rest
+				}
+				within[name] = append(within[name], f)
+			}
+		}
+		out = append(out, combine(inner, within, defaults)...)
+	}
+	return out
+}
+
+// element is where product puts the element of a list that it reads.
+const element = "\x00element"
+
+// sharedList is the list, as a path that ends in [], that two or more
+// attributes are read from, or "" if they are not all from one.
+func sharedList(fields Fields) string {
+	list, names := "", 0
+	for _, from := range fields {
+		counted := false
+		for _, f := range from {
+			i := strings.Index(f.Path, "[]")
+			if i < 0 {
+				continue
+			}
+			switch prefix := f.Path[:i+2]; {
+			case list == "":
+				list = prefix
+			case list != prefix:
+				return ""
+			}
+			if !counted {
+				names, counted = names+1, true
+			}
+		}
+	}
+	if names < 2 {
+		return ""
+	}
+	return list
+}
+
+func combine(root map[string]any, fields Fields, defaults map[string]string) []map[string]string {
 	out := []map[string]string{{}}
 	for name, from := range fields {
 		found, there := values(root, from)

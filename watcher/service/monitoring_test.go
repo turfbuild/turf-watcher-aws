@@ -26,6 +26,13 @@ func TestCloudWatchModel(t *testing.T) {
 		{"EnableInsightRules", `{"ruleNames":["errors"]}`, "", "cloudwatch_contributor_insight_rule rule_name=errors"},
 		{"PutManagedInsightRules", `{"managedRules":[{"resourceARN":"arn:aws:dynamodb:us-west-2:111122223333:table/t","templateName":"DynamoDBContributorInsights-PKThrottled"}]}`, "",
 			"cloudwatch_contributor_managed_insight_rule resource_arn=arn:aws:dynamodb:us-west-2:111122223333:table/t template_name=DynamoDBContributorInsights-PKThrottled"},
+		// Each element of the list is one rule, and the two are not mixed.
+		{"PutManagedInsightRules", `{"managedRules":[{"resourceARN":"arn:aws:dynamodb:us-west-2:111122223333:table/a","templateName":"T1"},` +
+			`{"resourceARN":"arn:aws:dynamodb:us-west-2:111122223333:table/b","templateName":"T2"}]}`, "", lines(
+			"cloudwatch_contributor_managed_insight_rule resource_arn=arn:aws:dynamodb:us-west-2:111122223333:table/a template_name=T1",
+			"cloudwatch_contributor_managed_insight_rule resource_arn=arn:aws:dynamodb:us-west-2:111122223333:table/b template_name=T2",
+		)},
+		{"PutManagedInsightRules", `{"managedRules":[]}`, "", "unnamed"},
 		{"DeleteDashboards", `{"dashboardNames":["ops"]}`, "", "cloudwatch_dashboard dashboard_name=ops"},
 		{"StopMetricStreams", `{"names":["firehose"]}`, "", "cloudwatch_metric_stream name=firehose"},
 		{"UpdateOTelEnrichment", `{}`, "", "cloudwatch_otel_enrichment"},

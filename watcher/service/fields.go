@@ -27,6 +27,17 @@ func values(root map[string]any, from []From) (out []string, there bool) {
 
 // at answers the scalars at a path, as text, and whether there is one.
 func at(root map[string]any, path string) ([]string, bool) {
+	var out []string
+	for _, x := range nodes(root, path) {
+		if s := scalar(x); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out, len(out) > 0
+}
+
+// nodes answers the values at a path, whatever they are.
+func nodes(root map[string]any, path string) []any {
 	found := []any{root}
 	for step := range strings.SplitSeq(path, ".") {
 		name, each := strings.CutSuffix(step, "[]")
@@ -47,13 +58,7 @@ func at(root map[string]any, path string) ([]string, bool) {
 		}
 		found = next
 	}
-	var out []string
-	for _, x := range found {
-		if s := scalar(x); s != "" {
-			out = append(out, s)
-		}
-	}
-	return out, len(out) > 0
+	return found
 }
 
 // member is an object's member by name, in any letter case.

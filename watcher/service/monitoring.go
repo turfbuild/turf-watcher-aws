@@ -70,8 +70,6 @@ var monitoring = Service{
 			Calls:    []string{"TagResource", "UntagResource"},
 		},
 		{
-			// A call puts a list of rules: one with two would name the two
-			// resources with each other's templates as well.
 			Type: "aws_cloudwatch_contributor_managed_insight_rule",
 			Identity: Fields{
 				"resource_arn":  {{"request.managedRules[].resourceARN", ""}},
