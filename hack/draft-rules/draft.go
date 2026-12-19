@@ -222,7 +222,7 @@ func keyOf(r service.Rule) ruleKey {
 // find answers where a call names one attribute of the identity.
 func (a *awsService) find(p *pkg, r *resource, c call, attr, id string, attrs []string) ([]service.From, bool) {
 	m := a.model
-	var plain, viaARN []string
+	var plain, viaARN, named []string
 	for _, field := range slices.Sorted(maps.Keys(c.Fields)) {
 		src := c.Fields[field]
 		if c.Phase == "create" && src.Kind == "id" {
@@ -237,7 +237,15 @@ func (a *awsService) find(p *pkg, r *resource, c call, attr, id string, attrs []
 			plain = append(plain, field)
 		case len(attrs) == 1 && !arnish(attr) && src.Kind == "attr" && src.Attr == "arn":
 			viaARN = append(viaARN, field)
+		case (src.Kind == "" || src.Kind == "id" && id == "") && sameName(field, attr):
+			// A part of an ID that the provider parses into a variable,
+			// as clusterName, nodeGroupName := parse(d.Id()): the field
+			// whose name is the attribute's.
+			named = append(named, field)
 		}
+	}
+	if len(plain) == 0 {
+		plain = named
 	}
 	// AutoFlex: the model's field, with the prefix or without, is the input's.
 	modelType := c.Model
@@ -399,4 +407,13 @@ func (a *awsService) global(identities map[string][]string) {
 		a.draft.note(fmt.Sprintf("the identities say Global is %v, and the model's endpoints or the provider's @Region say %v: check it.",
 			a.draft.Service.Global, hinted))
 	}
+}
+
+// sameName says whether an input's field, NodegroupName, and an attribute,
+// node_group_name, have one name but for case and underscores.
+func sameName(field, attr string) bool {
+	if i := strings.LastIndexByte(field, '.'); i >= 0 {
+		field = field[i+1:]
+	}
+	return strings.EqualFold(field, strings.ReplaceAll(attr, "_", ""))
 }

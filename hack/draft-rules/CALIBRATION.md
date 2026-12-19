@@ -109,5 +109,11 @@ hold 378 types with an identity.
   one's model. Each now has its own draft, named after its model, to be merged by hand.
 - `Global` counted an identity without an account, such as SQS's `url`, as global. Such an
   identity is an ARN or a URL that says where it is, and is no longer counted either way.
+- A part of a composite ID that the provider parses into a variable
+  (`clusterName, nodeGroupName, err := nodeGroupParseResourceID(d.Id())`) was not traced, so
+  most deletes and updates of EKS's two-part types had no fields. A field that the provider sets
+  from such a variable is now read for the attribute of the same name (`NodegroupName` for
+  `node_group_name`). EKS's TODOs went from 10 to 4. On the seven hand services the fields of
+  350 of 397 calls by type agree (was 343 of 392), and none got worse.
 
-The calibration numbers above are unchanged by these.
+The other three left the calibration numbers as they were.
