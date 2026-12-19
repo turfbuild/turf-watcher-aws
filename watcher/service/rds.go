@@ -24,6 +24,7 @@ var rds = Service{
 					"RemoveFromGlobalCluster", "RemoveRoleFromDBCluster", "RestoreDBClusterFromS3", "RestoreDBClusterFromSnapshot",
 					"RestoreDBClusterToPointInTime", "StartDBCluster", "StopDBCluster",
 				},
+				Seen: []string{"CreateDBCluster", "DeleteDBCluster", "ModifyDBCluster"},
 			},
 			{
 				// A failover names the instance that becomes the writer, and not
@@ -53,11 +54,13 @@ var rds = Service{
 				Type:     "aws_rds_cluster",
 				Identity: Fields{"cluster_identifier": {{"request.resourceName", RDSClusterOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
+				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				Type:     "aws_db_parameter_group",
 				Identity: Fields{"name": {{"request.dBParameterGroupName", RDSName}}},
 				Calls:    []string{"CreateDBParameterGroup", "DeleteDBParameterGroup", "ModifyDBParameterGroup", "ResetDBParameterGroup"},
+				Seen:     []string{"CreateDBParameterGroup", "DeleteDBParameterGroup", "ModifyDBParameterGroup"},
 			},
 			{
 				Type:     "aws_db_parameter_group",
@@ -68,16 +71,19 @@ var rds = Service{
 				Type:     "aws_db_parameter_group",
 				Identity: Fields{"name": {{"request.resourceName", RDSParameterGroupOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
+				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				Type:     "aws_db_subnet_group",
 				Identity: Fields{"name": {{"request.dBSubnetGroupName", RDSName}}},
 				Calls:    []string{"CreateDBSubnetGroup", "DeleteDBSubnetGroup", "ModifyDBSubnetGroup"},
+				Seen:     []string{"CreateDBSubnetGroup", "DeleteDBSubnetGroup", "ModifyDBSubnetGroup"},
 			},
 			{
 				Type:     "aws_db_subnet_group",
 				Identity: Fields{"name": {{"request.resourceName", RDSSubnetGroupOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
+				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				// A region has one default certificate, so the call alone names it.
@@ -94,6 +100,7 @@ var rds = Service{
 				Type:     "aws_rds_integration",
 				Identity: Fields{"arn": {{"request.resourceName", RDSIntegrationARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
+				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 			{
 				// A call names a tenant database by its instance and its name, and
@@ -106,6 +113,7 @@ var rds = Service{
 				Type:     "aws_rds_tenant_database",
 				Identity: Fields{"tenant_database_resource_id": {{"request.resourceName", RDSTenantDatabaseOfARN}}},
 				Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
+				Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 			},
 		},
 	),
@@ -180,6 +188,7 @@ func rdsInstance(typ string) []Rule {
 				"RebootDBInstance", "RestoreDBInstanceFromDBSnapshot", "RestoreDBInstanceFromS3", "StartDBInstance",
 				"StopDBInstance", "SwitchoverReadReplica",
 			},
+			Seen: []string{"CreateDBInstance", "DeleteDBInstance", "ModifyDBInstance"},
 		},
 		{
 			Type:     typ,
@@ -195,6 +204,7 @@ func rdsInstance(typ string) []Rule {
 			Type:     typ,
 			Identity: Fields{"identifier": {{"request.resourceName", RDSInstanceOfARN}}},
 			Calls:    []string{"AddTagsToResource", "RemoveTagsFromResource"},
+			Seen:     []string{"AddTagsToResource", "RemoveTagsFromResource"},
 		},
 	}
 }

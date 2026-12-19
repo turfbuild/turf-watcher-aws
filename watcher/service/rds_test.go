@@ -2,6 +2,47 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestRDSEvents(t *testing.T) {
+	testEvents(t, rds, map[string]string{
+		"AddTagsToResource": lines(
+			"db_instance identifier=example-db",
+			"rds_cluster_instance identifier=example-db",
+		),
+		"CreateDBCluster": "rds_cluster cluster_identifier=example-aurora",
+		"CreateDBInstance": lines(
+			"db_instance identifier=example-db",
+			"rds_cluster_instance identifier=example-db",
+		),
+		"CreateDBParameterGroup": "db_parameter_group name=example-params",
+		"CreateDBSubnetGroup":    "db_subnet_group name=example-subnets",
+		"DeleteDBCluster":        "rds_cluster cluster_identifier=example-aurora",
+		"DeleteDBInstance": lines(
+			"db_instance identifier=example-db",
+			"rds_cluster_instance identifier=example-db",
+		),
+		"DeleteDBParameterGroup": "db_parameter_group name=example-params",
+		"DeleteDBSubnetGroup":    "db_subnet_group name=example-subnets",
+		"ModifyDBCluster":        "rds_cluster cluster_identifier=example-aurora",
+		"ModifyDBInstance": lines(
+			"db_instance identifier=example-db",
+			"rds_cluster_instance identifier=example-db",
+		),
+		"ModifyDBInstance failed": lines(
+			"db_instance identifier=example-db",
+			"rds_cluster_instance identifier=example-db",
+		),
+		"ModifyDBParameterGroup":        "db_parameter_group name=example-params",
+		"ModifyDBParameterGroup failed": "db_parameter_group name=example-params",
+		"ModifyDBSubnetGroup":           "db_subnet_group name=example-subnets",
+		"RemoveTagsFromResource": lines(
+			"db_instance identifier=example-db",
+			"rds_cluster_instance identifier=example-db",
+		),
+	})
+}
+
 func TestRDSModel(t *testing.T) {
 	const arn = "arn:aws:rds:us-west-2:111122223333:"
 	both := func(id string) string {
