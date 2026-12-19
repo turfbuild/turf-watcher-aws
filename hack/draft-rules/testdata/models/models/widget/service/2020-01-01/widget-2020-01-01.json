@@ -1,0 +1,250 @@
+{
+ "smithy": "2.0",
+ "shapes": {
+  "com.amazonaws.widget#Widget": {
+   "type": "service",
+   "version": "2020-01-01",
+   "operations": [
+    {
+     "target": "com.amazonaws.widget#CreateGadget"
+    },
+    {
+     "target": "com.amazonaws.widget#UpdateGadget"
+    },
+    {
+     "target": "com.amazonaws.widget#DeleteGadget"
+    },
+    {
+     "target": "com.amazonaws.widget#GetGadget"
+    },
+    {
+     "target": "com.amazonaws.widget#CreateSprocket"
+    },
+    {
+     "target": "com.amazonaws.widget#DeleteSprocket"
+    },
+    {
+     "target": "com.amazonaws.widget#PutDoohickey"
+    },
+    {
+     "target": "com.amazonaws.widget#TagResource"
+    },
+    {
+     "target": "com.amazonaws.widget#UntagResource"
+    },
+    {
+     "target": "com.amazonaws.widget#Frobnicate"
+    }
+   ],
+   "traits": {
+    "aws.api#service": {
+     "sdkId": "Widget",
+     "arnNamespace": "widget",
+     "cloudTrailEventSource": "widget.amazonaws.com",
+     "endpointPrefix": "widget"
+    },
+    "aws.protocols#restJson1": {},
+    "aws.auth#sigv4": {
+     "name": "widget"
+    }
+   }
+  },
+  "com.amazonaws.widget#String": {
+   "type": "string"
+  },
+  "com.amazonaws.widget#Integer": {
+   "type": "integer"
+  },
+  "com.amazonaws.widget#Empty": {
+   "type": "structure",
+   "members": {}
+  },
+  "com.amazonaws.widget#CreateGadget": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#CreateGadgetRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#UpdateGadget": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#UpdateGadgetRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#DeleteGadget": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#DeleteGadgetRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#GetGadget": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#DeleteGadgetRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#CreateSprocket": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#CreateSprocketRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#CreateSprocketResponse"
+   }
+  },
+  "com.amazonaws.widget#DeleteSprocket": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#DeleteSprocketRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#PutDoohickey": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#PutDoohickeyRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#TagResource": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#TagResourceRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#UntagResource": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#TagResourceRequest"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#Frobnicate": {
+   "type": "operation",
+   "input": {
+    "target": "com.amazonaws.widget#Empty"
+   },
+   "output": {
+    "target": "com.amazonaws.widget#Empty"
+   }
+  },
+  "com.amazonaws.widget#CreateGadgetRequest": {
+   "type": "structure",
+   "members": {
+    "GadgetName": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {
+      "smithy.api#required": {}
+     }
+    },
+    "Description": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {}
+    }
+   }
+  },
+  "com.amazonaws.widget#UpdateGadgetRequest": {
+   "type": "structure",
+   "members": {
+    "GadgetName": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {
+      "smithy.api#required": {}
+     }
+    }
+   }
+  },
+  "com.amazonaws.widget#DeleteGadgetRequest": {
+   "type": "structure",
+   "members": {
+    "GadgetName": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {
+      "smithy.api#documentation": "<p>The name or ARN of the gadget.</p>",
+      "smithy.api#required": {}
+     }
+    }
+   }
+  },
+  "com.amazonaws.widget#CreateSprocketRequest": {
+   "type": "structure",
+   "members": {
+    "Size": {
+     "target": "com.amazonaws.widget#Integer",
+     "traits": {}
+    }
+   }
+  },
+  "com.amazonaws.widget#CreateSprocketResponse": {
+   "type": "structure",
+   "members": {
+    "Sprocket": {
+     "target": "com.amazonaws.widget#Sprocket",
+     "traits": {}
+    }
+   }
+  },
+  "com.amazonaws.widget#Sprocket": {
+   "type": "structure",
+   "members": {
+    "SprocketId": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {}
+    }
+   }
+  },
+  "com.amazonaws.widget#DeleteSprocketRequest": {
+   "type": "structure",
+   "members": {
+    "SprocketId": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {
+      "smithy.api#required": {}
+     }
+    }
+   }
+  },
+  "com.amazonaws.widget#PutDoohickeyRequest": {
+   "type": "structure",
+   "members": {
+    "Name": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {}
+    }
+   }
+  },
+  "com.amazonaws.widget#TagResourceRequest": {
+   "type": "structure",
+   "members": {
+    "ResourceArn": {
+     "target": "com.amazonaws.widget#String",
+     "traits": {
+      "smithy.api#documentation": "<p>The ARN of the resource.</p>",
+      "smithy.api#required": {}
+     }
+    }
+   }
+  }
+ }
+}

@@ -14,6 +14,7 @@ package service
 
 import (
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -51,10 +52,12 @@ type Service struct {
 	// A type that is not here is read as it is.
 	Identities map[string]Fields
 
-	// Unnamed are the calls of a rule that have a form in which nothing names
-	// the object as a rule can read it, with the reason. Resolve answers Unnamed
-	// for that form, and the rule is not wrong.
-	Unnamed map[string]string
+	// Unnamed are the forms of a rule's calls in which nothing names the
+	// object as a rule can read it, such as the ARN of a kind that no rule
+	// reads, by call. Resolve answers Unnamed for such a call, and Known gives
+	// the reason only if the event has one of these forms: any other is a miss
+	// of the rules.
+	Unnamed map[string][]Form
 
 	// Without are the types that have an identity and no rule, with the
 	// reason.
@@ -63,6 +66,61 @@ type Service struct {
 	NotMapped map[string][]string
 	// Ignored are calls that change nothing a configuration holds, by reason.
 	Ignored map[string][]string
+}
+
+// Form is a form of a call that names nothing a rule can read, told by one
+// place in its event.
+type Form struct {
+	// At is the place: a path as in From.
+	At string
+	// Resource is the kind of ARN that the place has: a pattern of the ARN's
+	// resource, what follows its account, as path.Match takes it. A pattern
+	// that ends in / matches the start of the resource, so that capability/
+	// is every ARN of a capability and what it has. Value is instead the
+	// value that the place has. Without either, any value there will do.
+	Resource, Value string
+	// Why is the reason.
+	Why string
+}
+
+// kinds are the forms of a call that has an ARN of one of these kinds at a
+// place, for one reason.
+func kinds(at, why string, resources ...string) []Form {
+	out := make([]Form, len(resources))
+	for i, r := range resources {
+		out[i] = Form{At: at, Resource: r, Why: why}
+	}
+	return out
+}
+
+// has reports whether a value at the form's place is of the form.
+func (f Form) has(v string) bool {
+	switch {
+	case f.Value != "":
+		return v == f.Value
+	case f.Resource == "":
+		return true
+	}
+	p := strings.SplitN(v, ":", 6)
+	if len(p) < 6 || p[0] != "arn" {
+		return false
+	}
+	resource, pattern := p[5], f.Resource
+	if prefix, ok := strings.CutSuffix(pattern, "/"); ok {
+		n := strings.Count(prefix, "/") + 1
+		parts := strings.SplitN(resource, "/", n+1)
+		if len(parts) <= n || parts[n] == "" {
+			return false
+		}
+		resource, pattern = strings.Join(parts[:n], "/"), prefix
+	}
+	ok, _ := path.Match(pattern, resource)
+	return ok
+}
+
+// String spells a form for the log and to tell it from the others.
+func (f Form) String() string {
+	return strings.TrimSpace(f.At + " " + f.Resource + f.Value)
 }
 
 // Rule says which calls write an object of one type, and how they name it. A
@@ -79,19 +137,31 @@ type Rule struct {
 	// Optional are the attributes that a call may leave out. The object is then
 	// the one whose identity has none.
 	Optional []string
+	// Defaults are the values of attributes that a call may leave out, as AWS
+	// takes them then: ECS's cluster is the one named default. A default
+	// stands for an attribute that no place has anything at, so that a value
+	// of another kind is not taken for an argument left out. A place whose
+	// format may lack the attribute in a value that is right, such as a
+	// service's name, which has no cluster, does not count.
+	Defaults map[string]string
 	// When are values that a call must have, by path: a call that writes
 	// several kinds of object says which one.
 	When map[string]string
 	// Unless are places where a call must have nothing: it then writes only a
 	// part of what it names.
 	Unless []From
+	// Region is where a call names the region of the object it writes, when
+	// that may be another than the call's: a global database made in one
+	// region from a cluster in another. Empty, or nothing there: the call's.
+	Region []From
 	// Calls write the one object they name.
 	Calls []string
 	// GoesWith are calls that name a parent and take the object along. They
 	// match every object that has the attributes the call does name.
 	GoesWith []string
-	// Seen are the calls among these that a real event in testdata has. The
-	// others are drawn from the API's model.
+	// Seen are the calls among these of which a real event in testdata, one
+	// that did not fail, has an object of this type where this rule looks for
+	// one. The others are drawn from the API's model.
 	Seen []string
 }
 
@@ -120,6 +190,9 @@ type Object struct {
 	// Partial: the call named only these attributes, and wrote every object
 	// that has them.
 	Partial bool
+	// Region is the object's region when the call names one other than its
+	// own. Empty: the call's.
+	Region string
 }
 
 // Outcome is what the rules say of a call.
@@ -129,13 +202,18 @@ const (
 	// Mapped: a rule has the call.
 	Mapped Outcome = "mapped"
 	// Unnamed: a rule has the call, and the event does not name the object
-	// where the rule looks. The rule is wrong, the event is cut short, or the
-	// call has a form that names it in no way that a rule can read: Known says.
+	// where the rule looks, or names there one of a kind that no rule reads.
+	// The rule is wrong, the event is cut short, or the call has a form that
+	// names it in no way that a rule can read: Known says.
 	Unnamed Outcome = "unnamed"
 	// NoRule: the service has rules, and neither they nor its lists have the
 	// call.
 	NoRule Outcome = "no_rule"
-	// Ignored: the service's lists say why there is nothing to do.
+	// NotMapped: the call writes something that no rule covers, and the
+	// service's NotMapped says what. Known gives the reason.
+	NotMapped Outcome = "not_mapped"
+	// Ignored: the call changes nothing a configuration holds, and the
+	// service's Ignored says why.
 	Ignored Outcome = "ignored"
 	// OtherService: no rules for this service.
 	OtherService Outcome = "other_service"
@@ -153,21 +231,41 @@ type compiled struct {
 	*Service
 	rules   map[string][]*Rule // by call
 	partial map[string][]*Rule // by call that goes with
-	ignored map[string]bool
+	// listed are the outcomes of the calls in NotMapped and Ignored, and
+	// notMapped the reasons of the first.
+	listed    map[string]Outcome
+	notMapped map[string]string
 }
 
 // All are the services with rules.
-func All() []Service { return []Service{lambda, iam, ssm, s3, logs, ec2, kms} }
+func All() []Service {
+	return []Service{
+		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks, ecs, dynamodb, sns, monitoring,
+		apigateway,
+		elasticloadbalancing,
+		rds,
+		autoscaling,
+		cloudfront,
+		route53,
+		acm,
+		events,
+	}
+}
 
 // Default is the registry of All.
 var Default = New(All())
 
-// New makes a registry.
+// New makes a registry. It panics if two services have one Source, since the
+// rules of one would hide the other's: services that CloudTrail records under
+// one source are one Service here.
 func New(services []Service) *Registry {
 	r := &Registry{services: map[string]*compiled{}, types: map[string]*Service{}, takenBy: map[string]bool{}, without: map[string]string{}}
 	for i := range services {
 		s := &services[i]
-		c := &compiled{Service: s, rules: map[string][]*Rule{}, partial: map[string][]*Rule{}, ignored: map[string]bool{}}
+		if r.services[s.Source] != nil {
+			panic("service: two services have the source " + s.Source)
+		}
+		c := &compiled{Service: s, rules: map[string][]*Rule{}, partial: map[string][]*Rule{}, listed: map[string]Outcome{}, notMapped: map[string]string{}}
 		for j := range s.Rules {
 			rule := &s.Rules[j]
 			r.types[rule.Type] = s
@@ -179,11 +277,14 @@ func New(services []Service) *Registry {
 				r.takenBy[rule.Type] = true
 			}
 		}
-		for _, lists := range []map[string][]string{s.NotMapped, s.Ignored} {
-			for _, calls := range lists {
-				for _, call := range calls {
-					c.ignored[call] = true
-				}
+		for why, calls := range s.NotMapped {
+			for _, call := range calls {
+				c.listed[call], c.notMapped[call] = NotMapped, why
+			}
+		}
+		for _, calls := range s.Ignored {
+			for _, call := range calls {
+				c.listed[call] = Ignored
 			}
 		}
 		maps.Copy(r.without, s.Without)
@@ -201,56 +302,111 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	name := s.call(e.Name)
 	direct, partial := s.rules[name], s.partial[name]
 	if len(direct)+len(partial) == 0 {
-		if s.ignored[name] {
-			return nil, Ignored
+		if listed, ok := s.listed[name]; ok {
+			return nil, listed
 		}
 		return nil, NoRule
 	}
 
 	var out []Object
-	named := false // some rule found what it looks for, or does not apply
-	root := map[string]any{
-		"request":   s.body(e, e.Request, "Request"),
-		"response":  s.body(e, e.Response, "Response"),
-		"resources": e.Resources.Value(),
-	}
+	// other: some rule does not apply, so the call may be of a kind that no
+	// rule covers. found: some rule that applies found what it looks for.
+	other, found := false, false
+	root := s.root(e)
 	for _, rule := range direct {
-		if !rule.applies(root) {
-			named = true
-			continue
-		}
-		attrs, ok := rule.read(root)
-		if !ok {
-			continue
-		}
-		named = true
-		for _, a := range attrs {
-			out = append(out, Object{Type: rule.Type, Attributes: a})
-		}
+		objects, applies, there := rule.build(root, false)
+		other, found = other || !applies, found || there
+		out = append(out, objects...)
 	}
 	for _, rule := range partial {
-		if !rule.applies(root) {
-			named = true
-			continue
-		}
-		for _, a := range product(root, rule.Identity) {
-			if len(a) > 0 {
-				named = true
-				out = append(out, Object{Type: rule.Type, Attributes: a, Partial: true})
-			}
-		}
+		objects, applies, _ := rule.build(root, true)
+		other = other || !applies
+		out = append(out, objects...)
 	}
-	if !named {
+	// A call whose rules found their places and built nothing from them has a
+	// value of another kind there, such as the ARN of an object that no rule
+	// covers: it is unnamed too, so that it is logged and Known can say why.
+	if len(out) == 0 && (found || !other) {
 		return nil, Unnamed
+	}
+	for i := range out {
+		if out[i].Region == e.Region {
+			out[i].Region = ""
+		}
 	}
 	return out, Mapped
 }
 
-// Known says why a call that a rule has does not always name its object, or
-// "" when it should: the reason of an Unnamed that is expected.
-func (r *Registry) Known(e trail.Event) string {
-	if s := r.services[e.Source]; s != nil {
-		return s.Unnamed[s.call(e.Name)]
+// Known says why a call that a rule has does not name its object, or "" when
+// it should: the reason of an Unnamed that is expected, for the form of the
+// call that the event has. form spells that form, and is "" for any other.
+// For a call that is NotMapped, why is what the call writes that no rule
+// covers.
+func (r *Registry) Known(e trail.Event) (why, form string) {
+	s := r.services[e.Source]
+	if s == nil {
+		return "", ""
+	}
+	name := s.call(e.Name)
+	if forms := s.Unnamed[name]; len(forms) > 0 {
+		root := s.root(e)
+		for _, f := range forms {
+			found, _ := at(root, f.At)
+			if slices.ContainsFunc(found, f.has) {
+				return f.Why, f.String()
+			}
+		}
+	}
+	return s.notMapped[name], ""
+}
+
+// root is what the paths of a call's rules start in.
+func (s *Service) root(e trail.Event) map[string]any {
+	return map[string]any{
+		"request":   s.body(e, e.Request, "Request"),
+		"response":  s.body(e, e.Response, "Response"),
+		"resources": e.Resources.Value(),
+	}
+}
+
+// build answers the objects that a rule reads in a call, of which only a part
+// is named if the rule takes them along with what the call names. applies is
+// false when the call is of a kind that the rule does not cover, and found
+// when the call has what the rule looks for.
+func (r *Rule) build(root map[string]any, partial bool) (out []Object, applies, found bool) {
+	if !r.applies(root) {
+		return nil, false, false
+	}
+	if partial {
+		// A value of another kind names nothing, and not every object that
+		// has the other attributes.
+		for _, from := range r.Identity {
+			if found, _ := values(root, from); len(found) == 0 && given(root, from) {
+				return nil, true, true
+			}
+		}
+		for _, a := range product(root, r.Identity, r.Defaults) {
+			if len(a) > 0 {
+				out = append(out, Object{Type: r.Type, Attributes: a, Partial: true, Region: r.region(root)})
+			}
+		}
+		return out, true, len(out) > 0
+	}
+	attrs, ok := r.read(root)
+	for _, a := range attrs {
+		out = append(out, Object{Type: r.Type, Attributes: a, Region: r.region(root)})
+	}
+	return out, true, ok
+}
+
+// region is the region that a call names for the rule's object, or "" for the
+// call's own.
+func (r *Rule) region(root map[string]any) string {
+	if len(r.Region) == 0 {
+		return ""
+	}
+	if found, _ := values(root, r.Region); len(found) > 0 {
+		return found[0]
 	}
 	return ""
 }
@@ -307,11 +463,11 @@ func (r *Rule) applies(root map[string]any) bool {
 // that is there in a format for another kind of object yields none.
 func (r *Rule) read(root map[string]any) (out []map[string]string, ok bool) {
 	for name, from := range r.Identity {
-		if _, there := values(root, from); !there && !slices.Contains(r.Optional, name) {
+		if _, there := values(root, from); !there && !slices.Contains(r.Optional, name) && r.Defaults[name] == "" {
 			return nil, false
 		}
 	}
-	for _, a := range product(root, r.Identity) {
+	for _, a := range product(root, r.Identity, r.Defaults) {
 		whole := true
 		for name := range r.Identity {
 			whole = whole && (a[name] != "" || slices.Contains(r.Optional, name))
@@ -324,10 +480,79 @@ func (r *Rule) read(root map[string]any) (out []map[string]string, ok bool) {
 }
 
 // product answers the attributes found, once for each combination of values.
-func product(root map[string]any, fields Fields) []map[string]string {
+// A default stands for an attribute that is not there. Attributes that are in
+// the elements of one list are read element by element, so that a call that
+// names two records does not also name the first one's name with the second
+// one's type.
+func product(root map[string]any, fields Fields, defaults map[string]string) []map[string]string {
+	list := sharedList(fields)
+	if list == "" {
+		return combine(root, fields, defaults)
+	}
+	var out []map[string]string
+	for _, e := range nodes(root, list) {
+		if e == nil {
+			continue
+		}
+		inner := maps.Clone(root)
+		inner[element] = e
+		within := Fields{}
+		for name, from := range fields {
+			for _, f := range from {
+				if len(f.Path) >= len(list) && strings.EqualFold(f.Path[:len(list)], list) {
+					f.Path = element + f.Path[len(list):]
+				}
+				within[name] = append(within[name], f)
+			}
+		}
+		out = append(out, combine(inner, within, defaults)...)
+	}
+	return out
+}
+
+// element is where product puts the element of a list that it reads.
+const element = "\x00element"
+
+// sharedList is the list, as a path that ends in [], that two or more
+// attributes are read from, or "" if they are not all from one. Letter case
+// does not matter, as it does not in a path.
+func sharedList(fields Fields) string {
+	list, names := "", 0
+	for _, from := range fields {
+		counted := false
+		for _, f := range from {
+			i := strings.Index(f.Path, "[]")
+			if i < 0 {
+				continue
+			}
+			switch prefix := f.Path[:i+2]; {
+			case list == "":
+				list = prefix
+			case !strings.EqualFold(list, prefix):
+				return ""
+			}
+			if !counted {
+				names, counted = names+1, true
+			}
+		}
+	}
+	if names < 2 {
+		return ""
+	}
+	return list
+}
+
+func combine(root map[string]any, fields Fields, defaults map[string]string) []map[string]string {
 	out := []map[string]string{{}}
 	for name, from := range fields {
+		// A default stands when the call leaves the attribute out: when no
+		// place has anything, but a place whose format may lack it, as ECS's
+		// service by its name or by the older form of its ARN lacks the
+		// cluster.
 		found, _ := values(root, from)
+		if len(found) == 0 && defaults[name] != "" && !given(root, from) {
+			found = []string{defaults[name]}
+		}
 		if len(found) == 0 {
 			continue
 		}

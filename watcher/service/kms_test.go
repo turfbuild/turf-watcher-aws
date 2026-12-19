@@ -3,7 +3,7 @@ package service
 import "testing"
 
 func TestKMSEvents(t *testing.T) {
-	testEvents(t, kms, map[string]string{"CreateGrant": "ignored", "RetireGrant": "ignored"})
+	testEvents(t, kms, map[string]string{"CreateGrant": "not_mapped", "RetireGrant": "not_mapped"})
 }
 
 func TestKMSModel(t *testing.T) {

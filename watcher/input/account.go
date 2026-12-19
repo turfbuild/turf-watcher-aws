@@ -71,7 +71,8 @@ type Account struct {
 	tailed map[string]bool
 	// rewinds are the coalesced reads for new items, by region.
 	rewinds map[string]*rewind
-	// noted are the calls already logged as missing from the rules.
+	// noted are the calls already logged as missing from the rules, by call
+	// and the form that the rules know it in, if any.
 	noted map[string]bool
 }
 
@@ -212,13 +213,20 @@ func (a *Account) deliver(e trail.Event) {
 		if of == service.Mapped {
 			outcome = outcomeUnmatched
 		}
-		if (of == service.NoRule || of == service.Unnamed) && !a.noted[call] {
-			// Once, and with no more of it than its name.
-			a.noted[call] = true
-			if why := a.cfg.Rules.Known(e); of == service.Unnamed && why != "" {
-				a.log.Info("a call does not name the object that it may have written; the engine's sweep finds the change", "call", call, "why", why, "event_id", e.ID)
-			} else {
-				a.log.Warn("the rules miss a call that may write a watched object; please report it", "call", call, "why", of, "event_id", e.ID)
+		if of == service.NoRule || of == service.Unnamed || of == service.NotMapped {
+			// Once for each form of a call that the rules know, and once for
+			// the rest of it, with no more of it than its name.
+			why, form := a.cfg.Rules.Known(e)
+			if key := call + " " + form; !a.noted[key] {
+				a.noted[key] = true
+				switch {
+				case of == service.NotMapped:
+					a.log.Debug("a call writes something that no rule covers", "call", call, "why", why, "event_id", e.ID)
+				case of == service.Unnamed && why != "":
+					a.log.Info("a call does not name the object that it may have written; the engine's sweep finds the change", "call", call, "form", form, "why", why, "event_id", e.ID)
+				default:
+					a.log.Warn("the rules miss a call that may write a watched object; please report it", "call", call, "why", of, "event_id", e.ID)
+				}
 			}
 		}
 	}

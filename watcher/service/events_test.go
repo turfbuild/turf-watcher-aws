@@ -26,6 +26,9 @@ func objects(t *testing.T, record string) string {
 		for _, name := range slices.Sorted(maps.Keys(o.Attributes)) {
 			s += " " + name + "=" + o.Attributes[name]
 		}
+		if o.Region != "" {
+			s += " in " + o.Region
+		}
 		out = append(out, s)
 	}
 	slices.Sort(out)
@@ -36,12 +39,15 @@ func lines(s ...string) string { slices.Sort(s); return strings.Join(s, "\n") }
 
 // testEvents checks every real event of a service's testdata: what it wrote,
 // and that the rules say which calls were seen. Failed calls are there too, as
-// "Name failed", since they name objects in the same way.
+// "Name failed", since they name objects in the same way. A rule has seen a
+// call when a real event of it that did not fail has an object of the rule's
+// type where the rule looks for one.
 func testEvents(t *testing.T, s Service, want map[string]string) {
 	t.Helper()
 	var records []json.RawMessage
 	readJSON(t, "testdata/"+s.name()+".json", &records)
-	seen := map[string]bool{}
+	// seen are the calls that each rule built an object from.
+	seen := map[*Rule]map[string]bool{}
 	left := maps.Clone(want)
 	for _, raw := range records {
 		var r struct{ EventName, ErrorCode string }
@@ -52,8 +58,17 @@ func testEvents(t *testing.T, s Service, want map[string]string) {
 		got := objects(t, string(raw))
 		if r.ErrorCode != "" {
 			name += " failed"
-		} else if got != string(Unnamed) {
-			seen[s.call(r.EventName)] = true
+		} else {
+			e, call := event(t, string(raw)), s.call(r.EventName)
+			for i := range s.Rules {
+				rule := &s.Rules[i]
+				if objects, _, _ := rule.build(s.root(e), slices.Contains(rule.GoesWith, call)); len(objects) > 0 && slices.Contains(slices.Concat(rule.Calls, rule.GoesWith), call) {
+					if seen[rule] == nil {
+						seen[rule] = map[string]bool{}
+					}
+					seen[rule][call] = true
+				}
+			}
 		}
 		w, ok := want[name]
 		if !ok {
@@ -68,10 +83,11 @@ func testEvents(t *testing.T, s Service, want map[string]string) {
 	for name := range left {
 		t.Errorf("no event %s", name)
 	}
-	for _, r := range s.Rules {
+	for i := range s.Rules {
+		r := &s.Rules[i]
 		var should []string
 		for _, call := range slices.Concat(r.Calls, r.GoesWith) {
-			if seen[call] {
+			if seen[r][call] {
 				should = append(should, call)
 			}
 		}

@@ -1,0 +1,40 @@
+name: Identities
+
+# The AWS provider adds resource types with an identity. Every one must have a
+# rule, a reason not to, or a place in watcher/service/unmapped.go, and this
+# fails when the latest provider has one that does not: the test names it. Run
+# hack/identities.sh, then map or list what is new, and commit both. A failed
+# scheduled run notifies whoever last changed the cron.
+
+on:
+  schedule:
+    - cron: '47 7 * * MON'
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash # -eo pipefail
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
+      # The provider from the public registry. No credentials.
+      - run: hack/identities.sh
+      # Names each type that is new and in no list.
+      - run: go test ./watcher/service -run TestEveryIdentityIsAccountedFor -count=1
+      # Fails on any other change, such as an identity's attributes.
+      - run: git diff --exit-code -- watcher/service/testdata/reference/identities.json

@@ -588,8 +588,8 @@ func TestTypesOfOneIdentity(t *testing.T) {
 			return watcher.Object{ResourceType: typ, IdentityJSON: identity}
 		}
 		policy, block, versioning := of("aws_s3_bucket_policy", bucket), of("aws_s3_bucket_public_access_block", bucket), of("aws_s3_bucket_versioning", bucket)
-		// A cluster has no rule, and no more to do with a parameter than its name.
-		parameter, cluster := of("aws_ssm_parameter", web), of("aws_ecs_cluster", web)
+		// A widget has no rule, and no more to do with a parameter than its name.
+		parameter, widget := of("aws_ssm_parameter", web), of("aws_example_widget", web)
 
 		f, s := fakeaws.New(), &sink{}
 		in := start(t, f, nil).Input("prod", s)
@@ -611,11 +611,11 @@ func TestTypesOfOneIdentity(t *testing.T) {
 				t.Errorf("signalled %v, want %v", got, want)
 			}
 		}
-		ws := setOf(policy, block, cluster, parameter)
+		ws := setOf(policy, block, widget, parameter)
 		in.Apply(t.Context(), ws, startup)
 		time.Sleep(5 * time.Second)
 		items, _ := in.Resync(t.Context(), feed.ResyncRequest{})
-		if want := []watcher.ResyncItem{{Object: cluster, Uncovered: true, Reason: "no rule for aws_ecs_cluster"}}; !slices.Equal(items, want) {
+		if want := []watcher.ResyncItem{{Object: widget, Uncovered: true, Reason: "no rule for aws_example_widget"}}; !slices.Equal(items, want) {
 			t.Errorf("resync %+v, want %+v", items, want)
 		}
 
@@ -629,7 +629,7 @@ func TestTypesOfOneIdentity(t *testing.T) {
 		// Another type of the same bucket joins. What was read of the bucket just
 		// before is news for it alone, and the engine's version of one type says
 		// nothing about another.
-		ws = setOf(policy, block, versioning, cluster, parameter)
+		ws = setOf(policy, block, versioning, widget, parameter)
 		ws.Items[0].ResourceVersion = at + "/" + changed
 		in.Apply(t.Context(), ws, feed.Reason{Cause: feed.WatchSet})
 		time.Sleep(30 * time.Second)
@@ -653,7 +653,7 @@ func TestMissingRules(t *testing.T) {
 		f, s := fakeaws.New(), &sink{}
 		var log bytes.Buffer
 		a := start(t, f, func(c *Config) {
-			c.Logger = slog.New(slog.NewTextHandler(&log, nil))
+			c.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 			c.Ignore = []string{"lambda.amazonaws.com:UpdateFunctionCode20150331v2"}
 		})
 		a.Input("prod", s).Apply(t.Context(), set(hello), startup)
@@ -663,12 +663,26 @@ func TestMissingRules(t *testing.T) {
 		}
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateAlias20150331", "requestParameters", map[string]any{"alias": "hunter2"})
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateFunctionCode20150331v2", "requestParameters", map[string]any{"functionName": "hello"})
-		call(t, f, 0, "eventSource", "sqs.amazonaws.com", "eventName", "CreateQueue")
+		call(t, f, 0, "eventSource", "example.amazonaws.com", "eventName", "CreateWidget")
 		// A call that is known not to name its object in this form.
 		call(t, f, 0, "eventSource", "ssm.amazonaws.com", "eventName", "DeleteAssociation", "requestParameters", map[string]any{"name": "hunter2", "instanceId": "i-1"})
+		// A call whose rules find an object of another kind where they look.
+		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
+			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:capability/hunter2/argocd/c-1"})
+		// The same call in another form that the rules know, and then in one
+		// that they do not: each is logged, the last as a miss.
+		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
+			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:eks-anywhere-subscription/hunter2"})
+		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
+			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:widget/hunter2"})
+		// Calls that write what no rule covers, and one that changes nothing.
+		for range 2 {
+			call(t, f, 0, "eventSource", "ecs.amazonaws.com", "eventName", "CreateTaskSet", "requestParameters", map[string]any{"service": "hunter2"})
+		}
+		call(t, f, 0, "eventSource", "ecs.amazonaws.com", "eventName", "RunTask", "requestParameters", map[string]any{"cluster": "hunter2"})
 		time.Sleep(20 * time.Second)
 		wantSignals(t, s)
-		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 2, "ignored": 1, "other_service": 1} {
+		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 5, "not_mapped": 2, "ignored": 2, "other_service": 1, "unmatched": 0} {
 			if got := testutil.ToFloat64(a.cfg.Metrics.events.WithLabelValues(west, outcome)); got != n {
 				t.Errorf("%s: %v, want %v", outcome, got, n)
 			}
@@ -679,8 +693,16 @@ func TestMissingRules(t *testing.T) {
 		if strings.Count(out, "ReinventFunction") != 1 || strings.Count(out, "UpdateAlias20150331") != 1 || strings.Contains(out, "hunter2") || strings.Contains(out, "CreateQueue") {
 			t.Errorf("log %s", out)
 		}
-		// Nobody is asked to report what the rules know.
-		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 {
+		// Nobody is asked to report what the rules know, and a call in a form
+		// that they do not know is reported even after one that they do.
+		if strings.Count(out, "please report it") != 3 || strings.Count(out, "DeleteAssociation") != 1 || strings.Count(out, "TagResource") != 3 ||
+			strings.Count(out, `form="request.resourceArn capability/"`) != 1 || strings.Count(out, `form="request.resourceArn eks-anywhere-subscription/"`) != 1 {
+			t.Errorf("log %s", out)
+		}
+		// What no rule covers is logged once, at debug, with the reason; what
+		// changes nothing is not logged.
+		if strings.Count(out, "level=DEBUG msg=\"a call writes something that no rule covers\" call=ecs.amazonaws.com:CreateTaskSet why=") != 1 ||
+			strings.Contains(out, "RunTask") {
 			t.Errorf("log %s", out)
 		}
 	})

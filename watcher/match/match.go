@@ -132,9 +132,13 @@ func key(typ, region string, attrs map[string]string) string {
 func (ix *Index) Match(account, region string, objects []service.Object) []int {
 	var found []int
 	for _, o := range objects {
-		candidates := ix.exact[key(o.Type, region, o.Attributes)]
+		in := region
+		if o.Region != "" {
+			in = o.Region
+		}
+		candidates := ix.exact[key(o.Type, in, o.Attributes)]
 		if o.Partial {
-			candidates = ix.partial(region, o)
+			candidates = ix.partial(in, o)
 		}
 		for _, i := range candidates {
 			if a := ix.items[i].account; a == "" || a == account {
@@ -196,9 +200,19 @@ func parse(identityJSON string) (identity, error) {
 	id.region, _ = id.attributes["region"].(string)
 	delete(id.attributes, "account_id")
 	delete(id.attributes, "region")
-	// An identity without them has them in its ARN, when it is one.
+	// An identity without them has them in its ARN, when it is one, or in
+	// the URL of an SQS queue.
 	for _, name := range slices.Sorted(maps.Keys(id.attributes)) {
 		s, _ := id.attributes[name].(string)
+		if region, account, _, ok := service.Queue(s); ok {
+			if id.region == "" {
+				id.region = region
+			}
+			if id.account == "" {
+				id.account = account
+			}
+			continue
+		}
 		p := strings.SplitN(s, ":", 6)
 		if len(p) < 6 || p[0] != "arn" {
 			continue

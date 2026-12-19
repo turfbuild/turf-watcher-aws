@@ -133,6 +133,11 @@ var s3 = Service{
 		"aws_s3control_multi_region_access_point":        "S3's multi-Region access points are not mapped yet",
 		"aws_s3control_multi_region_access_point_routes": "S3's multi-Region access points are not mapped yet",
 	},
+	Unnamed: map[string][]Form{
+		"TagResource":   s3ControlTagged,
+		"UntagResource": s3ControlTagged,
+	},
+
 	NotMapped: map[string][]string{
 		"aws_s3_bucket_abac has no identity": {"PutBucketAbac"},
 		"aws_s3_bucket_analytics_configuration has no identity": {
@@ -190,3 +195,8 @@ var s3 = Service{
 		},
 	},
 }
+
+// s3ControlTagged are the objects of S3 Control that the tag calls take and
+// that have no identity: Storage Lens groups and the instance, locations and
+// grants of S3 Access Grants.
+var s3ControlTagged = kinds("request.resourceArn", "it has no identity", "storage-lens-group/", "access-grants/")

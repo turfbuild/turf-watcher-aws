@@ -1,0 +1,14 @@
+{
+  "service": "widget",
+  "writes": [
+    "CreateGadget",
+    "CreateSprocket",
+    "DeleteGadget",
+    "DeleteSprocket",
+    "Frobnicate",
+    "PutDoohickey",
+    "TagResource",
+    "UntagResource",
+    "UpdateGadget"
+  ]
+}

@@ -6,9 +6,11 @@ import "slices"
 // own and lists in items: instancesSet.items[].instanceId. The newer ones are
 // wrapped XML: see Service.Wrapped.
 var ec2 = Service{
-	Source:   "ec2.amazonaws.com",
-	Wrapped:  true,
-	Internal: []string{"CreateVpcResourceCreation", "DeleteVpcResourceDeletion", "SharedSnapshotVolumeCreated"},
+	Source:  "ec2.amazonaws.com",
+	Wrapped: true,
+	Internal: []string{
+		"CreateVpcResourceCreation", "DeleteVpcResourceDeletion", "NetworkInterfaceAttachmentCompleted", "SharedSnapshotVolumeCreated",
+	},
 
 	Rules: slices.Concat([]Rule{
 		{
@@ -708,9 +710,13 @@ var ec2 = Service{
 		"aws_route":                     {"destination_cidr_block": {{"destination_cidr_block", CIDR}}, "destination_ipv6_cidr_block": {{"destination_ipv6_cidr_block", CIDR}}, "destination_prefix_list_id": {{"destination_prefix_list_id", ""}}, "route_table_id": {{"route_table_id", ""}}},
 	},
 
-	Unnamed: map[string]string{
-		"DeleteKeyPair":        "a key pair deleted by its ID is not named, and the identity has the name",
-		"ModifyImageAttribute": "anything but the launch permissions is the image's own, and aws_ami has no identity",
+	Unnamed: map[string][]Form{
+		"DeleteKeyPair": {{At: "request.keyPairId", Why: "a key pair deleted by its ID is not named, and the identity has the name"}},
+		// The image's own attributes, and not its launch permissions.
+		"ModifyImageAttribute": {
+			{At: "request.description.value", Why: "an image's description is its own, and aws_ami has no identity"},
+			{At: "request.imdsSupport.value", Why: "an image's IMDS support is its own, and aws_ami has no identity"},
+		},
 	},
 
 	NotMapped: map[string][]string{
@@ -924,6 +930,9 @@ var ec2 = Service{
 		},
 		"no resource of the address holds an offer to transfer it": []string{"DisableAddressTransfer", "EnableAddressTransfer"},
 		"the snapshot's volume is in another account":              []string{"SharedSnapshotVolumeCreated"},
+		"it says that an attachment of a network interface completed, and the call that attached it is the change": []string{
+			"NetworkInterfaceAttachmentCompleted",
+		},
 	},
 }
 

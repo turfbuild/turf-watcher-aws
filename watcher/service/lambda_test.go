@@ -15,7 +15,7 @@ func TestLambdaEvents(t *testing.T) {
 		"CreateFunction20150331 failed": "lambda_function function_name=example-fleet-demo-1",
 		"CreateFunction20150331":        "lambda_function function_name=example-fleet-demo-0",
 		// A function's URL has no identity.
-		"CreateFunctionUrlConfig": "ignored",
+		"CreateFunctionUrlConfig": "not_mapped",
 		"DeleteFunction20150331": lines(
 			"+lambda_alias function_name=hello-1",
 			"+lambda_function_scaling_config function_name=hello-1",
@@ -23,7 +23,7 @@ func TestLambdaEvents(t *testing.T) {
 			"+lambda_resource_policy function_name=hello-1",
 			"lambda_function function_name=hello-1",
 		),
-		"DeleteFunctionUrlConfig": "ignored",
+		"DeleteFunctionUrlConfig": "not_mapped",
 		"RemovePermission20150331v2": lines(
 			"lambda_permission function_name=example-fleet-prod-1 statement_id=AllowPublicFunctionUrl",
 			"lambda_resource_policy function_name=example-fleet-prod-1",
@@ -52,7 +52,7 @@ func TestLambdaModel(t *testing.T) {
 		{"TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:function:hello"}`, "", "lambda_function function_name=hello"},
 		{"UntagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:event-source-mapping:u-1"}`, "", "lambda_event_source_mapping uuid=u-1"},
 		{"TagResource", `{"resource":"arn:aws:lambda:us-west-2:111122223333:capacity-provider:big"}`, "", "lambda_capacity_provider name=big"},
-		{"TagResource", `{"resource":"arn:aws:lambda:us-west-2:111122223333:code-signing-config:csc-1"}`, "", ""},
+		{"TagResource", `{"resource":"arn:aws:lambda:us-west-2:111122223333:code-signing-config:csc-1"}`, "", "unnamed"},
 		{"PutFunctionConcurrency20171031", `{"functionName":"hello"}`, "", "lambda_function function_name=hello"},
 		{"UpdateAlias20150331", `{"functionName":"hello","name":"live"}`, "", "lambda_alias function_name=hello name=live"},
 		{"PutFunctionScalingConfig", `{"functionName":"hello","qualifier":"3"}`, "", "lambda_function_scaling_config function_name=hello qualifier=3"},

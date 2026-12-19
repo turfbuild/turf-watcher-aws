@@ -25,7 +25,7 @@ func TestLogsModel(t *testing.T) {
 		{"PutLogGroupDeletionProtection", `{"logGroupIdentifier":"arn:aws:logs:us-west-2:111122223333:log-group:g"}`, "", "cloudwatch_log_group name=g"},
 		{"AssociateKmsKey", `{"logGroupName":"g"}`, "", "cloudwatch_log_group name=g"},
 		{"AssociateKmsKey", `{"resourceIdentifier":"arn:aws:logs:us-west-2:111122223333:log-group:g"}`, "", "cloudwatch_log_group name=g"},
-		{"AssociateKmsKey", `{"resourceIdentifier":"arn:aws:logs:us-west-2:111122223333:query-result:*"}`, "", ""},
+		{"AssociateKmsKey", `{"resourceIdentifier":"arn:aws:logs:us-west-2:111122223333:query-result:*"}`, "", "unnamed"},
 		{"TagResource", `{"resourceArn":"arn:aws:logs:us-west-2:111122223333:log-group:/aws/lambda/f:*"}`, "", "cloudwatch_log_group name=/aws/lambda/f"},
 		{"TagResource", `{"resourceArn":"arn:aws:logs:us-west-2:111122223333:destination:d"}`, "", "cloudwatch_log_destination name=d"},
 		{"TagResource", `{"resourceArn":"arn:aws:logs:us-west-2:111122223333:delivery:d"}`, "", "cloudwatch_log_delivery id=d"},

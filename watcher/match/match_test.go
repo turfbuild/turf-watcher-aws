@@ -63,6 +63,7 @@ func TestMatch(t *testing.T) {
 		15: item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket_versioning"),
 		16: item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket_policy"),
 		17: item(`{"account_id":"111122223333","name":"hello","region":"us-west-2"}`, "aws_ecs_cluster"),
+		18: item(`{"account_id":"111122223333","cluster_identifier":"aurora","region":"us-east-1"}`, "aws_rds_cluster"),
 	}
 	ix := match.NewIndex(service.Default, items, match.Scope{})
 	for _, tt := range []struct {
@@ -87,6 +88,10 @@ func TestMatch(t *testing.T) {
 		{"an ARN that the call does not have", "logs", "PutTransformer", west, `{"logGroupIdentifier":"g"}`, []int{11}},
 		{"one in each account", "iam", "EnableOutboundWebIdentityFederation", east, `null`, []int{12}},
 		{"a number", "lambda", "DeleteLayerVersion20181031", west, `{"layerName":"deps","versionNumber":4}`, []int{13}},
+		{"an object in a region the call names", "rds", "CreateGlobalCluster", west,
+			`{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"arn:aws:rds:us-east-1:111122223333:cluster:aurora"}`, []int{18}},
+		{"not the one with its name in the call's region", "rds", "CreateGlobalCluster", west,
+			`{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"arn:aws:rds:us-west-2:111122223333:cluster:aurora"}`, nil},
 		{"a function given by ARN in the configuration", "lambda", "UpdateAlias20150331", west, `{"functionName":"hello","name":"live"}`, []int{14}},
 	} {
 		if got := matches(ix, wrote(t, tt.source, tt.call, tt.region, tt.request)); !slices.Equal(got, tt.want) {
@@ -262,5 +267,72 @@ func BenchmarkMatch50k(b *testing.B) {
 				matches(ix, e)
 			}
 		})
+	}
+}
+
+// An SQS queue's identity is its URL, which names its region and account.
+func TestQueueURL(t *testing.T) {
+	items := []match.Item{
+		item(`{"url":"https://sqs.us-west-2.amazonaws.com/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"queue_url":"https://eu-west-1.queue.amazonaws.com/111122223333/jobs"}`, "aws_sqs_queue_policy"),
+		item(`{"url":"https://sqs.us-west-2.amazonaws.com/444455556666/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"jobs"}`, "aws_sqs_queue"),
+	}
+	ix := match.NewIndex(service.Default, items, match.Scope{Account: account})
+	for i, want := range []string{"", "", match.ReasonOtherAccount, match.ReasonNoRegion} {
+		if got := ix.Uncovered(i); got != want {
+			t.Errorf("item %d: %q, want %q", i, got, want)
+		}
+	}
+	if got := ix.Regions(); !slices.Equal(got, []string{"eu-west-1", west}) {
+		t.Errorf("regions %v", got)
+	}
+	e := wrote(t, "sqs", "SetQueueAttributes", "eu-west-1", `{"queueUrl":"https://sqs.eu-west-1.amazonaws.com/111122223333/jobs"}`)
+	if got := matches(ix, e); !slices.Equal(got, []int{1}) {
+		t.Errorf("matched %v", got)
+	}
+	e = wrote(t, "sqs", "TagQueue", west, `{"queueUrl":"https://us-west-2.queue.amazonaws.com/111122223333/jobs"}`)
+	if got := matches(ix, e); !slices.Equal(got, []int{0}) {
+		t.Errorf("matched %v", got)
+	}
+}
+
+// A queue's URL has the spellings of SQS's endpoints: FIPS, dual-stack, a VPC
+// endpoint's, other partitions', with a slash at its end. Any of them in an
+// identity is the queue in the region of its host, and any of them in a call
+// is the queue of that account and name in the call's region.
+func TestQueueURLSpellings(t *testing.T) {
+	const iso = "us-iso-east-1"
+	items := []match.Item{
+		item(`{"url":"https://sqs-fips.us-east-1.amazonaws.com/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"https://sqs.eu-west-1.api.aws/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"https://sqs.`+iso+`.c2s.ic.gov/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"https://sqs.us-west-2.amazonaws.com/111122223333/jobs/"}`, "aws_sqs_queue"),
+	}
+	ix := match.NewIndex(service.Default, items, match.Scope{Account: account})
+	for i := range items {
+		if got := ix.Uncovered(i); got != "" {
+			t.Errorf("item %d: %q", i, got)
+		}
+	}
+	if got := ix.Regions(); !slices.Equal(got, []string{"eu-west-1", "us-east-1", iso, west}) {
+		t.Errorf("regions %v", got)
+	}
+	for region, calls := range map[string]map[string]int{
+		"us-east-1": {"https://sqs.us-east-1.amazonaws.com/111122223333/jobs": 0, "https://queue.amazonaws.com/111122223333/jobs": 0},
+		"eu-west-1": {"https://sqs-fips.eu-west-1.amazonaws.com/111122223333/jobs": 1},
+		iso:         {"https://sqs." + iso + ".c2s.ic.gov/111122223333/jobs/": 2},
+		west: {
+			"https://vpce-0123-abcd.sqs.us-west-2.vpce.amazonaws.com/111122223333/jobs": 3,
+			"https://sqs.us-west-2.api.aws/111122223333/jobs":                           3,
+			"https://us-west-2.queue.amazonaws.com/111122223333/jobs":                   3,
+		},
+	} {
+		for url, want := range calls {
+			e := wrote(t, "sqs", "SetQueueAttributes", region, `{"queueUrl":"`+url+`"}`)
+			if got := matches(ix, e); !slices.Equal(got, []int{want}) {
+				t.Errorf("%s in %s: matched %v, want %d", url, region, got, want)
+			}
+		}
 	}
 }

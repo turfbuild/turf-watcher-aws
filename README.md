@@ -132,6 +132,22 @@ the engine's sweep keeps reading it.
 | CloudWatch Logs | `aws_cloudwatch_log_account_policy`, `aws_cloudwatch_log_anomaly_detector`, `aws_cloudwatch_log_data_protection_policy`, `aws_cloudwatch_log_delivery`, `aws_cloudwatch_log_delivery_destination`, `aws_cloudwatch_log_delivery_destination_policy`, `aws_cloudwatch_log_delivery_source`, `aws_cloudwatch_log_destination`, `aws_cloudwatch_log_destination_policy`, `aws_cloudwatch_log_group`, `aws_cloudwatch_log_index_policy`, `aws_cloudwatch_log_metric_filter`, `aws_cloudwatch_log_resource_policy`, `aws_cloudwatch_log_s3_table_integration_source`, `aws_cloudwatch_log_storage_tier_policy`, `aws_cloudwatch_log_stream`, `aws_cloudwatch_log_subscription_filter`, `aws_cloudwatch_log_transformer`, `aws_cloudwatch_query_definition` |
 | EC2 and VPC | `aws_ami_launch_permission`, `aws_default_security_group`, `aws_default_vpc`, `aws_ebs_encryption_by_default`, `aws_ebs_snapshot_block_public_access`, `aws_ebs_volume`, `aws_ebs_volume_copy`, `aws_ec2_capacity_manager`, `aws_ec2_image_block_public_access`, `aws_ec2_network_insights_access_scope`, `aws_ec2_secondary_network`, `aws_ec2_secondary_subnet`, `aws_ec2_serial_console_access`, `aws_ec2_transit_gateway_metering_policy`, `aws_ec2_transit_gateway_policy_table_entry`, `aws_ec2_transit_gateway_route`, `aws_ec2_transit_gateway_route_table_propagation`, `aws_eip`, `aws_flow_log`, `aws_instance`, `aws_internet_gateway`, `aws_key_pair`, `aws_launch_template`, `aws_nat_gateway`, `aws_network_acl`, `aws_network_acl_rule`, `aws_network_interface`, `aws_route`, `aws_route_table`, `aws_route_table_association`, `aws_security_group`, `aws_subnet`, `aws_volume_attachment`, `aws_vpc`, `aws_vpc_encryption_control`, `aws_vpc_endpoint`, `aws_vpc_endpoint_route_table_association`, `aws_vpc_security_group_egress_rule`, `aws_vpc_security_group_ingress_rule`, `aws_vpc_security_group_vpc_association` |
 | KMS | `aws_kms_alias`, `aws_kms_key` |
+| SQS | `aws_sqs_queue`, `aws_sqs_queue_policy`, `aws_sqs_queue_redrive_allow_policy`, `aws_sqs_queue_redrive_policy` |
+| Secrets Manager | `aws_secretsmanager_secret`, `aws_secretsmanager_secret_policy`, `aws_secretsmanager_secret_rotation`, `aws_secretsmanager_secret_version` |
+| ECR | `aws_ecr_lifecycle_policy`, `aws_ecr_repository`, `aws_ecr_repository_policy` |
+| EKS | `aws_eks_access_entry`, `aws_eks_access_policy_association`, `aws_eks_addon`, `aws_eks_capability`, `aws_eks_cluster`, `aws_eks_fargate_profile`, `aws_eks_identity_provider_config`, `aws_eks_node_group`, `aws_eks_pod_identity_association` |
+| ECS | `aws_ecs_capacity_provider`, `aws_ecs_cluster`, `aws_ecs_daemon`, `aws_ecs_daemon_task_definition`, `aws_ecs_service`, `aws_ecs_task_definition` |
+| DynamoDB | `aws_dynamodb_global_secondary_index`, `aws_dynamodb_resource_policy`, `aws_dynamodb_table`, `aws_dynamodb_table_export` |
+| SNS | `aws_sns_topic`, `aws_sns_topic_data_protection_policy`, `aws_sns_topic_policy`, `aws_sns_topic_subscription` |
+| CloudWatch | `aws_cloudwatch_alarm_mute_rule`, `aws_cloudwatch_composite_alarm`, `aws_cloudwatch_contributor_insight_rule`, `aws_cloudwatch_contributor_managed_insight_rule`, `aws_cloudwatch_dashboard`, `aws_cloudwatch_metric_alarm`, `aws_cloudwatch_metric_stream`, `aws_cloudwatch_otel_enrichment`, `aws_cloudwatch_resource_metrics_configuration` |
+| EventBridge | `aws_cloudwatch_event_api_destination`, `aws_cloudwatch_event_archive`, `aws_cloudwatch_event_bus`, `aws_cloudwatch_event_bus_policy`, `aws_cloudwatch_event_connection`, `aws_cloudwatch_event_endpoint`, `aws_cloudwatch_event_permission`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` |
+| ACM | `aws_acm_certificate`, `aws_acm_certificate_validation` |
+| Route 53 | `aws_route53_record`, `aws_route53_vpc_association_authorization`, `aws_route53_zone`, `aws_route53_zone_association` |
+| CloudFront | `aws_cloudfront_distribution`, `aws_cloudfront_key_value_store`, `aws_cloudfront_realtime_log_config` |
+| Auto Scaling | `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
+| RDS | `aws_db_instance`, `aws_db_parameter_group`, `aws_db_subnet_group`, `aws_rds_certificate`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_integration`, `aws_rds_tenant_database` |
+| Elastic Load Balancing | `aws_alb`, `aws_alb_listener`, `aws_alb_listener_rule`, `aws_alb_target_group`, `aws_alb_target_group_attachment`, `aws_elb`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_lb_trust_store` |
+| API Gateway | `aws_api_gateway_deployment`, `aws_api_gateway_domain_name_access_association`, `aws_api_gateway_integration`, `aws_api_gateway_integration_response`, `aws_api_gateway_method`, `aws_api_gateway_method_response`, `aws_api_gateway_resource`, `aws_api_gateway_rest_api`, `aws_apigatewayv2_api`, `aws_apigatewayv2_integration`, `aws_apigatewayv2_route` |
 
 Not covered:
 
@@ -139,17 +155,33 @@ Not covered:
   types (6.75.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
   change to a function's URL is found by the sweep and not by the watcher.
 - **Changes through something else.** A call is matched to the objects that it names, and some
-  calls name only a part of what they change. Detaching an Elastic IP names an association and not
-  the address, and detaching a network interface names an attachment and neither the interface nor
-  the instance. Security groups changed on a network interface are not matched to its instance, nor
-  is a volume's new size. Tags of a key pair go by its ID, and so does a key pair that is deleted by
-  ID: the identity has its name. Deleting a security group does not name the rules that are
-  resources of their own, deleting a subnet does not name its route table associations, and the
-  deletion of a KMS key does not name its aliases. A Systems Manager association that is deleted by
-  its document and instance, the older form, is not named by its ID. The sweep finds these.
+  calls name only a part of what they change. The sweep finds these:
+  - EC2: detaching an Elastic IP names an association and not the address, and detaching a network
+    interface names an attachment and neither the interface nor the instance. Security groups
+    changed on a network interface are not matched to its instance, nor is a volume's new size.
+    Tags of a key pair go by its ID, and so does a key pair that is deleted by ID: the identity has
+    its name. Deleting a security group does not name the rules that are resources of their own,
+    and deleting a subnet does not name its route table associations.
+  - KMS: the deletion of a key does not name its aliases.
+  - Systems Manager: an association that is deleted by its document and instance, the older form,
+    is not named by its ID.
+  - EKS: tags of a capability are not matched, since no rule reads its ARN.
+  - CloudWatch: a managed Contributor Insights rule is deleted by its rule's name, which its
+    identity does not have.
+  - CloudFront: moving an alias or a domain names the distribution that it goes to and not the one
+    that it leaves, and tags of a key value store go by an ID that its identity does not have.
+  - Auto Scaling: terminating an instance in its group names the instance and not the group.
+  - RDS: a failover names the instance that becomes the writer and not the one that stops being
+    it. A blue/green switchover names the objects that it renames only in its response, and a
+    global cluster's engine upgrade names none of its clusters.
+  - API Gateway: deleting a resource deletes the resources under it, which it does not name.
+  - Secrets Manager: a version that the service deletes once no staging label is on it is not
+    named.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
-- **Other services**, which have no rules yet.
+- **Other services**, which have no rules yet. Of the 594 types with an identity, 204 have rules
+  and 16 more a stated reason for having none; the others are listed by service in
+  [`unmapped_test.go`](watcher/service/unmapped_test.go).
 - **Changes that AWS makes without a call**, such as an automatic version upgrade, unless
   CloudTrail records one.
 
@@ -267,7 +299,7 @@ rest with `extraArgs` or `extraEnv`.
 | `--watch-ceiling` | `TURF_WATCHER_WATCH_CEILING` | `0` (the engine's: 30s, at most 5m) | How long a watch set long poll waits. |
 | `--max-pending` | `TURF_WATCHER_MAX_PENDING` | `10000` | Queue bound for each source. |
 | `--log-format` | `TURF_WATCHER_LOG_FORMAT` | `json` | `json` or `text`. |
-| `--log-level` | `TURF_WATCHER_LOG_LEVEL` | `info` | `debug` logs every signal's metadata, never content. |
+| `--log-level` | `TURF_WATCHER_LOG_LEVEL` | `info` | `debug` logs every signal's metadata, never content, and once each call that writes something no rule covers. |
 | `--version` | | | Print the version and exit. |
 
 The AWS SDK's environment variables work too, `AWS_REGION` and `AWS_PROFILE` among them.
@@ -295,9 +327,10 @@ Plus the Go and process collectors.
 | `delivered` | It wrote a watched object, and a signal was queued. |
 | `known` | It wrote a watched object, and was signalled before. |
 | `unmatched` | It wrote an object that is not in a watch set. |
-| `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. Also what is not a call: sign-in, Insight and VPC endpoint events. |
+| `ignored` | The rules say that the call changes nothing a configuration holds, or `--ignore-events` leaves it out. Also what is not a call: sign-in, Insight and VPC endpoint events. |
+| `not_mapped` | The rules say that the call writes something that no rule covers, such as a type without an identity. Logged once by name at `debug`, with the reason. |
 | `no_rule` | A mapped service's call that the rules do not know. Logged once by name. |
-| `unnamed` | A call that has a rule, and does not name its object where the rule looks. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
+| `unnamed` | A call that has a rule, and does not name its object where the rule looks, or names there an object of a kind that no rule reads. Logged as information once for each form of the call that is known to name nothing a rule can read, and otherwise once by name as a warning. |
 | `other_service` | A call of a service without rules. |
 | `failed`, `unreadable` | A call that failed, and a record that could not be decoded. |
 
