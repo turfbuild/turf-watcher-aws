@@ -4,7 +4,8 @@ package service
 // ARN, and a task definition as family:revision or its ARN. A call that
 // leaves out the cluster means the one named default. A service's ARN has its
 // cluster in the newer form, service/cluster/name, and not in the older,
-// service/name: a call or a tag by that form alone is not matched.
+// service/name: a call by that form names the cluster that it gives, or the
+// default one, and a tag by it is not matched.
 var ecs = Service{
 	Source: "ecs.amazonaws.com",
 

@@ -166,7 +166,7 @@ Not covered:
   - Systems Manager: an association that is deleted by its document and instance, the older form,
     is not named by its ID.
   - EKS: tags of a capability are not matched, since no rule reads its ARN.
-  - ECS: a service named only by the older form of its ARN, which has no cluster, is not matched.
+  - ECS: a service tagged by the older form of its ARN, which has no cluster, is not matched.
   - CloudWatch: a managed Contributor Insights rule is deleted by its rule's name, which its
     identity does not have.
   - CloudFront: moving an alias or a domain names the distribution that it goes to and not the one

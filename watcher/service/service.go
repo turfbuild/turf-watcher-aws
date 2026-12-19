@@ -81,7 +81,8 @@ type Rule struct {
 	// the one whose identity has none.
 	Optional []string
 	// Defaults are the values of attributes that a call may leave out, as AWS
-	// takes them then: ECS's cluster is the one named default.
+	// takes them then: ECS's cluster is the one named default. A default
+	// stands for an attribute that no place has a value for.
 	Defaults map[string]string
 	// When are values that a call must have, by path: a call that writes
 	// several kinds of object says which one.
@@ -424,8 +425,11 @@ func sharedList(fields Fields) string {
 func combine(root map[string]any, fields Fields, defaults map[string]string) []map[string]string {
 	out := []map[string]string{{}}
 	for name, from := range fields {
-		found, there := values(root, from)
-		if !there && defaults[name] != "" {
+		// A default stands when no place yields a value, even if one has
+		// something: ECS's service by its name, or by the older form of its
+		// ARN, is where the cluster may be and is not.
+		found, _ := values(root, from)
+		if len(found) == 0 && defaults[name] != "" {
 			found = []string{defaults[name]}
 		}
 		if len(found) == 0 {

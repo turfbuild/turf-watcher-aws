@@ -32,12 +32,16 @@ func TestECSModel(t *testing.T) {
 		{"CreateService", `{"cluster":"prod","serviceName":"web"}`, "", "ecs_service cluster=prod name=web"},
 		{"CreateService", `{"serviceName":"web"}`, "", "ecs_service cluster=default name=web"},
 		{"UpdateService", `{"cluster":"` + arn + `cluster/prod","service":"web","desiredCount":3}`, "", "ecs_service cluster=prod name=web"},
-		// The newer ARN of a service has its cluster. The older does not, and
-		// is not read as the default cluster's.
+		// A service by its name alone is in the default cluster.
+		{"UpdateService", `{"service":"web"}`, "", "ecs_service cluster=default name=web"},
+		{"DeleteService", `{"service":"web"}`, "", "ecs_service cluster=default name=web"},
+		// The newer ARN of a service has its cluster. The older does not, and a
+		// call that names no cluster is for the default one.
 		{"DeleteService", `{"service":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
-		{"DeleteService", `{"service":"` + arn + `service/web"}`, "", "unnamed"},
+		{"DeleteService", `{"service":"` + arn + `service/web"}`, "", "ecs_service cluster=default name=web"},
 		{"DeleteService", `{"cluster":"prod","service":"` + arn + `service/web"}`, "", "ecs_service cluster=prod name=web"},
 		{"TagResource", `{"resourceArn":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
+		// A tag by the older ARN has no cluster to default.
 		{"TagResource", `{"resourceArn":"` + arn + `service/web"}`, "", "unnamed"},
 		{"StopServiceDeployment", `{"serviceDeploymentArn":"` + arn + `service-deployment/prod/web/d-1"}`, "", "ecs_service cluster=prod name=web"},
 		{"RegisterTaskDefinition", `{"family":"web"}`, `{"taskDefinition":{"family":"web","revision":7}}`, "ecs_task_definition family=web revision=7"},
