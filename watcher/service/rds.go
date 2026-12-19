@@ -46,9 +46,11 @@ var rds = Service{
 				Calls:    []string{"DisableHttpEndpoint", "EnableHttpEndpoint"},
 			},
 			{
-				// A global cluster made from a cluster takes the cluster in.
+				// A global cluster made from a cluster takes the cluster in. The
+				// cluster's ARN says its region, which need not be the call's.
 				Type:     "aws_rds_cluster",
 				Identity: Fields{"cluster_identifier": {{"request.sourceDBClusterIdentifier", RDSClusterOfARN}}},
+				Region:   []From{{"request.sourceDBClusterIdentifier", ARNRegion}},
 				Calls:    []string{"CreateGlobalCluster"},
 			},
 			{

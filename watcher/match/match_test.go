@@ -63,6 +63,7 @@ func TestMatch(t *testing.T) {
 		15: item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket_versioning"),
 		16: item(`{"account_id":"111122223333","bucket":"b","region":"us-west-2"}`, "aws_s3_bucket_policy"),
 		17: item(`{"account_id":"111122223333","name":"hello","region":"us-west-2"}`, "aws_ecs_cluster"),
+		18: item(`{"account_id":"111122223333","cluster_identifier":"aurora","region":"us-east-1"}`, "aws_rds_cluster"),
 	}
 	ix := match.NewIndex(service.Default, items, match.Scope{})
 	for _, tt := range []struct {
@@ -87,6 +88,10 @@ func TestMatch(t *testing.T) {
 		{"an ARN that the call does not have", "logs", "PutTransformer", west, `{"logGroupIdentifier":"g"}`, []int{11}},
 		{"one in each account", "iam", "EnableOutboundWebIdentityFederation", east, `null`, []int{12}},
 		{"a number", "lambda", "DeleteLayerVersion20181031", west, `{"layerName":"deps","versionNumber":4}`, []int{13}},
+		{"an object in a region the call names", "rds", "CreateGlobalCluster", west,
+			`{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"arn:aws:rds:us-east-1:111122223333:cluster:aurora"}`, []int{18}},
+		{"not the one with its name in the call's region", "rds", "CreateGlobalCluster", west,
+			`{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"arn:aws:rds:us-west-2:111122223333:cluster:aurora"}`, nil},
 		{"a function given by ARN in the configuration", "lambda", "UpdateAlias20150331", west, `{"functionName":"hello","name":"live"}`, []int{14}},
 	} {
 		if got := matches(ix, wrote(t, tt.source, tt.call, tt.region, tt.request)); !slices.Equal(got, tt.want) {

@@ -132,9 +132,13 @@ func key(typ, region string, attrs map[string]string) string {
 func (ix *Index) Match(account, region string, objects []service.Object) []int {
 	var found []int
 	for _, o := range objects {
-		candidates := ix.exact[key(o.Type, region, o.Attributes)]
+		in := region
+		if o.Region != "" {
+			in = o.Region
+		}
+		candidates := ix.exact[key(o.Type, in, o.Attributes)]
 		if o.Partial {
-			candidates = ix.partial(region, o)
+			candidates = ix.partial(in, o)
 		}
 		for _, i := range candidates {
 			if a := ix.items[i].account; a == "" || a == account {

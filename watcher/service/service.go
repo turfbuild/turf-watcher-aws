@@ -150,6 +150,10 @@ type Rule struct {
 	// Unless are places where a call must have nothing: it then writes only a
 	// part of what it names.
 	Unless []From
+	// Region is where a call names the region of the object it writes, when
+	// that may be another than the call's: a global database made in one
+	// region from a cluster in another. Empty, or nothing there: the call's.
+	Region []From
 	// Calls write the one object they name.
 	Calls []string
 	// GoesWith are calls that name a parent and take the object along. They
@@ -186,6 +190,9 @@ type Object struct {
 	// Partial: the call named only these attributes, and wrote every object
 	// that has them.
 	Partial bool
+	// Region is the object's region when the call names one other than its
+	// own. Empty: the call's.
+	Region string
 }
 
 // Outcome is what the rules say of a call.
@@ -322,6 +329,11 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	if len(out) == 0 && (found || !other) {
 		return nil, Unnamed
 	}
+	for i := range out {
+		if out[i].Region == e.Region {
+			out[i].Region = ""
+		}
+	}
 	return out, Mapped
 }
 
@@ -375,16 +387,28 @@ func (r *Rule) build(root map[string]any, partial bool) (out []Object, applies, 
 		}
 		for _, a := range product(root, r.Identity, r.Defaults) {
 			if len(a) > 0 {
-				out = append(out, Object{Type: r.Type, Attributes: a, Partial: true})
+				out = append(out, Object{Type: r.Type, Attributes: a, Partial: true, Region: r.region(root)})
 			}
 		}
 		return out, true, len(out) > 0
 	}
 	attrs, ok := r.read(root)
 	for _, a := range attrs {
-		out = append(out, Object{Type: r.Type, Attributes: a})
+		out = append(out, Object{Type: r.Type, Attributes: a, Region: r.region(root)})
 	}
 	return out, true, ok
+}
+
+// region is the region that a call names for the rule's object, or "" for the
+// call's own.
+func (r *Rule) region(root map[string]any) string {
+	if len(r.Region) == 0 {
+		return ""
+	}
+	if found, _ := values(root, r.Region); len(found) > 0 {
+		return found[0]
+	}
+	return ""
 }
 
 // call is the event's name as the rules have it.

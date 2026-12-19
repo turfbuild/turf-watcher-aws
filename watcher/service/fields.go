@@ -291,9 +291,18 @@ const (
 	// may have a % of its own. A value that is not encoded reads as it is, and
 	// one that is not a valid encoding as nothing.
 	PathEscaped Format = "PathEscaped"
+	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
+	// for an ARN without one or a value that is not an ARN.
+	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	ARNRegion: func(s string) string {
+		if p := strings.SplitN(s, ":", 6); len(p) == 6 && p[0] == "arn" {
+			return p[3]
+		}
+		return ""
+	},
 	PathEscaped: func(s string) string {
 		if u, err := url.PathUnescape(s); err == nil {
 			return u

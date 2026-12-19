@@ -89,6 +89,8 @@ func TestRDSModel(t *testing.T) {
 		{"SwitchoverBlueGreenDeployment", `{"blueGreenDeploymentIdentifier":"bgd-1"}`, "", "unnamed"},
 		// A global cluster made from a cluster takes that cluster in.
 		{"CreateGlobalCluster", `{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"` + arn + `cluster:aurora"}`, "", "rds_cluster cluster_identifier=aurora"},
+		{"CreateGlobalCluster", `{"globalClusterIdentifier":"g","sourceDBClusterIdentifier":"arn:aws:rds:us-east-1:111122223333:cluster:aurora"}`, "",
+			"rds_cluster cluster_identifier=aurora in us-east-1"},
 		{"CreateGlobalCluster", `{"globalClusterIdentifier":"g","engine":"aurora-postgresql"}`, "", "unnamed"},
 		{"ModifyGlobalCluster", `{"globalClusterIdentifier":"g"}`, "", "not_mapped"},
 	})

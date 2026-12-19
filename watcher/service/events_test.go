@@ -26,6 +26,9 @@ func objects(t *testing.T, record string) string {
 		for _, name := range slices.Sorted(maps.Keys(o.Attributes)) {
 			s += " " + name + "=" + o.Attributes[name]
 		}
+		if o.Region != "" {
+			s += " in " + o.Region
+		}
 		out = append(out, s)
 	}
 	slices.Sort(out)
