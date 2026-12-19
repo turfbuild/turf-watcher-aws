@@ -53,21 +53,27 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    What is true of a whole service is a field of `Service`: `DatedNames`, `Recorded`, `Wrapped` (EC2's
    XML) and `Internal` (events of what a service does by itself, which name their objects only in
    `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
+   An argument that a call may leave out, and that AWS then takes as a named object (ECS's cluster
+   `default`, EventBridge's bus `default`), goes into the rule's `Defaults`. Attributes of one
+   identity that come from the elements of one list are read element by element. An identity whose
+   attributes have several spellings, or are not what calls name (a secret's ARN with its suffix, a
+   queue's URL), is read through `Service.Identities` with the same formats as the rules.
    A call that in one of its forms names nothing a rule can read goes into `Unnamed` with the reason,
    so that the log asks nobody to report it. If a covered type is missed that way, the README's list
    of changes through something else says so.
 4. A new service also goes into `All`, gets its copy of AWS's list of calls with
    `hack/service-reference.sh <event source>` (teach `prefix` there an IAM prefix that differs from
-   it), comes out of `unmapped_test.go`,
-   and needs a list of every call that writes: in a rule, in
-   `NotMapped` or in `Ignored`, with a reason. The tests hold you to it.
+   it), comes out of `unmapped_test.go`, and needs a list of every call that writes: in a rule, in
+   `NotMapped` or in `Ignored`, with a reason. The tests hold you to it. `hack/draft-rules` drafts
+   the file; its `CALIBRATION.md` says what to check by hand.
 5. Scrub events before they go into testdata: account 111122223333, addresses from 192.0.2.0/24, no
    keys, no names of people or projects.
 
 ## Constraints
 
 - **Exact rules only.** A rule builds an identity from named fields, and the index compares it. No
-  search of an event's values, no match on a part of a name, no fallback. What has no rule is
+  search of an event's values, no match on a part of a name, no fallback but the default that AWS
+  documents for an argument left out. What has no rule is
   reported: a type as uncovered, a call in the metric and once in the log.
 - **Read-only.** The only AWS calls are `LookupEvents` and `GetCallerIdentity`, and the SDK's own to
   sign in.

@@ -154,26 +154,32 @@ Not covered:
 - **Types without an identity.** The AWS provider gives a resource identity to 594 of its 1,775
   types (6.75.0), and only those are ever in a watch set. `aws_lambda_function_url` has none, so a
   change to a function's URL is found by the sweep and not by the watcher.
-- **Changes through something else.** A call is matched to the objects that it names, and some calls
-  name only a part of what they change. Detaching an Elastic IP names an association and not the
-  address, and detaching a network interface names an attachment and neither the interface nor the
-  instance. Security groups changed on a network interface are not matched to its instance, nor is a
-  volume's new size. Tags of a key pair go by its ID, and so does a key pair that is deleted by ID:
-  the identity has its name. Deleting a security group does not name the rules that are resources of
-  their own, deleting a subnet does not name its route table associations, and the deletion of a KMS
-  key does not name its aliases. A Systems Manager association that is deleted by its document and
-  instance, the older form, is not named by its ID. Tags of an EKS capability are not matched, since
-  no rule reads its ARN. An ECS service named only by the older form of its ARN, which has no
-  cluster, is not matched. A managed Contributor Insights rule is deleted by its rule's name, which
-  its identity does not have. Moving a CloudFront alias or domain names the distribution that it
-  goes to and not the one that it leaves, and tags of a key value store go by an ID that its
-  identity does not have. An instance terminated in an Auto Scaling group by its ID alone, the older
-  form, does not name the group. An RDS failover names the instance that becomes the writer and not
-  the one that stops being it, and a blue/green switchover names neither instance. Deleting an API
-  Gateway resource deletes the resources under it, which it does not name. The sweep finds these.
+- **Changes through something else.** A call is matched to the objects that it names, and some
+  calls name only a part of what they change. The sweep finds these:
+  - EC2: detaching an Elastic IP names an association and not the address, and detaching a network
+    interface names an attachment and neither the interface nor the instance. Security groups
+    changed on a network interface are not matched to its instance, nor is a volume's new size.
+    Tags of a key pair go by its ID, and so does a key pair that is deleted by ID: the identity has
+    its name. Deleting a security group does not name the rules that are resources of their own,
+    and deleting a subnet does not name its route table associations.
+  - KMS: the deletion of a key does not name its aliases.
+  - Systems Manager: an association that is deleted by its document and instance, the older form,
+    is not named by its ID.
+  - EKS: tags of a capability are not matched, since no rule reads its ARN.
+  - ECS: a service named only by the older form of its ARN, which has no cluster, is not matched.
+  - CloudWatch: a managed Contributor Insights rule is deleted by its rule's name, which its
+    identity does not have.
+  - CloudFront: moving an alias or a domain names the distribution that it goes to and not the one
+    that it leaves, and tags of a key value store go by an ID that its identity does not have.
+  - Auto Scaling: an instance terminated by its ID alone, the older form, does not name its group.
+  - RDS: a failover names the instance that becomes the writer and not the one that stops being
+    it, and a blue/green switchover names neither instance.
+  - API Gateway: deleting a resource deletes the resources under it, which it does not name.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
-- **Other services**, which have no rules yet.
+- **Other services**, which have no rules yet. Of the 594 types with an identity, 204 have rules
+  and 15 more a stated reason for having none; the others are listed by service in
+  [`unmapped_test.go`](watcher/service/unmapped_test.go).
 - **Changes that AWS makes without a call**, such as an automatic version upgrade, unless
   CloudTrail records one.
 
