@@ -222,10 +222,6 @@ var unmapped = map[string][]string{
 		"aws_ram_permission", "aws_ram_principal_association", "aws_ram_resource_association",
 		"aws_ram_resource_share_associations_exclusive",
 	},
-	"rds": {
-		"aws_db_instance", "aws_db_parameter_group", "aws_db_subnet_group", "aws_rds_certificate", "aws_rds_cluster",
-		"aws_rds_cluster_instance", "aws_rds_integration", "aws_rds_tenant_database",
-	},
 	"redshift": {"aws_redshift_integration", "aws_redshift_namespace_registration"},
 	"rekognition": {
 		"aws_rekognition_collection", "aws_rekognition_project", "aws_rekognition_stream_processor",

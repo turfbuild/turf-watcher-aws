@@ -219,6 +219,18 @@ const (
 	// ScalingPolicyGroupOfARN is the group in that ARN.
 	ScalingPolicy           Format = "ScalingPolicy"
 	ScalingPolicyGroupOfARN Format = "ScalingPolicyGroupOfARN"
+	// RDSName is the name of an RDS object, which RDS keeps in lower case,
+	// from the name or the ARN. RDSInstanceOfARN, RDSClusterOfARN and so on
+	// are the name in an ARN of that kind: db:, cluster:, pg:, subgrp: and
+	// tenant-database:.
+	RDSName                Format = "RDSName"
+	RDSInstanceOfARN       Format = "RDSInstanceOfARN"
+	RDSClusterOfARN        Format = "RDSClusterOfARN"
+	RDSParameterGroupOfARN Format = "RDSParameterGroupOfARN"
+	RDSSubnetGroupOfARN    Format = "RDSSubnetGroupOfARN"
+	RDSTenantDatabaseOfARN Format = "RDSTenantDatabaseOfARN"
+	// RDSIntegrationARN is an ARN, if it is an RDS integration's.
+	RDSIntegrationARN Format = "RDSIntegrationARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -376,6 +388,27 @@ var formats = map[Format]func(string) string{
 		_, rest, _ = strings.Cut(rest, ":autoScalingGroupName/")
 		group, _, _ := strings.Cut(rest, ":policyName/")
 		return group
+	},
+	RDSName: func(s string) string {
+		if isARN(s) {
+			p := strings.SplitN(s, ":", 7)
+			if len(p) != 7 || p[2] != "rds" {
+				return ""
+			}
+			s = p[6]
+		}
+		return strings.ToLower(s)
+	},
+	RDSInstanceOfARN:       func(s string) string { return strings.ToLower(ofARN(s, "rds", "db:")) },
+	RDSClusterOfARN:        func(s string) string { return strings.ToLower(ofARN(s, "rds", "cluster:")) },
+	RDSParameterGroupOfARN: func(s string) string { return strings.ToLower(ofARN(s, "rds", "pg:")) },
+	RDSSubnetGroupOfARN:    func(s string) string { return strings.ToLower(ofARN(s, "rds", "subgrp:")) },
+	RDSTenantDatabaseOfARN: func(s string) string { return ofARN(s, "rds", "tenant-database:") },
+	RDSIntegrationARN: func(s string) string {
+		if ofARN(s, "rds", "integration:") == "" {
+			return ""
+		}
+		return s
 	},
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {

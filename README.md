@@ -145,6 +145,7 @@ the engine's sweep keeps reading it.
 | Route 53 | `aws_route53_record`, `aws_route53_vpc_association_authorization`, `aws_route53_zone`, `aws_route53_zone_association` |
 | CloudFront | `aws_cloudfront_distribution`, `aws_cloudfront_key_value_store`, `aws_cloudfront_realtime_log_config` |
 | Auto Scaling | `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
+| RDS | `aws_db_instance`, `aws_db_parameter_group`, `aws_db_subnet_group`, `aws_rds_certificate`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_integration`, `aws_rds_tenant_database` |
 
 Not covered:
 
@@ -165,7 +166,9 @@ Not covered:
   its identity does not have. Moving a CloudFront alias or domain names the distribution that it
   goes to and not the one that it leaves, and tags of a key value store go by an ID that its
   identity does not have. An instance terminated in an Auto Scaling group by its ID alone, the older
-  form, does not name the group. The sweep finds these.
+  form, does not name the group. An RDS failover names the instance that becomes the writer and not
+  the one that stops being it, and a blue/green switchover names neither instance. The sweep finds
+  these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.
