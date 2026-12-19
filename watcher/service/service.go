@@ -157,7 +157,7 @@ type compiled struct {
 }
 
 // All are the services with rules.
-func All() []Service { return []Service{lambda, iam, ssm, s3, logs, ec2, kms, sqs} }
+func All() []Service { return []Service{lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager} }
 
 // Default is the registry of All.
 var Default = New(All())

@@ -138,6 +138,11 @@ const (
 	// takes: https://sqs.us-west-2.amazonaws.com/111122223333/q and the older
 	// https://us-west-2.queue.amazonaws.com/111122223333/q, which are one queue.
 	QueueURL Format = "QueueURL"
+	// SecretName is a Secrets Manager secret's name, from the name, the ARN, or
+	// the ARN without the six random characters that AWS adds to its end. A
+	// partial ARN of a name that itself ends in a hyphen and six letters or
+	// digits reads as a shorter name, which AWS's documentation warns of too.
+	SecretName Format = "SecretName"
 )
 
 var formats = map[Format]func(string) string{
@@ -176,6 +181,16 @@ var formats = map[Format]func(string) string{
 			return ""
 		}
 		return "https://sqs." + region + ".amazonaws.com/" + account + "/" + name
+	},
+	SecretName: func(s string) string {
+		if !isARN(s) {
+			return s
+		}
+		name := ofARN(s, "secretsmanager", "secret:")
+		if i := strings.LastIndexByte(name, '-'); i > 0 && len(name)-i == 7 && alphanumeric(name[i+1:]) {
+			return name[:i]
+		}
+		return name
 	},
 	CIDR: func(s string) string {
 		p, err := netip.ParsePrefix(s)
@@ -227,6 +242,10 @@ func function(s string) (name, qualifier string) {
 	}
 	name, qualifier, _ = strings.Cut(s, ":")
 	return name, qualifier
+}
+
+func alphanumeric(s string) bool {
+	return strings.Trim(s, "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ") == ""
 }
 
 func isARN(s string) bool { return strings.HasPrefix(s, "arn:") }

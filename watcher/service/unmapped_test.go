@@ -290,10 +290,6 @@ var unmapped = map[string][]string{
 		"aws_sagemaker_servicecatalog_portfolio_status", "aws_sagemaker_training_job", "aws_sagemaker_user_profile",
 	},
 	"scheduler": {"aws_scheduler_schedule"},
-	"secretsmanager": {
-		"aws_secretsmanager_secret", "aws_secretsmanager_secret_policy", "aws_secretsmanager_secret_rotation",
-		"aws_secretsmanager_secret_version",
-	},
 	"securityhub": {
 		"aws_securityhub_account_v2", "aws_securityhub_action_target", "aws_securityhub_aggregator_v2",
 		"aws_securityhub_automation_rule", "aws_securityhub_automation_rule_v2", "aws_securityhub_configuration_policy",
