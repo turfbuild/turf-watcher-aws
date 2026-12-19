@@ -163,6 +163,7 @@ type compiled struct {
 func All() []Service {
 	return []Service{
 		lambda, iam, ssm, s3, logs, ec2, kms, sqs, secretsmanager, ecr, eks, ecs, dynamodb, sns, monitoring,
+		elasticloadbalancing,
 		rds,
 		autoscaling,
 		cloudfront,

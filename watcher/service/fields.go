@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -231,6 +232,21 @@ const (
 	RDSTenantDatabaseOfARN Format = "RDSTenantDatabaseOfARN"
 	// RDSIntegrationARN is an ARN, if it is an RDS integration's.
 	RDSIntegrationARN Format = "RDSIntegrationARN"
+	// LoadBalancerARN, ListenerARN, ListenerRuleARN, TargetGroupARN and
+	// TrustStoreARN are an ARN, if it is one of that kind of Elastic Load
+	// Balancing's. A listener's ARN is its load balancer's with listener/ for
+	// loadbalancer/ and an ID after it, and a rule's is its listener's with
+	// listener-rule/ and an ID after it: LoadBalancerOfListenerARN,
+	// ListenerOfRuleARN and LoadBalancerOfRuleARN read the one out of the
+	// other.
+	LoadBalancerARN           Format = "LoadBalancerARN"
+	ListenerARN               Format = "ListenerARN"
+	ListenerRuleARN           Format = "ListenerRuleARN"
+	TargetGroupARN            Format = "TargetGroupARN"
+	TrustStoreARN             Format = "TrustStoreARN"
+	LoadBalancerOfListenerARN Format = "LoadBalancerOfListenerARN"
+	ListenerOfRuleARN         Format = "ListenerOfRuleARN"
+	LoadBalancerOfRuleARN     Format = "LoadBalancerOfRuleARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -410,6 +426,14 @@ var formats = map[Format]func(string) string{
 		}
 		return s
 	},
+	LoadBalancerARN:           func(s string) string { return elb(s, "loadbalancer", 3, "", 0) },
+	ListenerARN:               func(s string) string { return elb(s, "listener", 4, "", 0) },
+	ListenerRuleARN:           func(s string) string { return elb(s, "listener-rule", 5, "", 0) },
+	TargetGroupARN:            func(s string) string { return elb(s, "targetgroup", 2, "", 0) },
+	TrustStoreARN:             func(s string) string { return elb(s, "truststore", 2, "", 0) },
+	LoadBalancerOfListenerARN: func(s string) string { return elb(s, "listener", 4, "loadbalancer", 1) },
+	ListenerOfRuleARN:         func(s string) string { return elb(s, "listener-rule", 5, "listener", 1) },
+	LoadBalancerOfRuleARN:     func(s string) string { return elb(s, "listener-rule", 5, "loadbalancer", 2) },
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""
@@ -490,6 +514,20 @@ func ofECS(s, kind string, n, i int) string {
 		return ""
 	}
 	return p[i]
+}
+
+// elb reads an Elastic Load Balancing ARN of a kind, whose resource has n
+// parts after kind/. It answers the ARN itself, or with as the kind and the
+// last drop parts left out: the ARN of what has the object.
+func elb(s, kind string, n int, as string, drop int) string {
+	p := strings.Split(ofARN(s, "elasticloadbalancing", kind+"/"), "/")
+	if len(p) != n || slices.Contains(p, "") {
+		return ""
+	}
+	if as == "" {
+		return s
+	}
+	return s[:strings.LastIndex(s, ":"+kind+"/")] + ":" + as + "/" + strings.Join(p[:n-drop], "/")
 }
 
 func alphanumeric(s string) bool {

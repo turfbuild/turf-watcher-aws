@@ -146,6 +146,7 @@ the engine's sweep keeps reading it.
 | CloudFront | `aws_cloudfront_distribution`, `aws_cloudfront_key_value_store`, `aws_cloudfront_realtime_log_config` |
 | Auto Scaling | `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
 | RDS | `aws_db_instance`, `aws_db_parameter_group`, `aws_db_subnet_group`, `aws_rds_certificate`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_integration`, `aws_rds_tenant_database` |
+| Elastic Load Balancing | `aws_alb`, `aws_alb_listener`, `aws_alb_listener_rule`, `aws_alb_target_group`, `aws_alb_target_group_attachment`, `aws_elb`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_lb_trust_store` |
 
 Not covered:
 

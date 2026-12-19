@@ -128,12 +128,6 @@ var unmapped = map[string][]string{
 		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
 		"aws_efs_mount_target", "aws_efs_replication_configuration",
 	},
-	"elb": {"aws_elb"},
-	"elbv2": {
-		"aws_alb", "aws_alb_listener", "aws_alb_listener_rule", "aws_alb_target_group", "aws_alb_target_group_attachment",
-		"aws_lb", "aws_lb_listener", "aws_lb_listener_rule", "aws_lb_target_group", "aws_lb_target_group_attachment",
-		"aws_lb_trust_store",
-	},
 	"eventbridgev2": {"aws_eventbridgev2_event_bus"},
 	"firehose":      {"aws_kinesis_firehose_delivery_stream"},
 	"fis":           {"aws_fis_safety_lever_state"},
