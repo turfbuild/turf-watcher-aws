@@ -13,16 +13,19 @@ var sns = Service{
 			Type:     "aws_sns_topic",
 			Identity: Fields{"arn": {{"response.topicArn", ""}}},
 			Calls:    []string{"CreateTopic"},
+			Seen:     []string{"CreateTopic"},
 		},
 		{
 			Type:     "aws_sns_topic",
 			Identity: Fields{"arn": {{"request.topicArn", ""}}},
 			Calls:    []string{"AddPermission", "DeleteTopic", "RemovePermission", "SetTopicAttributes"},
+			Seen:     []string{"DeleteTopic", "SetTopicAttributes"},
 		},
 		{
 			Type:     "aws_sns_topic",
 			Identity: Fields{"arn": {{"request.resourceArn", ""}}},
 			Calls:    []string{"PutDataProtectionPolicy", "TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			// The policy is an attribute of the topic, and a permission is a
@@ -30,6 +33,7 @@ var sns = Service{
 			Type:     "aws_sns_topic_policy",
 			Identity: Fields{"arn": {{"request.topicArn", ""}}},
 			Calls:    []string{"AddPermission", "DeleteTopic", "RemovePermission", "SetTopicAttributes"},
+			Seen:     []string{"DeleteTopic", "SetTopicAttributes"},
 		},
 		{
 			Type:     "aws_sns_topic_data_protection_policy",
@@ -40,6 +44,7 @@ var sns = Service{
 			Type:     "aws_sns_topic_data_protection_policy",
 			Identity: Fields{"arn": {{"request.topicArn", ""}}},
 			Calls:    []string{"DeleteTopic"},
+			Seen:     []string{"DeleteTopic"},
 		},
 		{
 			// A subscription that waits for its confirmation has no ARN yet.
@@ -49,6 +54,7 @@ var sns = Service{
 				"topic": {{"response.subscriptionArn", SubscriptionTopic}},
 			},
 			Calls: []string{"ConfirmSubscription", "Subscribe"},
+			Seen:  []string{"Subscribe"},
 		},
 		{
 			Type: "aws_sns_topic_subscription",
@@ -57,11 +63,13 @@ var sns = Service{
 				"topic": {{"request.subscriptionArn", SubscriptionTopic}},
 			},
 			Calls: []string{"SetSubscriptionAttributes", "Unsubscribe"},
+			Seen:  []string{"SetSubscriptionAttributes", "Unsubscribe"},
 		},
 		{
 			Type:     "aws_sns_topic_subscription",
 			Identity: Fields{"topic": {{"request.topicArn", ""}}},
 			GoesWith: []string{"DeleteTopic"},
+			Seen:     []string{"DeleteTopic"},
 		},
 	},
 	Identities: map[string]Fields{
