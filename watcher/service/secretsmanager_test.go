@@ -5,6 +5,41 @@ import (
 	"testing"
 )
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestSecretsManagerEvents(t *testing.T) {
+	testEvents(t, secretsmanager, map[string]string{
+		"CreateSecret": "secretsmanager_secret arn=example-secret",
+		"DeleteResourcePolicy": lines(
+			"secretsmanager_secret arn=example-secret",
+			"secretsmanager_secret_policy secret_arn=example-secret",
+		),
+		"DeleteSecret": lines(
+			"+secretsmanager_secret_version secret_id=example-secret",
+			"secretsmanager_secret arn=example-secret",
+			"secretsmanager_secret_policy secret_arn=example-secret",
+			"secretsmanager_secret_rotation secret_id=example-secret",
+		),
+		"EndSecretVersionDelete": "ignored",
+		"PutResourcePolicy": lines(
+			"secretsmanager_secret arn=example-secret",
+			"secretsmanager_secret_policy secret_arn=example-secret",
+		),
+		"PutSecretValue": lines(
+			"+secretsmanager_secret_version secret_id=example-secret",
+			"secretsmanager_secret_version secret_id=example-secret version_id=example-oob-token-000000000000000001",
+		),
+		"StartSecretVersionDelete": "ignored",
+		"TagResource":              "secretsmanager_secret arn=example-secret",
+		"UntagResource":            "secretsmanager_secret arn=example-secret",
+		"UpdateSecret": lines(
+			"+secretsmanager_secret_version secret_id=example-secret",
+			"secretsmanager_secret arn=example-secret",
+		),
+		"UpdateSecretVersionStage": "secretsmanager_secret_version secret_id=example-secret version_id=terraform-exampletoken00000000000005",
+	})
+}
+
 func TestSecretsManagerModel(t *testing.T) {
 	const arn = "arn:aws:secretsmanager:us-west-2:111122223333:secret:db/password-AbC123"
 	testModelled(t, secretsmanager, []modelled{

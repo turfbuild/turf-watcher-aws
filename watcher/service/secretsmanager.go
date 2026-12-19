@@ -6,12 +6,16 @@ package service
 // and in the identity.
 var secretsmanager = Service{
 	Source: "secretsmanager.amazonaws.com",
+	// A version that has lost its last staging label is deleted by the
+	// service, and these events name nothing.
+	Internal: []string{"EndSecretVersionDelete", "StartSecretVersionDelete"},
 
 	Rules: []Rule{
 		{
 			Type:     "aws_secretsmanager_secret",
 			Identity: Fields{"arn": {{"request.name", SecretName}}},
 			Calls:    []string{"CreateSecret"},
+			Seen:     []string{"CreateSecret"},
 		},
 		{
 			Type:     "aws_secretsmanager_secret",
@@ -21,16 +25,19 @@ var secretsmanager = Service{
 				"PutResourcePolicy", "RemoveRegionsFromReplication", "ReplicateSecretToRegions", "RestoreSecret",
 				"StopReplicationToReplica", "TagResource", "UntagResource", "UpdateSecret",
 			},
+			Seen: []string{"DeleteResourcePolicy", "DeleteSecret", "PutResourcePolicy", "TagResource", "UntagResource", "UpdateSecret"},
 		},
 		{
 			Type:     "aws_secretsmanager_secret_policy",
 			Identity: Fields{"secret_arn": {{"request.secretId", SecretName}}},
 			Calls:    []string{"DeleteResourcePolicy", "DeleteSecret", "PutResourcePolicy", "RestoreSecret"},
+			Seen:     []string{"DeleteResourcePolicy", "DeleteSecret", "PutResourcePolicy"},
 		},
 		{
 			Type:     "aws_secretsmanager_secret_rotation",
 			Identity: Fields{"secret_id": {{"request.secretId", SecretName}}},
 			Calls:    []string{"CancelRotateSecret", "DeleteSecret", "RestoreSecret", "RotateSecret"},
+			Seen:     []string{"DeleteSecret"},
 		},
 		{
 			// A version that the call does not name is a new one, and its ID is
@@ -41,6 +48,7 @@ var secretsmanager = Service{
 				"version_id": {{"request.clientRequestToken", ""}, {"response.versionId", ""}},
 			},
 			Calls: []string{"PutSecretValue"},
+			Seen:  []string{"PutSecretValue"},
 		},
 		{
 			// Moving a label changes the version that it leaves and the one that
@@ -51,6 +59,7 @@ var secretsmanager = Service{
 				"version_id": {{"request.moveToVersionId", ""}},
 			},
 			Calls: []string{"UpdateSecretVersionStage"},
+			Seen:  []string{"UpdateSecretVersionStage"},
 		},
 		{
 			Type: "aws_secretsmanager_secret_version",
@@ -59,6 +68,7 @@ var secretsmanager = Service{
 				"version_id": {{"request.removeFromVersionId", ""}},
 			},
 			Calls: []string{"UpdateSecretVersionStage"},
+			Seen:  []string{"UpdateSecretVersionStage"},
 		},
 		{
 			// A new current version takes AWSCURRENT from the one before, and a
@@ -66,6 +76,7 @@ var secretsmanager = Service{
 			Type:     "aws_secretsmanager_secret_version",
 			Identity: Fields{"secret_id": {{"request.secretId", SecretName}}},
 			GoesWith: []string{"DeleteSecret", "PutSecretValue", "RestoreSecret", "UpdateSecret"},
+			Seen:     []string{"DeleteSecret", "PutSecretValue", "UpdateSecret"},
 		},
 	},
 	Identities: map[string]Fields{
@@ -83,5 +94,8 @@ var secretsmanager = Service{
 	},
 	Ignored: map[string][]string{
 		"it checks a policy and changes nothing": {"ValidateResourcePolicy"},
+		"the service deletes a version that no staging label is on, which no configuration holds": {
+			"EndSecretVersionDelete", "StartSecretVersionDelete",
+		},
 	},
 }
