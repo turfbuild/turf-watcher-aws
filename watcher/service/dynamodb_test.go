@@ -2,6 +2,35 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestDynamoDBEvents(t *testing.T) {
+	testEvents(t, dynamodb, map[string]string{
+		"CreateTable": lines(
+			"dynamodb_global_secondary_index index_name=example-gsi table_name=example-table",
+			"dynamodb_resource_policy resource_arn=example-table",
+			"dynamodb_table name=example-table",
+		),
+		"DeleteResourcePolicy": "dynamodb_resource_policy resource_arn=example-table",
+		"DeleteTable": lines(
+			"+dynamodb_global_secondary_index table_name=example-table",
+			"dynamodb_resource_policy resource_arn=example-table",
+			"dynamodb_table name=example-table",
+		),
+		"DeleteTable failed": lines(
+			"+dynamodb_global_secondary_index table_name=example-table",
+			"dynamodb_resource_policy resource_arn=example-table",
+			"dynamodb_table name=example-table",
+		),
+		"PutResourcePolicy":  "dynamodb_resource_policy resource_arn=example-table",
+		"TagResource":        "dynamodb_table name=example-table",
+		"UntagResource":      "dynamodb_table name=example-table",
+		"UpdateTable":        "dynamodb_table name=example-table",
+		"UpdateTable failed": "dynamodb_table name=example-table",
+		"UpdateTimeToLive":   "dynamodb_table name=example-table",
+	})
+}
+
 func TestDynamoDBModel(t *testing.T) {
 	const table = "arn:aws:dynamodb:us-west-2:111122223333:table/orders"
 	testModelled(t, dynamodb, []modelled{

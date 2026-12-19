@@ -16,6 +16,7 @@ var dynamodb = Service{
 				"CreateTable", "DeleteTable", "UpdateContinuousBackups", "UpdateTable", "UpdateTableReplicaAutoScaling",
 				"UpdateTimeToLive",
 			},
+			Seen: []string{"CreateTable", "DeleteTable", "UpdateTable", "UpdateTimeToLive"},
 		},
 		{
 			Type:     "aws_dynamodb_table",
@@ -31,6 +32,7 @@ var dynamodb = Service{
 			Type:     "aws_dynamodb_table",
 			Identity: Fields{"name": {{"request.resourceArn", DynamoDBTable}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_dynamodb_global_secondary_index",
@@ -39,6 +41,7 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"CreateTable"},
+			Seen:  []string{"CreateTable"},
 		},
 		{
 			Type: "aws_dynamodb_global_secondary_index",
@@ -47,6 +50,7 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"UpdateTable"},
+			Seen:  []string{"UpdateTable"},
 		},
 		{
 			Type: "aws_dynamodb_global_secondary_index",
@@ -55,6 +59,7 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"UpdateTable"},
+			Seen:  []string{"UpdateTable"},
 		},
 		{
 			Type: "aws_dynamodb_global_secondary_index",
@@ -63,22 +68,26 @@ var dynamodb = Service{
 				"table_name": {{"request.tableName", ""}},
 			},
 			Calls: []string{"UpdateTable"},
+			Seen:  []string{"UpdateTable"},
 		},
 		{
 			Type:     "aws_dynamodb_global_secondary_index",
 			Identity: Fields{"table_name": {{"request.tableName", ""}}},
 			GoesWith: []string{"DeleteTable"},
+			Seen:     []string{"DeleteTable"},
 		},
 		{
 			Type:     "aws_dynamodb_resource_policy",
 			Identity: Fields{"resource_arn": {{"request.resourceArn", DynamoDBResource}}},
 			Calls:    []string{"DeleteResourcePolicy", "PutResourcePolicy"},
+			Seen:     []string{"DeleteResourcePolicy", "PutResourcePolicy"},
 		},
 		{
 			// A table is created with a policy, and deleted with it.
 			Type:     "aws_dynamodb_resource_policy",
 			Identity: Fields{"resource_arn": {{"request.tableName", ""}}},
 			Calls:    []string{"CreateTable", "DeleteTable"},
+			Seen:     []string{"CreateTable", "DeleteTable"},
 		},
 		{
 			Type:     "aws_dynamodb_table_export",
