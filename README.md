@@ -142,6 +142,7 @@ the engine's sweep keeps reading it.
 | CloudWatch | `aws_cloudwatch_alarm_mute_rule`, `aws_cloudwatch_composite_alarm`, `aws_cloudwatch_contributor_insight_rule`, `aws_cloudwatch_contributor_managed_insight_rule`, `aws_cloudwatch_dashboard`, `aws_cloudwatch_metric_alarm`, `aws_cloudwatch_metric_stream`, `aws_cloudwatch_otel_enrichment`, `aws_cloudwatch_resource_metrics_configuration` |
 | EventBridge | `aws_cloudwatch_event_api_destination`, `aws_cloudwatch_event_archive`, `aws_cloudwatch_event_bus`, `aws_cloudwatch_event_bus_policy`, `aws_cloudwatch_event_connection`, `aws_cloudwatch_event_endpoint`, `aws_cloudwatch_event_permission`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` |
 | ACM | `aws_acm_certificate`, `aws_acm_certificate_validation` |
+| Route 53 | `aws_route53_record`, `aws_route53_vpc_association_authorization`, `aws_route53_zone`, `aws_route53_zone_association` |
 
 Not covered:
 

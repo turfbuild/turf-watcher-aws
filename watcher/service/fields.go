@@ -202,6 +202,13 @@ const (
 	EventRuleOfARN Format = "EventRuleOfARN"
 	// CertificateARN is an ARN, if it is an ACM certificate's.
 	CertificateARN Format = "CertificateARN"
+	// HostedZone is a Route 53 hosted zone's ID, with /hostedzone/ before it
+	// or without, as the API takes it and gives it.
+	HostedZone Format = "HostedZone"
+	// RecordName is a Route 53 record's name as the provider keeps it: in
+	// lower case, without the final dot, and with * for the \052 that Route 53
+	// writes at the start of a wildcard.
+	RecordName Format = "RecordName"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -331,6 +338,17 @@ var formats = map[Format]func(string) string{
 	CertificateARN: func(s string) string {
 		if ofARN(s, "acm", "certificate/") == "" {
 			return ""
+		}
+		return s
+	},
+	HostedZone: func(s string) string { return strings.TrimPrefix(s, "/hostedzone/") },
+	RecordName: func(s string) string {
+		if s == "." {
+			return s
+		}
+		s = strings.ToLower(strings.TrimSuffix(s, "."))
+		if after, ok := strings.CutPrefix(s, `\052.`); ok {
+			s = "*." + after
 		}
 		return s
 	},

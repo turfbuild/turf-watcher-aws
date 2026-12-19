@@ -243,11 +243,7 @@ var unmapped = map[string][]string{
 		"aws_resiliencehubv2_user_journey",
 	},
 	"resourceexplorer2": {"aws_resourceexplorer2_index", "aws_resourceexplorer2_view"},
-	"route53": {
-		"aws_route53_record", "aws_route53_vpc_association_authorization", "aws_route53_zone",
-		"aws_route53_zone_association",
-	},
-	"route53resolver": {"aws_route53_resolver_rule", "aws_route53_resolver_rule_association"},
+	"route53resolver":   {"aws_route53_resolver_rule", "aws_route53_resolver_rule_association"},
 	"s3files": {
 		"aws_s3files_access_point", "aws_s3files_file_system", "aws_s3files_file_system_policy", "aws_s3files_mount_target",
 		"aws_s3files_synchronization_configuration",
