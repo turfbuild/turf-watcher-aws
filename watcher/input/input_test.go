@@ -663,7 +663,7 @@ func TestMissingRules(t *testing.T) {
 		}
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateAlias20150331", "requestParameters", map[string]any{"alias": "hunter2"})
 		call(t, f, 0, "eventSource", "lambda.amazonaws.com", "eventName", "UpdateFunctionCode20150331v2", "requestParameters", map[string]any{"functionName": "hello"})
-		call(t, f, 0, "eventSource", "sqs.amazonaws.com", "eventName", "CreateQueue")
+		call(t, f, 0, "eventSource", "example.amazonaws.com", "eventName", "CreateWidget")
 		// A call that is known not to name its object in this form.
 		call(t, f, 0, "eventSource", "ssm.amazonaws.com", "eventName", "DeleteAssociation", "requestParameters", map[string]any{"name": "hunter2", "instanceId": "i-1"})
 		time.Sleep(20 * time.Second)

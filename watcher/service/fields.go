@@ -134,6 +134,10 @@ const (
 	NetworkInterfaceOfARN Format = "NetworkInterfaceOfARN"
 	// KeyID is a KMS key's ID, from the ID or the ARN.
 	KeyID Format = "KeyID"
+	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
+	// takes: https://sqs.us-west-2.amazonaws.com/111122223333/q and the older
+	// https://us-west-2.queue.amazonaws.com/111122223333/q, which are one queue.
+	QueueURL Format = "QueueURL"
 )
 
 var formats = map[Format]func(string) string{
@@ -166,6 +170,13 @@ var formats = map[Format]func(string) string{
 	NetworkACLOfARN:       func(s string) string { return ofARN(s, "ec2", "network-acl/") },
 	NetworkInterfaceOfARN: func(s string) string { return ofARN(s, "ec2", "network-interface/") },
 	KeyID:                 func(s string) string { return nameOrARN(s, "kms", "key/") },
+	QueueURL: func(s string) string {
+		region, account, name, ok := Queue(s)
+		if !ok {
+			return ""
+		}
+		return "https://sqs." + region + ".amazonaws.com/" + account + "/" + name
+	},
 	CIDR: func(s string) string {
 		p, err := netip.ParsePrefix(s)
 		if err != nil {
@@ -244,4 +255,40 @@ func nameOrARN(s, service, prefix string) string {
 func upTo(s, separator string) string {
 	s, _, _ = strings.Cut(s, separator)
 	return s
+}
+
+// Queue reads an SQS queue's URL: https://sqs.us-west-2.amazonaws.com/111122223333/q,
+// in China amazonaws.com.cn, and the older https://us-west-2.queue.amazonaws.com/111122223333/q
+// and https://queue.amazonaws.com/111122223333/q, which is in us-east-1. Its
+// region and account are where the queue is, which an identity of a queue
+// names in no other way.
+func Queue(url string) (region, account, name string, ok bool) {
+	rest, found := strings.CutPrefix(url, "https://")
+	if !found {
+		if rest, found = strings.CutPrefix(url, "http://"); !found {
+			return "", "", "", false
+		}
+	}
+	p := strings.Split(rest, "/")
+	if len(p) != 3 || len(p[1]) != 12 || !digits(p[1]) || p[2] == "" {
+		return "", "", "", false
+	}
+	host, aws := strings.CutSuffix(p[0], ".amazonaws.com")
+	if !aws {
+		host, aws = strings.CutSuffix(p[0], ".amazonaws.com.cn")
+	}
+	switch {
+	case !aws:
+		return "", "", "", false
+	case host == "queue":
+		region = "us-east-1"
+	case strings.HasPrefix(host, "sqs."):
+		region = strings.TrimPrefix(host, "sqs.")
+	case strings.HasSuffix(host, ".queue"):
+		region = strings.TrimSuffix(host, ".queue")
+	}
+	if region == "" || strings.Contains(region, ".") {
+		return "", "", "", false
+	}
+	return region, p[1], p[2], true
 }

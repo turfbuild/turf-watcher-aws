@@ -310,9 +310,6 @@ var unmapped = map[string][]string{
 	"sns": {
 		"aws_sns_topic", "aws_sns_topic_data_protection_policy", "aws_sns_topic_policy", "aws_sns_topic_subscription",
 	},
-	"sqs": {
-		"aws_sqs_queue", "aws_sqs_queue_policy", "aws_sqs_queue_redrive_allow_policy", "aws_sqs_queue_redrive_policy",
-	},
 	"ssmcontacts": {"aws_ssmcontacts_contact", "aws_ssmcontacts_contact_channel", "aws_ssmcontacts_rotation"},
 	"ssoadmin": {
 		"aws_ssoadmin_account_assignment", "aws_ssoadmin_application", "aws_ssoadmin_application_assignment_configuration",

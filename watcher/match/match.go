@@ -196,9 +196,19 @@ func parse(identityJSON string) (identity, error) {
 	id.region, _ = id.attributes["region"].(string)
 	delete(id.attributes, "account_id")
 	delete(id.attributes, "region")
-	// An identity without them has them in its ARN, when it is one.
+	// An identity without them has them in its ARN, when it is one, or in
+	// the URL of an SQS queue.
 	for _, name := range slices.Sorted(maps.Keys(id.attributes)) {
 		s, _ := id.attributes[name].(string)
+		if region, account, _, ok := service.Queue(s); ok {
+			if id.region == "" {
+				id.region = region
+			}
+			if id.account == "" {
+				id.account = account
+			}
+			continue
+		}
 		p := strings.SplitN(s, ":", 6)
 		if len(p) < 6 || p[0] != "arn" {
 			continue

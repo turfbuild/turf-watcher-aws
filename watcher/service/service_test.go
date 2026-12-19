@@ -116,8 +116,10 @@ func TestEveryIdentityIsAccountedFor(t *testing.T) {
 				t.Errorf("a rule for %s, which has no identity", r.Type)
 				continue
 			}
-			arn := len(attrs) == 1 && strings.HasSuffix(attrs[0], "arn")
-			if s.Global && slices.Contains(attrs, "region") || !s.Global && !arn && !slices.Contains(attrs, "region") {
+			// An identity without an account is an ARN or a queue's URL, which
+			// says where its object is.
+			located := !slices.Contains(attrs, "account_id")
+			if s.Global && slices.Contains(attrs, "region") || !s.Global && !located && !slices.Contains(attrs, "region") {
 				t.Errorf("%s: the service is global %v, and the identity has %v", r.Type, s.Global, attrs)
 			}
 			want := s.Identities[r.Type]

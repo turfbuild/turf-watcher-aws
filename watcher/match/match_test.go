@@ -264,3 +264,30 @@ func BenchmarkMatch50k(b *testing.B) {
 		})
 	}
 }
+
+// An SQS queue's identity is its URL, which names its region and account.
+func TestQueueURL(t *testing.T) {
+	items := []match.Item{
+		item(`{"url":"https://sqs.us-west-2.amazonaws.com/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"queue_url":"https://eu-west-1.queue.amazonaws.com/111122223333/jobs"}`, "aws_sqs_queue_policy"),
+		item(`{"url":"https://sqs.us-west-2.amazonaws.com/444455556666/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"jobs"}`, "aws_sqs_queue"),
+	}
+	ix := match.NewIndex(service.Default, items, match.Scope{Account: account})
+	for i, want := range []string{"", "", match.ReasonOtherAccount, match.ReasonNoRegion} {
+		if got := ix.Uncovered(i); got != want {
+			t.Errorf("item %d: %q, want %q", i, got, want)
+		}
+	}
+	if got := ix.Regions(); !slices.Equal(got, []string{"eu-west-1", west}) {
+		t.Errorf("regions %v", got)
+	}
+	e := wrote(t, "sqs", "SetQueueAttributes", "eu-west-1", `{"queueUrl":"https://sqs.eu-west-1.amazonaws.com/111122223333/jobs"}`)
+	if got := matches(ix, e); !slices.Equal(got, []int{1}) {
+		t.Errorf("matched %v", got)
+	}
+	e = wrote(t, "sqs", "TagQueue", west, `{"queueUrl":"https://us-west-2.queue.amazonaws.com/111122223333/jobs"}`)
+	if got := matches(ix, e); !slices.Equal(got, []int{0}) {
+		t.Errorf("matched %v", got)
+	}
+}
