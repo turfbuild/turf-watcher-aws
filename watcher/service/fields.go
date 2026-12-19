@@ -209,6 +209,11 @@ const (
 	// lower case, without the final dot, and with * for the \052 that Route 53
 	// writes at the start of a wildcard.
 	RecordName Format = "RecordName"
+	// DistributionOfARN is the ID in a CloudFront distribution's ARN.
+	DistributionOfARN Format = "DistributionOfARN"
+	// RealtimeLogConfig is a CloudFront real-time log configuration's name,
+	// from the name or the ARN.
+	RealtimeLogConfig Format = "RealtimeLogConfig"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
 	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
@@ -352,6 +357,8 @@ var formats = map[Format]func(string) string{
 		}
 		return s
 	},
+	DistributionOfARN: func(s string) string { return ofARN(s, "cloudfront", "distribution/") },
+	RealtimeLogConfig: func(s string) string { return nameOrARN(s, "cloudfront", "realtime-log-config/") },
 	DaemonARN: func(s string) string {
 		if ofECS(s, "daemon", 2, 0) == "" {
 			return ""

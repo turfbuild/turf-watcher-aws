@@ -68,9 +68,6 @@ var unmapped = map[string][]string{
 	"cleanrooms": {
 		"aws_cleanrooms_collaboration", "aws_cleanrooms_configured_table", "aws_cleanrooms_membership",
 	},
-	"cloudfront": {
-		"aws_cloudfront_distribution", "aws_cloudfront_key_value_store", "aws_cloudfront_realtime_log_config",
-	},
 	"cloudfrontkeyvaluestore": {"aws_cloudfrontkeyvaluestore_key"},
 	"cloudtrail":              {"aws_cloudtrail", "aws_cloudtrail_event_data_store"},
 	"cloudwatchomni": {

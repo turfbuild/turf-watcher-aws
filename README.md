@@ -143,6 +143,7 @@ the engine's sweep keeps reading it.
 | EventBridge | `aws_cloudwatch_event_api_destination`, `aws_cloudwatch_event_archive`, `aws_cloudwatch_event_bus`, `aws_cloudwatch_event_bus_policy`, `aws_cloudwatch_event_connection`, `aws_cloudwatch_event_endpoint`, `aws_cloudwatch_event_permission`, `aws_cloudwatch_event_rule`, `aws_cloudwatch_event_target` |
 | ACM | `aws_acm_certificate`, `aws_acm_certificate_validation` |
 | Route 53 | `aws_route53_record`, `aws_route53_vpc_association_authorization`, `aws_route53_zone`, `aws_route53_zone_association` |
+| CloudFront | `aws_cloudfront_distribution`, `aws_cloudfront_key_value_store`, `aws_cloudfront_realtime_log_config` |
 
 Not covered:
 
@@ -160,7 +161,9 @@ Not covered:
   instance, the older form, is not named by its ID. Tags of an EKS capability are not matched, since
   no rule reads its ARN. An ECS service named only by the older form of its ARN, which has no
   cluster, is not matched. A managed Contributor Insights rule is deleted by its rule's name, which
-  its identity does not have. The sweep finds these.
+  its identity does not have. Moving a CloudFront alias or domain names the distribution that it
+  goes to and not the one that it leaves, and tags of a key value store go by an ID that its
+  identity does not have. The sweep finds these.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
 - **Other services**, which have no rules yet.
