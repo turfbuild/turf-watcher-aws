@@ -2,6 +2,21 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestCloudFrontEvents(t *testing.T) {
+	testEvents(t, cloudfront, map[string]string{
+		"CreateDistributionWithTags": "cloudfront_distribution id=E0EXAMPLEDIST1",
+		"CreateKeyValueStore":        "cloudfront_key_value_store name=example-kvs",
+		"DeleteDistribution":         "cloudfront_distribution id=E0EXAMPLEDIST1",
+		"DeleteKeyValueStore":        "cloudfront_key_value_store name=example-kvs",
+		"TagResource":                "cloudfront_distribution id=E0EXAMPLEDIST1",
+		"UntagResource":              "cloudfront_distribution id=E0EXAMPLEDIST1",
+		"UpdateDistribution":         "cloudfront_distribution id=E0EXAMPLEDIST1",
+		"UpdateKeyValueStore":        "cloudfront_key_value_store name=example-kvs",
+	})
+}
+
 func TestCloudFrontModel(t *testing.T) {
 	testModelled(t, cloudfront, []modelled{
 		{"CreateDistribution", `{"distributionConfig":{"callerReference":"r"}}`, `{"distribution":{"id":"E1","aRN":"arn:aws:cloudfront::111122223333:distribution/E1"}}`,

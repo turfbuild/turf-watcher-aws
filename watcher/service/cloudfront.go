@@ -15,6 +15,7 @@ var cloudfront = Service{
 			Type:     "aws_cloudfront_distribution",
 			Identity: Fields{"id": {{"response.distribution.id", ""}}},
 			Calls:    []string{"CopyDistribution", "CreateDistribution", "CreateDistributionWithTags"},
+			Seen:     []string{"CreateDistributionWithTags"},
 		},
 		{
 			Type:     "aws_cloudfront_distribution",
@@ -23,6 +24,7 @@ var cloudfront = Service{
 				"AssociateDistributionWebACL", "DeleteDistribution", "DisassociateDistributionWebACL", "UpdateDistribution",
 				"UpdateDistributionWithStagingConfig",
 			},
+			Seen: []string{"DeleteDistribution", "UpdateDistribution"},
 		},
 		{
 			// An alias or a domain moves to the distribution from another one,
@@ -35,11 +37,13 @@ var cloudfront = Service{
 			Type:     "aws_cloudfront_distribution",
 			Identity: Fields{"id": {{"request.resource", DistributionOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudfront_key_value_store",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"CreateKeyValueStore", "DeleteKeyValueStore", "UpdateKeyValueStore"},
+			Seen:     []string{"CreateKeyValueStore", "DeleteKeyValueStore", "UpdateKeyValueStore"},
 		},
 		{
 			Type:     "aws_cloudfront_realtime_log_config",
