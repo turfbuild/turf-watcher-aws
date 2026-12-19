@@ -49,7 +49,7 @@ func TestEKSModel(t *testing.T) {
 			"eks_access_policy_association cluster_name=prod policy_arn=arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy principal_arn=" + role},
 		{"CreateNodegroup", `{"name":"prod","nodegroupName":"workers"}`, "", "eks_node_group cluster_name=prod node_group_name=workers"},
 		// A value that is not percent-encoded right names nothing.
-		{"UpdateAccessEntry", `{"name":"prod","principalArn":"arn%ZZ"}`, "", ""},
+		{"UpdateAccessEntry", `{"name":"prod","principalArn":"arn%ZZ"}`, "", "unnamed"},
 		{"CreateCluster", `{"name":"prod","version":"1.33"}`, "", "eks_cluster name=prod"},
 		{"UpdateClusterVersion", `{"name":"prod","version":"1.34"}`, "", "eks_cluster name=prod"},
 		{"AssociateEncryptionConfig", `{"clusterName":"prod"}`, "", "eks_cluster name=prod"},
@@ -85,8 +85,8 @@ func TestEKSModel(t *testing.T) {
 		{"TagResource", `{"resourceArn":"` + arn + `podidentityassociation/prod/a-1"}`, "", "eks_pod_identity_association association_id=a-1 cluster_name=prod"},
 		{"TagResource", `{"resourceArn":"` + arn + `access-entry/prod/role/111122223333/admin/9ec2c2f2-1111"}`, "", "+eks_access_entry cluster_name=prod"},
 		// Not EKS's, or of no kind that a rule reads.
-		{"TagResource", `{"resourceArn":"arn:aws:ecr:us-west-2:111122223333:repository/prod"}`, "", ""},
-		{"TagResource", `{"resourceArn":"` + arn + `cluster/prod/extra"}`, "", ""},
+		{"TagResource", `{"resourceArn":"arn:aws:ecr:us-west-2:111122223333:repository/prod"}`, "", "unnamed"},
+		{"TagResource", `{"resourceArn":"` + arn + `cluster/prod/extra"}`, "", "unnamed"},
 		{"MutateViaKubernetesApi", `{}`, "", "ignored"},
 		{"RegisterCluster", `{"name":"prod"}`, "", "ignored"},
 	})

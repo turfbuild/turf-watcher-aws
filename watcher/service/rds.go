@@ -125,6 +125,11 @@ var rds = Service{
 		"aws_db_subnet_group":      {"name": {{"name", RDSName}}},
 	},
 
+	Unnamed: map[string]string{
+		"AddTagsToResource":      "it tags snapshots and other objects that have no identity",
+		"RemoveTagsFromResource": "it tags snapshots and other objects that have no identity",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_db_cluster_snapshot has no identity": {"CreateDBClusterSnapshot", "DeleteDBClusterSnapshot", "ModifyDBClusterSnapshotAttribute"},
 		"aws_db_event_subscription has no identity": {

@@ -50,9 +50,11 @@ func testEvents(t *testing.T, s Service, want map[string]string) {
 		}
 		name := r.EventName
 		got := objects(t, string(raw))
+		// An event that is known not to name its object in this form still
+		// shows how the call is recorded.
 		if r.ErrorCode != "" {
 			name += " failed"
-		} else if got != string(Unnamed) {
+		} else if got != string(Unnamed) || Default.Known(event(t, string(raw))) != "" {
 			seen[s.call(r.EventName)] = true
 		}
 		w, ok := want[name]

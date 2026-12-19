@@ -37,6 +37,10 @@ var acm = Service{
 		},
 	},
 
+	Unnamed: map[string]string{
+		"TagResource": "it tags ACME endpoints too, which have no identity",
+	},
+
 	NotMapped: map[string][]string{
 		"no resource type manages ACME": {
 			"CreateAcmeDomainValidation", "CreateAcmeEndpoint", "CreateAcmeExternalAccountBinding", "DeleteAcmeDomainValidation",

@@ -79,6 +79,10 @@ var sns = Service{
 		},
 	},
 
+	Unnamed: map[string]string{
+		"Subscribe": "a subscription that waits for confirmation has no ARN yet",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_sns_platform_application has no identity": {
 			"CreatePlatformApplication", "DeletePlatformApplication", "SetPlatformApplicationAttributes",

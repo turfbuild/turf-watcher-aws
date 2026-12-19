@@ -178,6 +178,11 @@ var lambda = Service{
 		"aws_lambdaweb_function_revision":  "Lambda's web functions are not mapped yet",
 		"aws_lambdaweb_resource_policy":    "Lambda's web functions are not mapped yet",
 	},
+	Unnamed: map[string]string{
+		"TagResource":   "it tags code signing configurations too, which have no identity",
+		"UntagResource": "it tags code signing configurations too, which have no identity",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_lambda_function_url has no identity": {"CreateFunctionUrlConfig", "DeleteFunctionUrlConfig", "UpdateFunctionUrlConfig"},
 		"aws_lambda_function_event_invoke_config has no identity": {

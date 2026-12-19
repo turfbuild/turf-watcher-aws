@@ -327,7 +327,7 @@ Plus the Go and process collectors.
 | `unmatched` | It wrote an object that is not in a watch set. |
 | `ignored` | The rules leave the call out, with a reason, or `--ignore-events` does. Also what is not a call: sign-in, Insight and VPC endpoint events. |
 | `no_rule` | A mapped service's call that the rules do not know. Logged once by name. |
-| `unnamed` | A call that has a rule, and does not name its object where the rule looks. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
+| `unnamed` | A call that has a rule, and does not name its object where the rule looks, or names there an object of a kind that no rule reads. Logged once by name: as a warning, or as information when the call is known to have a form that names nothing a rule can read. |
 | `other_service` | A call of a service without rules. |
 | `failed`, `unreadable` | A call that failed, and a record that could not be decoded. |
 

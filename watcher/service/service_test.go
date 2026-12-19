@@ -256,6 +256,9 @@ func TestKnownNotToNameTheirObject(t *testing.T) {
 		{"ec2", "ModifyImageAttribute", `{"imageId":"ami-1","description":{"value":"new"}}`, true},
 		{"ec2", "DeleteKeyPair", `{"keyPairId":"key-1"}`, true},
 		{"ssm", "DeleteAssociation", `{"name":"patch","instanceId":"i-1"}`, true},
+		// The rules find an ARN where they look, of a kind that they do not read.
+		{"eks", "TagResource", `{"resourceArn":"arn:aws:eks:us-west-2:111122223333:capability/prod/argocd/c-1"}`, true},
+		{"cloudfront", "UntagResource", `{"resource":"arn:aws:cloudfront::111122223333:key-value-store/0b3c"}`, true},
 		// A rule has it, and here the event is cut short.
 		{"lambda", "DeleteFunctionCodeSigningConfig20200630", `null`, false},
 	} {

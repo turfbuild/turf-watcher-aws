@@ -52,7 +52,7 @@ func TestSecretsManagerModel(t *testing.T) {
 		{"UntagResource", `{"secretId":"arn:aws:secretsmanager:us-west-2:111122223333:secret:db/password"}`, "", "secretsmanager_secret arn=db/password"},
 		{"TagResource", `{"secretId":"arn:aws:secretsmanager:us-west-2:111122223333:secret:db/pass-word"}`, "", "secretsmanager_secret arn=db/pass-word"},
 		// Not a secret's ARN.
-		{"TagResource", `{"secretId":"arn:aws:kms:us-west-2:111122223333:key/k-1"}`, "", ""},
+		{"TagResource", `{"secretId":"arn:aws:kms:us-west-2:111122223333:key/k-1"}`, "", "unnamed"},
 		{"PutResourcePolicy", `{"secretId":"db/password"}`, "", lines(
 			"secretsmanager_secret arn=db/password", "secretsmanager_secret_policy secret_arn=db/password",
 		)},

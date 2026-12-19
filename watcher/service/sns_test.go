@@ -43,7 +43,7 @@ func TestSNSModel(t *testing.T) {
 		)},
 		{"Subscribe", `{"topicArn":"` + topic + `","protocol":"sqs"}`, `{"subscriptionArn":"` + subscription + `"}`,
 			"sns_topic_subscription arn=" + subscription + " topic=" + topic},
-		{"Subscribe", `{"topicArn":"` + topic + `","protocol":"email"}`, `{"subscriptionArn":"pending confirmation"}`, ""},
+		{"Subscribe", `{"topicArn":"` + topic + `","protocol":"email"}`, `{"subscriptionArn":"pending confirmation"}`, "unnamed"},
 		{"Unsubscribe", `{"subscriptionArn":"` + subscription + `"}`, "", "sns_topic_subscription arn=" + subscription + " topic=" + topic},
 		{"SetSubscriptionAttributes", `{"subscriptionArn":"` + subscription + `"}`, "", "sns_topic_subscription arn=" + subscription + " topic=" + topic},
 		{"Publish", `{"topicArn":"` + topic + `"}`, "", "ignored"},

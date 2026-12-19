@@ -666,9 +666,12 @@ func TestMissingRules(t *testing.T) {
 		call(t, f, 0, "eventSource", "example.amazonaws.com", "eventName", "CreateWidget")
 		// A call that is known not to name its object in this form.
 		call(t, f, 0, "eventSource", "ssm.amazonaws.com", "eventName", "DeleteAssociation", "requestParameters", map[string]any{"name": "hunter2", "instanceId": "i-1"})
+		// A call whose rules find an object of another kind where they look.
+		call(t, f, 0, "eventSource", "eks.amazonaws.com", "eventName", "TagResource", "requestParameters",
+			map[string]any{"resourceArn": "arn:aws:eks:us-west-2:111122223333:capability/hunter2/argocd/c-1"})
 		time.Sleep(20 * time.Second)
 		wantSignals(t, s)
-		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 2, "ignored": 1, "other_service": 1} {
+		for outcome, n := range map[string]float64{"no_rule": 3, "unnamed": 3, "ignored": 1, "other_service": 1, "unmatched": 0} {
 			if got := testutil.ToFloat64(a.cfg.Metrics.events.WithLabelValues(west, outcome)); got != n {
 				t.Errorf("%s: %v, want %v", outcome, got, n)
 			}
@@ -680,7 +683,7 @@ func TestMissingRules(t *testing.T) {
 			t.Errorf("log %s", out)
 		}
 		// Nobody is asked to report what the rules know.
-		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 {
+		if strings.Count(out, "please report it") != 2 || strings.Count(out, "DeleteAssociation") != 1 || strings.Count(out, "TagResource") != 1 {
 			t.Errorf("log %s", out)
 		}
 	})

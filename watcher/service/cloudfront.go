@@ -52,6 +52,8 @@ var cloudfront = Service{
 		},
 	},
 	Unnamed: map[string]string{
+		"TagResource":             "a key value store is tagged by its ARN, which has an ID and not the store's name",
+		"UntagResource":           "a key value store is tagged by its ARN, which has an ID and not the store's name",
 		"UpdateDomainAssociation": "a domain moved to a distribution tenant names no distribution",
 	},
 	Identities: map[string]Fields{

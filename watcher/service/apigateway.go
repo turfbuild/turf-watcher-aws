@@ -205,6 +205,8 @@ var apigateway = Service{
 		},
 	},
 	Unnamed: map[string]string{
+		"TagResource":               "it tags stages, usage plans and other objects that have no identity",
+		"UntagResource":             "it tags stages, usage plans and other objects that have no identity",
 		"CreateDeployment":          "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_deployment, which has no identity",
 		"DeleteDeployment":          "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_deployment, which has no identity",
 		"UpdateDeployment":          "HTTP and WebSocket APIs have a call of this name, for aws_apigatewayv2_deployment, which has no identity",

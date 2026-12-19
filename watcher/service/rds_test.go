@@ -61,7 +61,7 @@ func TestRDSModel(t *testing.T) {
 		{"RemoveTagsFromResource", `{"resourceName":"` + arn + `subgrp:private"}`, "", "db_subnet_group name=private"},
 		{"AddTagsToResource", `{"resourceName":"` + arn + `integration:i-1"}`, "", "rds_integration arn=" + arn + "integration:i-1"},
 		{"AddTagsToResource", `{"resourceName":"` + arn + `tenant-database:tdb-1"}`, "", "rds_tenant_database tenant_database_resource_id=tdb-1"},
-		{"AddTagsToResource", `{"resourceName":"` + arn + `snapshot:s-1"}`, "", ""},
+		{"AddTagsToResource", `{"resourceName":"` + arn + `snapshot:s-1"}`, "", "unnamed"},
 		{"ModifyDBCluster", `{"dBClusterIdentifier":"Aurora"}`, "", "rds_cluster cluster_identifier=aurora"},
 		{"FailoverDBCluster", `{"dBClusterIdentifier":"aurora","targetDBInstanceIdentifier":"aurora-2"}`, "", lines(
 			"rds_cluster cluster_identifier=aurora", "rds_cluster_instance identifier=aurora-2",

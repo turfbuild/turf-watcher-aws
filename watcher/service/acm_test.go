@@ -32,7 +32,7 @@ func TestACMModel(t *testing.T) {
 		)},
 		{"UpdateCertificateOptions", `{"certificateArn":"` + cert + `"}`, "", "acm_certificate arn=" + cert},
 		{"TagResource", `{"resourceArn":"` + cert + `"}`, "", "acm_certificate arn=" + cert},
-		{"TagResource", `{"resourceArn":"arn:aws:acm:us-west-2:111122223333:acme-endpoint/e-1"}`, "", ""},
+		{"TagResource", `{"resourceArn":"arn:aws:acm:us-west-2:111122223333:acme-endpoint/e-1"}`, "", "unnamed"},
 		{"ResendValidationEmail", `{"certificateArn":"` + cert + `"}`, "", "ignored"},
 	})
 }

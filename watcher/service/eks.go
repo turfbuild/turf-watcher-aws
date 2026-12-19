@@ -217,6 +217,11 @@ var eks = Service{
 		},
 	},
 
+	Unnamed: map[string]string{
+		"TagResource":   "a capability is tagged by its ARN, which no rule reads",
+		"UntagResource": "a capability is tagged by its ARN, which no rule reads",
+	},
+
 	NotMapped: map[string][]string{
 		"no resource type manages a connected cluster":          {"DeregisterCluster", "RegisterCluster"},
 		"no resource type manages an EKS Anywhere subscription": {"CreateEksAnywhereSubscription", "DeleteEksAnywhereSubscription", "UpdateEksAnywhereSubscription"},

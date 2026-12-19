@@ -52,7 +52,8 @@ type Service struct {
 	Identities map[string]Fields
 
 	// Unnamed are the calls of a rule that have a form in which nothing names
-	// the object as a rule can read it, with the reason. Resolve answers Unnamed
+	// the object as a rule can read it, such as the ARN of a kind that no rule
+	// reads, with the reason. Resolve answers Unnamed
 	// for that form, and the rule is not wrong.
 	Unnamed map[string]string
 
@@ -132,8 +133,9 @@ const (
 	// Mapped: a rule has the call.
 	Mapped Outcome = "mapped"
 	// Unnamed: a rule has the call, and the event does not name the object
-	// where the rule looks. The rule is wrong, the event is cut short, or the
-	// call has a form that names it in no way that a rule can read: Known says.
+	// where the rule looks, or names there one of a kind that no rule reads.
+	// The rule is wrong, the event is cut short, or the call has a form that
+	// names it in no way that a rule can read: Known says.
 	Unnamed Outcome = "unnamed"
 	// NoRule: the service has rules, and neither they nor its lists have the
 	// call.
@@ -223,7 +225,9 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	}
 
 	var out []Object
-	named := false // some rule found what it looks for, or does not apply
+	// other: some rule does not apply, so the call may be of a kind that no
+	// rule covers. found: some rule that applies found what it looks for.
+	other, found := false, false
 	root := map[string]any{
 		"request":   s.body(e, e.Request, "Request"),
 		"response":  s.body(e, e.Response, "Response"),
@@ -231,31 +235,33 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	}
 	for _, rule := range direct {
 		if !rule.applies(root) {
-			named = true
+			other = true
 			continue
 		}
 		attrs, ok := rule.read(root)
 		if !ok {
 			continue
 		}
-		named = true
+		found = true
 		for _, a := range attrs {
 			out = append(out, Object{Type: rule.Type, Attributes: a})
 		}
 	}
 	for _, rule := range partial {
 		if !rule.applies(root) {
-			named = true
+			other = true
 			continue
 		}
 		for _, a := range product(root, rule.Identity, rule.Defaults) {
 			if len(a) > 0 {
-				named = true
 				out = append(out, Object{Type: rule.Type, Attributes: a, Partial: true})
 			}
 		}
 	}
-	if !named {
+	// A call whose rules found their places and built nothing from them has a
+	// value of another kind there, such as the ARN of an object that no rule
+	// covers: it is unnamed too, so that it is logged and Known can say why.
+	if len(out) == 0 && (found || !other) {
 		return nil, Unnamed
 	}
 	return out, Mapped

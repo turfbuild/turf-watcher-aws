@@ -35,6 +35,11 @@ var ecr = Service{
 		},
 	},
 
+	Unnamed: map[string]string{
+		"TagResource":   "it tags repository creation templates too, which have no identity",
+		"UntagResource": "it tags repository creation templates too, which have no identity",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_ecr_account_setting has no identity":                 {"PutAccountSetting"},
 		"aws_ecr_pull_through_cache_rule has no identity":         {"CreatePullThroughCacheRule", "DeletePullThroughCacheRule", "UpdatePullThroughCacheRule"},

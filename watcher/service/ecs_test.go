@@ -35,10 +35,10 @@ func TestECSModel(t *testing.T) {
 		// The newer ARN of a service has its cluster. The older does not, and
 		// is not read as the default cluster's.
 		{"DeleteService", `{"service":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
-		{"DeleteService", `{"service":"` + arn + `service/web"}`, "", ""},
+		{"DeleteService", `{"service":"` + arn + `service/web"}`, "", "unnamed"},
 		{"DeleteService", `{"cluster":"prod","service":"` + arn + `service/web"}`, "", "ecs_service cluster=prod name=web"},
 		{"TagResource", `{"resourceArn":"` + arn + `service/prod/web"}`, "", "ecs_service cluster=prod name=web"},
-		{"TagResource", `{"resourceArn":"` + arn + `service/web"}`, "", ""},
+		{"TagResource", `{"resourceArn":"` + arn + `service/web"}`, "", "unnamed"},
 		{"StopServiceDeployment", `{"serviceDeploymentArn":"` + arn + `service-deployment/prod/web/d-1"}`, "", "ecs_service cluster=prod name=web"},
 		{"RegisterTaskDefinition", `{"family":"web"}`, `{"taskDefinition":{"family":"web","revision":7}}`, "ecs_task_definition family=web revision=7"},
 		{"DeregisterTaskDefinition", `{"taskDefinition":"web:7"}`, "", "ecs_task_definition family=web revision=7"},

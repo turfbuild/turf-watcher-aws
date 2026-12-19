@@ -44,8 +44,8 @@ func TestSQSModel(t *testing.T) {
 		{"TagQueue", `{"queueUrl":"https://queue.amazonaws.com/111122223333/jobs"}`, "", "sqs_queue url=https://sqs.us-east-1.amazonaws.com/111122223333/jobs"},
 		{"TagQueue", `{"queueUrl":"https://sqs.cn-north-1.amazonaws.com.cn/111122223333/jobs"}`, "", "sqs_queue url=https://sqs.cn-north-1.amazonaws.com/111122223333/jobs"},
 		// Not a queue's URL.
-		{"TagQueue", `{"queueUrl":"https://sqs.example.com/111122223333/jobs"}`, "", ""},
-		{"TagQueue", `{"queueUrl":"jobs"}`, "", ""},
+		{"TagQueue", `{"queueUrl":"https://sqs.example.com/111122223333/jobs"}`, "", "unnamed"},
+		{"TagQueue", `{"queueUrl":"jobs"}`, "", "unnamed"},
 		{"SendMessage", `{"queueUrl":"` + queue + `"}`, "", "ignored"},
 		{"PurgeQueue", `{"queueUrl":"` + queue + `"}`, "", "ignored"},
 	})

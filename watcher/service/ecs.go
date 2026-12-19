@@ -152,6 +152,11 @@ var ecs = Service{
 		"aws_ecs_daemon_task_definition": {"arn": {{"arn", DaemonTaskDefinition}}},
 	},
 
+	Unnamed: map[string]string{
+		"TagResource":   "a service by the older form of its ARN does not name its cluster, and tasks, task sets and container instances have no identity",
+		"UntagResource": "a service by the older form of its ARN does not name its cluster, and tasks, task sets and container instances have no identity",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_ecs_account_setting_default has no identity, and no resource type manages a principal's settings": {
 			"DeleteAccountSetting", "PutAccountSetting", "PutAccountSettingDefault",

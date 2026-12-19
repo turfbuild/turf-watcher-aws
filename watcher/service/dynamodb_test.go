@@ -50,7 +50,7 @@ func TestDynamoDBModel(t *testing.T) {
 		{"RestoreTableToPointInTime", `{"sourceTableName":"orders","targetTableName":"orders-copy"}`, "", "dynamodb_table name=orders-copy"},
 		{"ImportTable", `{"tableCreationParameters":{"tableName":"imported"}}`, "", "dynamodb_table name=imported"},
 		{"TagResource", `{"resourceArn":"` + table + `"}`, "", "dynamodb_table name=orders"},
-		{"TagResource", `{"resourceArn":"` + table + `/index/by-day"}`, "", ""},
+		{"TagResource", `{"resourceArn":"` + table + `/index/by-day"}`, "", "unnamed"},
 		{"PutResourcePolicy", `{"resourceArn":"` + table + `"}`, "", "dynamodb_resource_policy resource_arn=orders"},
 		{"DeleteResourcePolicy", `{"resourceArn":"` + table + `/stream/2026-11-20T07:07:17.000"}`, "", "dynamodb_resource_policy resource_arn=orders/stream/2026-11-20T07:07:17.000"},
 		{"ExportTableToPointInTime", `{"tableArn":"` + table + `"}`, `{"exportDescription":{"exportArn":"` + table + `/export/e-1"}}`, "dynamodb_table_export arn=" + table + "/export/e-1"},

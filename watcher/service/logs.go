@@ -213,6 +213,11 @@ var logs = Service{
 		"aws_cloudwatch_log_transformer":            {"log_group_name": {{"log_group_arn", LogGroup}}},
 	},
 
+	Unnamed: map[string]string{
+		"AssociateKmsKey":    "a key for the results of Logs Insights queries is the account's, and no resource type manages it",
+		"DisassociateKmsKey": "a key for the results of Logs Insights queries is the account's, and no resource type manages it",
+	},
+
 	NotMapped: map[string][]string{
 		"no resource type manages it": {
 			"CreateLogDelivery", "CreateLookupTable", "CreateScheduledQuery",

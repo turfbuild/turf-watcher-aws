@@ -54,7 +54,7 @@ func TestAPIGatewayEvents(t *testing.T) {
 		"PutMethod":              "api_gateway_method http_method=GET resource_id=res123 rest_api_id=abcde12345",
 		"PutMethodResponse":      "api_gateway_method_response http_method=GET resource_id=res123 rest_api_id=abcde12345 status_code=200",
 		"TagResource":            "apigatewayv2_api id=fghij67890",
-		"UntagResource":          "",
+		"UntagResource":          "unnamed",
 		"UpdateApi":              "apigatewayv2_api id=fghij67890",
 		"UpdateDeployment":       "api_gateway_deployment id=dep123 rest_api_id=abcde12345",
 		"UpdateIntegration":      "api_gateway_integration http_method=GET resource_id=res123 rest_api_id=abcde12345",
@@ -71,7 +71,7 @@ func TestAPIGatewayModel(t *testing.T) {
 	testModelled(t, apigateway, []modelled{
 		// Recorded: the tag calls of HTTP and WebSocket APIs spell their ARN resource-arn.
 		{"UntagResource", `{"tagKeys":"team","resource-arn":"arn:aws:apigateway:us-west-2::/apis/a1"}`, "", "apigatewayv2_api id=a1"},
-		{"TagResource", `{"resource-arn":"arn:aws:apigateway:us-west-2::/apis/a1/stages/prod"}`, "", ""},
+		{"TagResource", `{"resource-arn":"arn:aws:apigateway:us-west-2::/apis/a1/stages/prod"}`, "", "unnamed"},
 		{"CreateRestApi", `{"name":"shop"}`, `{"id":"r1","rootResourceId":"root"}`, "api_gateway_rest_api id=r1"},
 		{"UpdateRestApi", `{"restApiId":"r1","patchOperations":[]}`, "", "api_gateway_rest_api id=r1"},
 		{"DeleteRestApi", `{"restApiId":"r1"}`, "", lines(
@@ -80,7 +80,7 @@ func TestAPIGatewayModel(t *testing.T) {
 			"+api_gateway_method_response rest_api_id=r1", "+api_gateway_resource rest_api_id=r1",
 		)},
 		{"TagResource", `{"resourceArn":"arn:aws:apigateway:us-west-2::/restapis/r1"}`, "", "api_gateway_rest_api id=r1"},
-		{"TagResource", `{"resourceArn":"arn:aws:apigateway:us-west-2::/restapis/r1/stages/prod"}`, "", ""},
+		{"TagResource", `{"resourceArn":"arn:aws:apigateway:us-west-2::/restapis/r1/stages/prod"}`, "", "unnamed"},
 		{"TagResource", `{"resourceArn":"arn:aws:apigateway:us-west-2::/apis/a1"}`, "", "apigatewayv2_api id=a1"},
 		{"CreateResource", `{"restApiId":"r1","parentId":"root","pathPart":"items"}`, `{"id":"res1"}`, "api_gateway_resource id=res1 rest_api_id=r1"},
 		{"DeleteResource", `{"restApiId":"r1","resourceId":"res1"}`, "", lines(

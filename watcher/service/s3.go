@@ -133,6 +133,11 @@ var s3 = Service{
 		"aws_s3control_multi_region_access_point":        "S3's multi-Region access points are not mapped yet",
 		"aws_s3control_multi_region_access_point_routes": "S3's multi-Region access points are not mapped yet",
 	},
+	Unnamed: map[string]string{
+		"TagResource":   "it tags Storage Lens groups and other objects of S3 Control that have no identity",
+		"UntagResource": "it tags Storage Lens groups and other objects of S3 Control that have no identity",
+	},
+
 	NotMapped: map[string][]string{
 		"aws_s3_bucket_abac has no identity": {"PutBucketAbac"},
 		"aws_s3_bucket_analytics_configuration has no identity": {

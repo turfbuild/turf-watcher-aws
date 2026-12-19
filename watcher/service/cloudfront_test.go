@@ -27,7 +27,7 @@ func TestCloudFrontModel(t *testing.T) {
 		{"UpdateDomainAssociation", `{"domain":"www.example.com","targetResource":{"distributionId":"E1"}}`, "", "cloudfront_distribution id=E1"},
 		{"UpdateDomainAssociation", `{"domain":"www.example.com","targetResource":{"distributionTenantId":"dt-1"}}`, "", "unnamed"},
 		{"TagResource", `{"resource":"arn:aws:cloudfront::111122223333:distribution/E1"}`, "", "cloudfront_distribution id=E1"},
-		{"TagResource", `{"resource":"arn:aws:cloudfront::111122223333:key-value-store/0b3c"}`, "", ""},
+		{"TagResource", `{"resource":"arn:aws:cloudfront::111122223333:key-value-store/0b3c"}`, "", "unnamed"},
 		{"UpdateKeyValueStore", `{"name":"flags"}`, "", "cloudfront_key_value_store name=flags"},
 		{"UpdateRealtimeLogConfig", `{"aRN":"arn:aws:cloudfront::111122223333:realtime-log-config/edge"}`, "", "cloudfront_realtime_log_config arn=edge"},
 		{"DeleteRealtimeLogConfig", `{"name":"edge"}`, "", "cloudfront_realtime_log_config arn=edge"},
