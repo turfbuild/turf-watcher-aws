@@ -2,6 +2,35 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestCloudWatchEvents(t *testing.T) {
+	testEvents(t, monitoring, map[string]string{
+		"DeleteAlarms": lines(
+			"cloudwatch_composite_alarm alarm_name=example-composite",
+			"cloudwatch_metric_alarm alarm_name=example-composite",
+		),
+		"DeleteDashboards": "cloudwatch_dashboard dashboard_name=example-dash",
+		"DisableAlarmActions": lines(
+			"cloudwatch_composite_alarm alarm_name=example-alarm",
+			"cloudwatch_composite_alarm alarm_name=example-composite",
+			"cloudwatch_metric_alarm alarm_name=example-alarm",
+			"cloudwatch_metric_alarm alarm_name=example-composite",
+		),
+		"PutCompositeAlarm": "cloudwatch_composite_alarm alarm_name=example-composite",
+		"PutDashboard":      "cloudwatch_dashboard dashboard_name=example-dash",
+		"PutMetricAlarm":    "cloudwatch_metric_alarm alarm_name=example-alarm",
+		"TagResource": lines(
+			"cloudwatch_composite_alarm alarm_name=example-alarm",
+			"cloudwatch_metric_alarm alarm_name=example-alarm",
+		),
+		"UntagResource": lines(
+			"cloudwatch_composite_alarm alarm_name=example-alarm",
+			"cloudwatch_metric_alarm alarm_name=example-alarm",
+		),
+	})
+}
+
 func TestCloudWatchModel(t *testing.T) {
 	const arn = "arn:aws:cloudwatch:us-west-2:111122223333:"
 	testModelled(t, monitoring, []modelled{

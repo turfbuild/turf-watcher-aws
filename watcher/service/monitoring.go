@@ -13,31 +13,37 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_metric_alarm",
 			Identity: Fields{"alarm_name": {{"request.alarmName", ""}}},
 			Calls:    []string{"PutMetricAlarm"},
+			Seen:     []string{"PutMetricAlarm"},
 		},
 		{
 			Type:     "aws_cloudwatch_metric_alarm",
 			Identity: Fields{"alarm_name": {{"request.alarmNames[]", ""}}},
 			Calls:    []string{"DeleteAlarms", "DisableAlarmActions", "EnableAlarmActions"},
+			Seen:     []string{"DeleteAlarms", "DisableAlarmActions"},
 		},
 		{
 			Type:     "aws_cloudwatch_metric_alarm",
 			Identity: Fields{"alarm_name": {{"request.resourceARN", AlarmOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudwatch_composite_alarm",
 			Identity: Fields{"alarm_name": {{"request.alarmName", ""}}},
 			Calls:    []string{"PutCompositeAlarm"},
+			Seen:     []string{"PutCompositeAlarm"},
 		},
 		{
 			Type:     "aws_cloudwatch_composite_alarm",
 			Identity: Fields{"alarm_name": {{"request.alarmNames[]", ""}}},
 			Calls:    []string{"DeleteAlarms", "DisableAlarmActions", "EnableAlarmActions"},
+			Seen:     []string{"DeleteAlarms", "DisableAlarmActions"},
 		},
 		{
 			Type:     "aws_cloudwatch_composite_alarm",
 			Identity: Fields{"alarm_name": {{"request.resourceARN", AlarmOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudwatch_alarm_mute_rule",
@@ -53,6 +59,7 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_alarm_mute_rule",
 			Identity: Fields{"name": {{"request.resourceARN", AlarmMuteRuleOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_cloudwatch_contributor_insight_rule",
@@ -68,6 +75,7 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_contributor_insight_rule",
 			Identity: Fields{"rule_name": {{"request.resourceARN", InsightRuleOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_cloudwatch_contributor_managed_insight_rule",
@@ -81,11 +89,13 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_dashboard",
 			Identity: Fields{"dashboard_name": {{"request.dashboardName", ""}}},
 			Calls:    []string{"PutDashboard"},
+			Seen:     []string{"PutDashboard"},
 		},
 		{
 			Type:     "aws_cloudwatch_dashboard",
 			Identity: Fields{"dashboard_name": {{"request.dashboardNames[]", ""}}},
 			Calls:    []string{"DeleteDashboards"},
+			Seen:     []string{"DeleteDashboards"},
 		},
 		{
 			Type:     "aws_cloudwatch_metric_stream",
@@ -101,6 +111,7 @@ var monitoring = Service{
 			Type:     "aws_cloudwatch_metric_stream",
 			Identity: Fields{"name": {{"request.resourceARN", MetricStreamOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			// A region has one, so the call alone names it.
