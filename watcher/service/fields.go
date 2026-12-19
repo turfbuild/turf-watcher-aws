@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -266,9 +267,20 @@ const (
 	// partial ARN of a name that itself ends in a hyphen and six letters or
 	// digits reads as a shorter name, which AWS's documentation warns of too.
 	SecretName Format = "SecretName"
+	// PathEscaped is a value that a call has in its URL's path, as CloudTrail
+	// records some of them: percent-encoded, arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fr.
+	// A value that is not encoded reads as it is.
+	PathEscaped Format = "PathEscaped"
 )
 
 var formats = map[Format]func(string) string{
+	PathEscaped: func(s string) string {
+		if u, err := url.PathUnescape(s); err == nil {
+			return u
+		}
+		return ""
+	},
+
 	FunctionName:      func(s string) string { name, _ := function(s); return name },
 	FunctionQualifier: func(s string) string { _, qualifier := function(s); return qualifier },
 	FunctionNameOfARN: func(s string) string { return upTo(ofARN(s, "lambda", "function:"), ":") },

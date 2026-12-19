@@ -6,6 +6,8 @@ package service
 // policies. The tag calls name an object by its ARN, which has the cluster
 // and the object's name, but for an access entry, whose ARN has a part of
 // its principal: those tags go to every access entry of the cluster.
+// CloudTrail records the cluster that a call's URL names as name, where the
+// API's model says clusterName, and an ARN in a URL percent-encoded.
 var eks = Service{
 	Source: "eks.amazonaws.com",
 
@@ -14,10 +16,11 @@ var eks = Service{
 			Type:     "aws_eks_cluster",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"CancelUpdate", "CreateCluster", "DeleteCluster", "UpdateClusterConfig", "UpdateClusterVersion"},
+			Seen:     []string{"CreateCluster", "DeleteCluster", "UpdateClusterConfig"},
 		},
 		{
 			Type:     "aws_eks_cluster",
-			Identity: Fields{"name": {{"request.clusterName", ""}}},
+			Identity: Fields{"name": {{"request.name", ""}, {"request.clusterName", ""}}},
 			Calls: []string{
 				"ActivateCertificateAuthority", "AssociateEncryptionConfig", "CreateCertificateAuthority",
 				"DeleteCertificateAuthority",
@@ -27,11 +30,12 @@ var eks = Service{
 			Type:     "aws_eks_cluster",
 			Identity: Fields{"name": {{"request.resourceArn", EKSClusterOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_node_group",
 			Identity: Fields{
-				"cluster_name":    {{"request.clusterName", ""}},
+				"cluster_name":    {{"request.name", ""}, {"request.clusterName", ""}},
 				"node_group_name": {{"request.nodegroupName", ""}},
 			},
 			Calls: []string{"CreateNodegroup", "DeleteNodegroup", "UpdateNodegroupConfig", "UpdateNodegroupVersion"},
@@ -43,14 +47,16 @@ var eks = Service{
 				"node_group_name": {{"request.resourceArn", EKSNodegroupOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_addon",
 			Identity: Fields{
 				"addon_name":   {{"request.addonName", ""}},
-				"cluster_name": {{"request.clusterName", ""}},
+				"cluster_name": {{"request.name", ""}, {"request.clusterName", ""}},
 			},
 			Calls: []string{"CreateAddon", "DeleteAddon", "UpdateAddon"},
+			Seen:  []string{"CreateAddon", "DeleteAddon", "UpdateAddon"},
 		},
 		{
 			Type: "aws_eks_addon",
@@ -59,16 +65,18 @@ var eks = Service{
 				"cluster_name": {{"request.resourceArn", EKSParentOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_eks_addon",
 			Identity: Fields{"cluster_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteCluster"},
+			Seen:     []string{"DeleteCluster"},
 		},
 		{
 			Type: "aws_eks_fargate_profile",
 			Identity: Fields{
-				"cluster_name":         {{"request.clusterName", ""}},
+				"cluster_name":         {{"request.name", ""}, {"request.clusterName", ""}},
 				"fargate_profile_name": {{"request.fargateProfileName", ""}},
 			},
 			Calls: []string{"CreateFargateProfile", "DeleteFargateProfile"},
@@ -80,11 +88,12 @@ var eks = Service{
 				"fargate_profile_name": {{"request.resourceArn", EKSFargateProfileOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_identity_provider_config",
 			Identity: Fields{
-				"cluster_name":                  {{"request.clusterName", ""}},
+				"cluster_name":                  {{"request.name", ""}, {"request.clusterName", ""}},
 				"identity_provider_config_name": {{"request.oidc.identityProviderConfigName", ""}},
 			},
 			Calls: []string{"AssociateIdentityProviderConfig"},
@@ -92,7 +101,7 @@ var eks = Service{
 		{
 			Type: "aws_eks_identity_provider_config",
 			Identity: Fields{
-				"cluster_name":                  {{"request.clusterName", ""}},
+				"cluster_name":                  {{"request.name", ""}, {"request.clusterName", ""}},
 				"identity_provider_config_name": {{"request.identityProviderConfig.name", ""}},
 			},
 			Calls: []string{"DisassociateIdentityProviderConfig"},
@@ -104,27 +113,31 @@ var eks = Service{
 				"identity_provider_config_name": {{"request.resourceArn", EKSIdentityProviderConfigOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_eks_identity_provider_config",
 			Identity: Fields{"cluster_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteCluster"},
+			Seen:     []string{"DeleteCluster"},
 		},
 		{
 			Type: "aws_eks_pod_identity_association",
 			Identity: Fields{
 				"association_id": {{"response.association.associationId", ""}},
-				"cluster_name":   {{"request.clusterName", ""}},
+				"cluster_name":   {{"request.name", ""}, {"request.clusterName", ""}},
 			},
 			Calls: []string{"CreatePodIdentityAssociation"},
+			Seen:  []string{"CreatePodIdentityAssociation"},
 		},
 		{
 			Type: "aws_eks_pod_identity_association",
 			Identity: Fields{
 				"association_id": {{"request.associationId", ""}},
-				"cluster_name":   {{"request.clusterName", ""}},
+				"cluster_name":   {{"request.name", ""}, {"request.clusterName", ""}},
 			},
 			Calls: []string{"DeletePodIdentityAssociation", "UpdatePodIdentityAssociation"},
+			Seen:  []string{"DeletePodIdentityAssociation", "UpdatePodIdentityAssociation"},
 		},
 		{
 			Type: "aws_eks_pod_identity_association",
@@ -133,58 +146,66 @@ var eks = Service{
 				"cluster_name":   {{"request.resourceArn", EKSParentOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_eks_pod_identity_association",
 			Identity: Fields{"cluster_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteCluster"},
+			Seen:     []string{"DeleteCluster"},
 		},
 		{
 			Type: "aws_eks_access_entry",
 			Identity: Fields{
-				"cluster_name":  {{"request.clusterName", ""}},
-				"principal_arn": {{"request.principalArn", ""}},
+				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
+				"principal_arn": {{"request.principalArn", PathEscaped}},
 			},
 			Calls: []string{"CreateAccessEntry", "DeleteAccessEntry", "UpdateAccessEntry"},
+			Seen:  []string{"CreateAccessEntry", "DeleteAccessEntry", "UpdateAccessEntry"},
 		},
 		{
 			Type:     "aws_eks_access_entry",
 			Identity: Fields{"cluster_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteCluster"},
+			Seen:     []string{"DeleteCluster"},
 		},
 		{
 			// The ARN of an access entry does not hold its principal's.
 			Type:     "aws_eks_access_entry",
 			Identity: Fields{"cluster_name": {{"request.resourceArn", EKSAccessEntryClusterOfARN}}},
 			GoesWith: []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_eks_access_policy_association",
 			Identity: Fields{
-				"cluster_name":  {{"request.clusterName", ""}},
-				"policy_arn":    {{"request.policyArn", ""}},
-				"principal_arn": {{"request.principalArn", ""}},
+				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
+				"policy_arn":    {{"request.policyArn", PathEscaped}},
+				"principal_arn": {{"request.principalArn", PathEscaped}},
 			},
 			Calls: []string{"AssociateAccessPolicy", "DisassociateAccessPolicy"},
+			Seen:  []string{"AssociateAccessPolicy", "DisassociateAccessPolicy"},
 		},
 		{
 			Type: "aws_eks_access_policy_association",
 			Identity: Fields{
-				"cluster_name":  {{"request.clusterName", ""}},
-				"principal_arn": {{"request.principalArn", ""}},
+				"cluster_name":  {{"request.name", ""}, {"request.clusterName", ""}},
+				"principal_arn": {{"request.principalArn", PathEscaped}},
 			},
 			GoesWith: []string{"DeleteAccessEntry"},
+			Seen:     []string{"DeleteAccessEntry"},
 		},
 		{
 			Type:     "aws_eks_access_policy_association",
 			Identity: Fields{"cluster_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteCluster"},
+			Seen:     []string{"DeleteCluster"},
 		},
 		{
 			Type: "aws_eks_capability",
 			Identity: Fields{
 				"capability_name": {{"request.capabilityName", ""}},
-				"cluster_name":    {{"request.clusterName", ""}},
+				"cluster_name":    {{"request.name", ""}, {"request.clusterName", ""}},
 			},
 			Calls: []string{"CreateCapability", "DeleteCapability", "UpdateCapability"},
 		},
@@ -192,6 +213,7 @@ var eks = Service{
 			Type:     "aws_eks_capability",
 			Identity: Fields{"cluster_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteCluster"},
+			Seen:     []string{"DeleteCluster"},
 		},
 	},
 

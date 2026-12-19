@@ -2,10 +2,54 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestEKSEvents(t *testing.T) {
+	testEvents(t, eks, map[string]string{
+		"AssociateAccessPolicy":        "eks_access_policy_association cluster_name=example-eks policy_arn=arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy principal_arn=arn:aws:iam::111122223333:role/example-eks-pod",
+		"CreateAccessEntry":            "eks_access_entry cluster_name=example-eks principal_arn=arn:aws:iam::111122223333:role/example-eks-pod",
+		"CreateAddon":                  "eks_addon addon_name=kube-proxy cluster_name=example-eks",
+		"CreateCluster":                "eks_cluster name=example-eks",
+		"CreatePodIdentityAssociation": "eks_pod_identity_association association_id=a-abcdefghij0123456 cluster_name=example-eks",
+		"DeleteAccessEntry": lines(
+			"+eks_access_policy_association cluster_name=example-eks principal_arn=arn:aws:iam::111122223333:role/example-eks-pod",
+			"eks_access_entry cluster_name=example-eks principal_arn=arn:aws:iam::111122223333:role/example-eks-pod",
+		),
+		"DeleteAddon": "eks_addon addon_name=kube-proxy cluster_name=example-eks",
+		"DeleteCluster": lines(
+			"+eks_access_entry cluster_name=example-eks",
+			"+eks_access_policy_association cluster_name=example-eks",
+			"+eks_addon cluster_name=example-eks",
+			"+eks_capability cluster_name=example-eks",
+			"+eks_identity_provider_config cluster_name=example-eks",
+			"+eks_pod_identity_association cluster_name=example-eks",
+			"eks_cluster name=example-eks",
+		),
+		"DeletePodIdentityAssociation":    "eks_pod_identity_association association_id=a-abcdefghij0123456 cluster_name=example-eks",
+		"DisassociateAccessPolicy":        "eks_access_policy_association cluster_name=example-eks policy_arn=arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy principal_arn=arn:aws:iam::111122223333:role/example-eks-pod",
+		"DisassociateAccessPolicy failed": "eks_access_policy_association cluster_name=example-eks policy_arn=arn:aws:eks::aws:cluster-access-policy/AmazonEKSEventPolicy principal_arn=arn:aws:iam::111122223333:role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS",
+		"TagResource":                     "eks_pod_identity_association association_id=a-abcdefghij0123456 cluster_name=example-eks",
+		"UntagResource":                   "eks_cluster name=example-eks",
+		"UpdateAccessEntry":               "eks_access_entry cluster_name=example-eks principal_arn=arn:aws:iam::111122223333:role/example-eks-pod",
+		"UpdateAddon":                     "eks_addon addon_name=kube-proxy cluster_name=example-eks",
+		"UpdateClusterConfig":             "eks_cluster name=example-eks",
+		"UpdatePodIdentityAssociation":    "eks_pod_identity_association association_id=a-abcdefghij0123456 cluster_name=example-eks",
+	})
+}
+
 func TestEKSModel(t *testing.T) {
 	const arn = "arn:aws:eks:us-west-2:111122223333:"
 	const role = "arn:aws:iam::111122223333:role/admin"
 	testModelled(t, eks, []modelled{
+		// Recorded: the cluster in a URL is name, and an ARN in a URL is percent-encoded.
+		{"UpdateAccessEntry", `{"name":"prod","principalArn":"arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fadmin"}`, "",
+			"eks_access_entry cluster_name=prod principal_arn=" + role},
+		{"DisassociateAccessPolicy", `{"name":"prod","principalArn":"arn%3Aaws%3Aiam%3A%3A111122223333%3Arole%2Fadmin",` +
+			`"policyArn":"arn%3Aaws%3Aeks%3A%3Aaws%3Acluster-access-policy%2FAmazonEKSViewPolicy"}`, "",
+			"eks_access_policy_association cluster_name=prod policy_arn=arn:aws:eks::aws:cluster-access-policy/AmazonEKSViewPolicy principal_arn=" + role},
+		{"CreateNodegroup", `{"name":"prod","nodegroupName":"workers"}`, "", "eks_node_group cluster_name=prod node_group_name=workers"},
+		// A value that is not percent-encoded right names nothing.
+		{"UpdateAccessEntry", `{"name":"prod","principalArn":"arn%ZZ"}`, "", ""},
 		{"CreateCluster", `{"name":"prod","version":"1.33"}`, "", "eks_cluster name=prod"},
 		{"UpdateClusterVersion", `{"name":"prod","version":"1.34"}`, "", "eks_cluster name=prod"},
 		{"AssociateEncryptionConfig", `{"clusterName":"prod"}`, "", "eks_cluster name=prod"},
