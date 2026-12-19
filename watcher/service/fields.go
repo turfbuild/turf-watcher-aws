@@ -258,9 +258,10 @@ const (
 	DomainNameAccessAssociationARN Format = "DomainNameAccessAssociationARN"
 	// DaemonARN is an ARN, if it is an ECS daemon's.
 	DaemonARN Format = "DaemonARN"
-	// QueueURL is an SQS queue's URL in one spelling, from any that SQS
-	// takes: https://sqs.us-west-2.amazonaws.com/111122223333/q and the older
-	// https://us-west-2.queue.amazonaws.com/111122223333/q, which are one queue.
+	// QueueURL is the account and the name in an SQS queue's URL,
+	// 111122223333/q, from any spelling of its endpoint that Queue reads. With
+	// the region, which is the call's or the one in the identity's URL, they
+	// name the queue.
 	QueueURL Format = "QueueURL"
 	// SecretName is a Secrets Manager secret's name, from the name, the ARN, or
 	// the ARN without the six random characters that AWS adds to its end. A
@@ -311,11 +312,11 @@ var formats = map[Format]func(string) string{
 	NetworkInterfaceOfARN: func(s string) string { return ofARN(s, "ec2", "network-interface/") },
 	KeyID:                 func(s string) string { return nameOrARN(s, "kms", "key/") },
 	QueueURL: func(s string) string {
-		region, account, name, ok := Queue(s)
+		_, account, name, ok := Queue(s)
 		if !ok {
 			return ""
 		}
-		return "https://sqs." + region + ".amazonaws.com/" + account + "/" + name
+		return account + "/" + name
 	},
 	SecretName: func(s string) string {
 		if !isARN(s) {
@@ -600,11 +601,14 @@ func upTo(s, separator string) string {
 	return s
 }
 
-// Queue reads an SQS queue's URL: https://sqs.us-west-2.amazonaws.com/111122223333/q,
-// in China amazonaws.com.cn, and the older https://us-west-2.queue.amazonaws.com/111122223333/q
-// and https://queue.amazonaws.com/111122223333/q, which is in us-east-1. Its
-// region and account are where the queue is, which an identity of a queue
-// names in no other way.
+// Queue reads an SQS queue's URL, https://sqs.us-west-2.amazonaws.com/111122223333/q,
+// with the host of any of SQS's endpoints: sqs-fips for FIPS, the dual-stack
+// sqs.us-west-2.api.aws, a VPC endpoint's
+// vpce-0123-abcd.sqs.us-west-2.vpce.amazonaws.com, those of the other
+// partitions, and the older us-west-2.queue.amazonaws.com and
+// queue.amazonaws.com, which is in us-east-1. A slash may end it. Its region
+// and account are where the queue is, which an identity of a queue names in no
+// other way.
 func Queue(url string) (region, account, name string, ok bool) {
 	rest, found := strings.CutPrefix(url, "https://")
 	if !found {
@@ -612,26 +616,56 @@ func Queue(url string) (region, account, name string, ok bool) {
 			return "", "", "", false
 		}
 	}
-	p := strings.Split(rest, "/")
+	p := strings.Split(strings.TrimSuffix(rest, "/"), "/")
 	if len(p) != 3 || len(p[1]) != 12 || !digits(p[1]) || p[2] == "" {
 		return "", "", "", false
 	}
-	host, aws := strings.CutSuffix(p[0], ".amazonaws.com")
-	if !aws {
-		host, aws = strings.CutSuffix(p[0], ".amazonaws.com.cn")
+	var labels []string
+	for _, domain := range sqsDomains {
+		if host, ok := strings.CutSuffix(p[0], "."+domain); ok {
+			labels = strings.Split(host, ".")
+			break
+		}
 	}
-	switch {
-	case !aws:
-		return "", "", "", false
-	case host == "queue":
-		region = "us-east-1"
-	case strings.HasPrefix(host, "sqs."):
-		region = strings.TrimPrefix(host, "sqs.")
-	case strings.HasSuffix(host, ".queue"):
-		region = strings.TrimSuffix(host, ".queue")
+	if slices.Equal(labels, []string{"queue"}) {
+		return "us-east-1", p[1], p[2], true
 	}
-	if region == "" || strings.Contains(region, ".") {
+	// The region follows sqs or sqs-fips, or comes before queue.
+	for i, label := range labels {
+		switch {
+		case (label == "sqs" || label == "sqs-fips") && i+1 < len(labels):
+			region = labels[i+1]
+		case label == "queue" && i > 0:
+			region = labels[i-1]
+		}
+		if region != "" {
+			break
+		}
+	}
+	if !isRegion(region) {
 		return "", "", "", false
 	}
 	return region, p[1], p[2], true
+}
+
+// sqsDomains are the domains of SQS's endpoints, as the AWS SDK's tables of
+// partitions have them, dual-stack ones among them.
+var sqsDomains = []string{
+	"amazonaws.com", "amazonaws.com.cn", "api.aws", "api.amazonwebservices.com.cn",
+	"c2s.ic.gov", "sc2s.sgov.gov", "cloud.adc-e.uk", "csp.hci.ic.gov", "amazonaws.eu",
+}
+
+// isRegion reports whether a label has the shape of a region's name:
+// us-west-2, us-gov-west-1, eu-isoe-west-1.
+func isRegion(s string) bool {
+	p := strings.Split(s, "-")
+	if len(p) < 3 || !digits(p[len(p)-1]) {
+		return false
+	}
+	for _, part := range p[:len(p)-1] {
+		if part == "" || strings.Trim(part, "abcdefghijklmnopqrstuvwxyz") != "" {
+			return false
+		}
+	}
+	return true
 }

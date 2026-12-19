@@ -291,3 +291,43 @@ func TestQueueURL(t *testing.T) {
 		t.Errorf("matched %v", got)
 	}
 }
+
+// A queue's URL has the spellings of SQS's endpoints: FIPS, dual-stack, a VPC
+// endpoint's, other partitions', with a slash at its end. Any of them in an
+// identity is the queue in the region of its host, and any of them in a call
+// is the queue of that account and name in the call's region.
+func TestQueueURLSpellings(t *testing.T) {
+	const iso = "us-iso-east-1"
+	items := []match.Item{
+		item(`{"url":"https://sqs-fips.us-east-1.amazonaws.com/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"https://sqs.eu-west-1.api.aws/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"https://sqs.`+iso+`.c2s.ic.gov/111122223333/jobs"}`, "aws_sqs_queue"),
+		item(`{"url":"https://sqs.us-west-2.amazonaws.com/111122223333/jobs/"}`, "aws_sqs_queue"),
+	}
+	ix := match.NewIndex(service.Default, items, match.Scope{Account: account})
+	for i := range items {
+		if got := ix.Uncovered(i); got != "" {
+			t.Errorf("item %d: %q", i, got)
+		}
+	}
+	if got := ix.Regions(); !slices.Equal(got, []string{"eu-west-1", "us-east-1", iso, west}) {
+		t.Errorf("regions %v", got)
+	}
+	for region, calls := range map[string]map[string]int{
+		"us-east-1": {"https://sqs.us-east-1.amazonaws.com/111122223333/jobs": 0, "https://queue.amazonaws.com/111122223333/jobs": 0},
+		"eu-west-1": {"https://sqs-fips.eu-west-1.amazonaws.com/111122223333/jobs": 1},
+		iso:         {"https://sqs." + iso + ".c2s.ic.gov/111122223333/jobs/": 2},
+		west: {
+			"https://vpce-0123-abcd.sqs.us-west-2.vpce.amazonaws.com/111122223333/jobs": 3,
+			"https://sqs.us-west-2.api.aws/111122223333/jobs":                           3,
+			"https://us-west-2.queue.amazonaws.com/111122223333/jobs":                   3,
+		},
+	} {
+		for url, want := range calls {
+			e := wrote(t, "sqs", "SetQueueAttributes", region, `{"queueUrl":"`+url+`"}`)
+			if got := matches(ix, e); !slices.Equal(got, []int{want}) {
+				t.Errorf("%s in %s: matched %v, want %d", url, region, got, want)
+			}
+		}
+	}
+}
