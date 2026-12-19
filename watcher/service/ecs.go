@@ -14,17 +14,20 @@ var ecs = Service{
 			Identity: Fields{"name": {{"request.clusterName", ""}}},
 			Defaults: map[string]string{"name": "default"},
 			Calls:    []string{"CreateCluster"},
+			Seen:     []string{"CreateCluster"},
 		},
 		{
 			Type:     "aws_ecs_cluster",
 			Identity: Fields{"name": {{"request.cluster", ECSCluster}}},
 			Defaults: map[string]string{"name": "default"},
 			Calls:    []string{"DeleteCluster", "PutClusterCapacityProviders", "UpdateCluster", "UpdateClusterSettings"},
+			Seen:     []string{"DeleteCluster", "UpdateCluster", "UpdateClusterSettings"},
 		},
 		{
 			Type:     "aws_ecs_cluster",
 			Identity: Fields{"name": {{"request.resourceArn", ECSCluster}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_ecs_service",
@@ -34,6 +37,7 @@ var ecs = Service{
 			},
 			Defaults: map[string]string{"cluster": "default"},
 			Calls:    []string{"CreateService"},
+			Seen:     []string{"CreateService"},
 		},
 		{
 			Type: "aws_ecs_service",
@@ -43,6 +47,7 @@ var ecs = Service{
 			},
 			Defaults: map[string]string{"cluster": "default"},
 			Calls:    []string{"DeleteService", "UpdateService", "UpdateServicePrimaryTaskSet"},
+			Seen:     []string{"DeleteService", "UpdateService"},
 		},
 		{
 			Type: "aws_ecs_service",
@@ -51,6 +56,7 @@ var ecs = Service{
 				"name":    {{"request.resourceArn", ECSService}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			// Stopping a deployment rolls the service back.
@@ -68,6 +74,7 @@ var ecs = Service{
 				"revision": {{"response.taskDefinition.revision", ""}},
 			},
 			Calls: []string{"RegisterTaskDefinition"},
+			Seen:  []string{"RegisterTaskDefinition"},
 		},
 		{
 			Type: "aws_ecs_task_definition",
@@ -76,6 +83,7 @@ var ecs = Service{
 				"revision": {{"request.taskDefinition", TaskDefinitionRevision}},
 			},
 			Calls: []string{"DeregisterTaskDefinition"},
+			Seen:  []string{"DeregisterTaskDefinition"},
 		},
 		{
 			Type: "aws_ecs_task_definition",
@@ -84,6 +92,7 @@ var ecs = Service{
 				"revision": {{"request.resourceArn", TaskDefinitionRevision}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecs_capacity_provider",
@@ -99,6 +108,7 @@ var ecs = Service{
 			Type:     "aws_ecs_capacity_provider",
 			Identity: Fields{"arn": {{"request.resourceArn", ECSCapacityProvider}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecs_daemon",
@@ -114,6 +124,7 @@ var ecs = Service{
 			Type:     "aws_ecs_daemon",
 			Identity: Fields{"arn": {{"request.resourceArn", DaemonARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_ecs_daemon_task_definition",
@@ -129,6 +140,7 @@ var ecs = Service{
 			Type:     "aws_ecs_daemon_task_definition",
 			Identity: Fields{"arn": {{"request.resourceArn", DaemonTaskDefinition}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 	},
 	Identities: map[string]Fields{

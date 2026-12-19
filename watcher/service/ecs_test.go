@@ -2,6 +2,25 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestECSEvents(t *testing.T) {
+	testEvents(t, ecs, map[string]string{
+		"CreateCluster":            "ecs_cluster name=example-cluster",
+		"CreateService":            "ecs_service cluster=example-cluster name=example-svc",
+		"DeleteCluster":            "ecs_cluster name=example-cluster",
+		"DeleteService":            "ecs_service cluster=example-cluster name=example-svc",
+		"DeleteTaskDefinitions":    "ignored",
+		"DeregisterTaskDefinition": "ecs_task_definition family=example-task revision=1",
+		"RegisterTaskDefinition":   "ecs_task_definition family=example-task revision=1",
+		"TagResource":              "ecs_cluster name=example-cluster",
+		"UntagResource":            "ecs_cluster name=example-cluster",
+		"UpdateCluster":            "ecs_cluster name=example-cluster",
+		"UpdateClusterSettings":    "ecs_cluster name=example-cluster",
+		"UpdateService":            "ecs_service cluster=example-cluster name=example-svc",
+	})
+}
+
 func TestECSModel(t *testing.T) {
 	const arn = "arn:aws:ecs:us-west-2:111122223333:"
 	testModelled(t, ecs, []modelled{
