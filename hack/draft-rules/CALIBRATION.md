@@ -117,3 +117,28 @@ hold 378 types with an identity.
   350 of 397 calls by type agree (was 343 of 392), and none got worse.
 
 The other three left the calibration numbers as they were.
+
+## What the review of batch A changed
+
+The sixteen services of batch A were drafted with the fixes above and reviewed by hand. They hold
+98 types with an identity; the drafts had a rule for 88 of them, 77 with no TODO.
+
+- **Types the drafts missed:** the `aws_lb` names of the five load balancer types that share their
+  code with the `aws_alb` ones, the three SQS policies and SNS's topic policy (written by
+  `SetQueueAttributes` and `SetTopicAttributes`, which the provider calls for another type), and
+  ACM's certificate validation, which makes no call. The target group attachments were drafted with
+  TODOs (their port is read back), and DynamoDB's table item has a reason and no rule: its writes
+  are data events.
+- **Formats:** nearly every tag call needed an ARN format that the draft did not flag, and so did
+  RDS's lower-case names, Route 53's `/hostedzone/` prefix and record names, Secrets Manager's ARN
+  suffix and SQS's URL spellings. Where an identity's spelling differs from a call's, the review
+  added `Identities`.
+- **Not drafted, as expected:** `GoesWith` (about 40 rules), `Defaults` (ECS's cluster,
+  EventBridge's bus), `When` (Route 53's tag calls), `Unnamed` (calls of one name in two APIs).
+- **Wrong pairs:** `UpdateIntegration` on `aws_api_gateway_method`, `cacheNamespace` read as a
+  resource ID, and `UpdateContinuousDeploymentPolicy` on `aws_cloudfront_distribution`, all from
+  helpers that the provider calls in passing.
+- **Lists:** as on the hand services, every leftover write had to be sorted by hand.
+- **Event sources:** the model gives API Gateway's second API `apigatewayv2.amazonaws.com`; AWS's
+  documentation and its IAM prefix say `apigateway`. The drafter now warns of it, and of the calls
+  that Elastic Load Balancing's two APIs and CloudWatch's IAM prefix share.
