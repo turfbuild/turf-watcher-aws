@@ -19,11 +19,13 @@ var autoscaling = Service{
 				"ResumeProcesses", "RollbackInstanceRefresh", "SetDesiredCapacity", "SetInstanceProtection",
 				"StartInstanceRefresh", "SuspendProcesses", "TerminateInstanceInAutoScalingGroup", "UpdateAutoScalingGroup",
 			},
+			Seen: []string{"CreateAutoScalingGroup", "DeleteAutoScalingGroup", "UpdateAutoScalingGroup"},
 		},
 		{
 			Type:     "aws_autoscaling_group",
 			Identity: Fields{"name": {{"request.tags[].resourceId", ""}}},
 			Calls:    []string{"CreateOrUpdateTags", "DeleteTags"},
+			Seen:     []string{"CreateOrUpdateTags", "DeleteTags"},
 		},
 		{
 			Type: "aws_autoscaling_lifecycle_hook",
@@ -32,11 +34,13 @@ var autoscaling = Service{
 				"name":                   {{"request.lifecycleHookName", ""}},
 			},
 			Calls: []string{"DeleteLifecycleHook", "PutLifecycleHook"},
+			Seen:  []string{"DeleteLifecycleHook", "PutLifecycleHook"},
 		},
 		{
 			Type:     "aws_autoscaling_lifecycle_hook",
 			Identity: Fields{"autoscaling_group_name": {{"request.autoScalingGroupName", ""}}},
 			GoesWith: []string{"DeleteAutoScalingGroup"},
+			Seen:     []string{"DeleteAutoScalingGroup"},
 		},
 		{
 			Type: "aws_autoscaling_policy",
@@ -45,11 +49,13 @@ var autoscaling = Service{
 				"name":                   {{"request.policyName", ScalingPolicy}},
 			},
 			Calls: []string{"DeletePolicy", "PutScalingPolicy"},
+			Seen:  []string{"DeletePolicy", "PutScalingPolicy"},
 		},
 		{
 			Type:     "aws_autoscaling_policy",
 			Identity: Fields{"autoscaling_group_name": {{"request.autoScalingGroupName", ""}}},
 			GoesWith: []string{"DeleteAutoScalingGroup"},
+			Seen:     []string{"DeleteAutoScalingGroup"},
 		},
 		{
 			Type: "aws_autoscaling_schedule",
@@ -58,6 +64,7 @@ var autoscaling = Service{
 				"scheduled_action_name":  {{"request.scheduledActionName", ""}},
 			},
 			Calls: []string{"DeleteScheduledAction", "PutScheduledUpdateGroupAction"},
+			Seen:  []string{"DeleteScheduledAction", "PutScheduledUpdateGroupAction"},
 		},
 		{
 			Type: "aws_autoscaling_schedule",
@@ -71,6 +78,7 @@ var autoscaling = Service{
 			Type:     "aws_autoscaling_schedule",
 			Identity: Fields{"autoscaling_group_name": {{"request.autoScalingGroupName", ""}}},
 			GoesWith: []string{"DeleteAutoScalingGroup"},
+			Seen:     []string{"DeleteAutoScalingGroup"},
 		},
 		{
 			Type:     "aws_launch_configuration",
