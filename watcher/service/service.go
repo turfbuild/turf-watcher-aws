@@ -258,6 +258,7 @@ func All() []Service {
 		codepipeline,
 		codebuild,
 		elasticfilesystem,
+		backup,
 	}
 }
 

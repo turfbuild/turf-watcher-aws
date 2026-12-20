@@ -37,9 +37,6 @@ var unmapped = map[string][]string{
 		"aws_auditmanager_account_registration", "aws_auditmanager_assessment", "aws_auditmanager_control",
 		"aws_auditmanager_framework", "aws_auditmanager_framework_share",
 	},
-	"backup": {
-		"aws_backup_plan", "aws_backup_region_settings", "aws_backup_selection", "aws_backup_vault",
-	},
 	"bcmdataexports": {"aws_bcmdataexports_export"},
 	"bedrock": {
 		"aws_bedrock_custom_model", "aws_bedrock_enforced_guardrail_configuration", "aws_bedrock_evaluation_job",
@@ -305,6 +302,7 @@ var packages = map[string]string{
 	"codepipeline":   "codepipeline.amazonaws.com",
 	"codebuild":      "codebuild.amazonaws.com",
 	"efs":            "elasticfilesystem.amazonaws.com",
+	"backup":         "backup.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -322,7 +320,6 @@ var unmappedSources = map[string]string{
 	"arcregionswitch":         "arc-region-switch.amazonaws.com", // signing name
 	"arczonalshift":           "arc-zonal-shift.amazonaws.com",   // signing name
 	"auditmanager":            "auditmanager.amazonaws.com",
-	"backup":                  "backup.amazonaws.com",
 	"bcmdataexports":          "bcm-data-exports.amazonaws.com",
 	"bedrock":                 "bedrock.amazonaws.com", // signing name
 	"bedrockagentcore":        "bedrock-agentcore.amazonaws.com",

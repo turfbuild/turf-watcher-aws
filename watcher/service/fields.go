@@ -338,12 +338,18 @@ const (
 	// access-point/fsap-….
 	EFSFileSystem  Format = "EFSFileSystem"
 	EFSAccessPoint Format = "EFSAccessPoint"
+	// BackupPlanOfARN and BackupVaultOfARN are the ID in an AWS Backup plan's
+	// ARN, backup-plan:id, and the name in a vault's, backup-vault:name.
+	BackupPlanOfARN  Format = "BackupPlanOfARN"
+	BackupVaultOfARN Format = "BackupVaultOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	BackupPlanOfARN:  func(s string) string { return single(ofARN(s, "backup", "backup-plan:")) },
+	BackupVaultOfARN: func(s string) string { return single(ofARN(s, "backup", "backup-vault:")) },
 	EFSFileSystem: func(s string) string {
 		return prefixed(whole(nameOrARN(s, "elasticfilesystem", "file-system/")), "fs-")
 	},
@@ -689,6 +695,15 @@ func elb(s, kind string, n int, as string, drop int) string {
 // /restapis/id/stages/prod.
 func whole(id string) string {
 	if strings.Contains(id, "/") {
+		return ""
+	}
+	return id
+}
+
+// single is a name or an ID that is the whole of what follows its prefix in an
+// ARN whose resource is kind:name, with no : or / of its own.
+func single(id string) string {
+	if strings.ContainsAny(id, ":/") {
 		return ""
 	}
 	return id

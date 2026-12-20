@@ -157,6 +157,7 @@ the engine's sweep keeps reading it.
 | CodePipeline | `aws_codepipeline`, `aws_codepipeline_webhook` |
 | CodeBuild | `aws_codebuild_fleet`, `aws_codebuild_project`, `aws_codebuild_report_group`, `aws_codebuild_resource_policy`, `aws_codebuild_source_credential` |
 | EFS | `aws_efs_access_point`, `aws_efs_backup_policy`, `aws_efs_file_system`, `aws_efs_file_system_policy`, `aws_efs_mount_target`, `aws_efs_replication_configuration` |
+| Backup | `aws_backup_plan`, `aws_backup_region_settings`, `aws_backup_selection`, `aws_backup_vault` |
 
 Not covered:
 
