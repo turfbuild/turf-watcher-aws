@@ -154,6 +154,7 @@ the engine's sweep keeps reading it.
 | EventBridge Scheduler | `aws_scheduler_schedule` |
 | CloudTrail | `aws_cloudtrail`, `aws_cloudtrail_event_data_store` |
 | Batch | `aws_batch_job_definition`, `aws_batch_job_queue` |
+| CodePipeline | `aws_codepipeline`, `aws_codepipeline_webhook` |
 
 Not covered:
 

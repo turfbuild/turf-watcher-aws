@@ -255,6 +255,7 @@ func All() []Service {
 		scheduler,
 		cloudtrail,
 		batch,
+		codepipeline,
 	}
 }
 

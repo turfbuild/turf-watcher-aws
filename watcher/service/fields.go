@@ -325,12 +325,29 @@ const (
 	BatchJobQueueOfARN      Format = "BatchJobQueueOfARN"
 	BatchJobDefinition      Format = "BatchJobDefinition"
 	BatchJobDefinitionOfARN Format = "BatchJobDefinitionOfARN"
+	// CodePipelineOfARN is the name in a CodePipeline pipeline's ARN, which
+	// is the whole of its resource: arn:aws:codepipeline:us-west-2:111122223333:name.
+	// CodePipelineWebhookOfARN is the name in a webhook's, webhook:name.
+	CodePipelineOfARN        Format = "CodePipelineOfARN"
+	CodePipelineWebhookOfARN Format = "CodePipelineWebhookOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	CodePipelineOfARN: func(s string) string {
+		if name := ofARN(s, "codepipeline", ""); !strings.ContainsAny(name, ":/") {
+			return name
+		}
+		return ""
+	},
+	CodePipelineWebhookOfARN: func(s string) string {
+		if name := ofARN(s, "codepipeline", "webhook:"); !strings.ContainsAny(name, ":/") {
+			return name
+		}
+		return ""
+	},
 	BatchJobQueue:      func(s string) string { return whole(nameOrARN(s, "batch", "job-queue/")) },
 	BatchJobQueueOfARN: func(s string) string { return whole(ofARN(s, "batch", "job-queue/")) },
 	BatchJobDefinition: func(s string) string {

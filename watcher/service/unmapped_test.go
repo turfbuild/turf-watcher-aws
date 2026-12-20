@@ -79,7 +79,6 @@ var unmapped = map[string][]string{
 	},
 	"codeconnections":       {"aws_codeconnections_connection", "aws_codeconnections_host"},
 	"codegurureviewer":      {"aws_codegurureviewer_repository_association"},
-	"codepipeline":          {"aws_codepipeline", "aws_codepipeline_webhook"},
 	"codestarconnections":   {"aws_codestarconnections_connection", "aws_codestarconnections_host"},
 	"codestarnotifications": {"aws_codestarnotifications_notification_rule"},
 	"cognitoidp":            {"aws_cognito_log_delivery_configuration"},
@@ -311,6 +310,7 @@ var packages = map[string]string{
 	"scheduler":      "scheduler.amazonaws.com",
 	"cloudtrail":     "cloudtrail.amazonaws.com",
 	"batch":          "batch.amazonaws.com",
+	"codepipeline":   "codepipeline.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -342,7 +342,6 @@ var unmappedSources = map[string]string{
 	"codebuild":               "codebuild.amazonaws.com",
 	"codeconnections":         "codeconnections.amazonaws.com",
 	"codegurureviewer":        "codeguru-reviewer.amazonaws.com",
-	"codepipeline":            "codepipeline.amazonaws.com",
 	"codestarconnections":     "codestarconnections.amazonaws.com",
 	"codestarnotifications":   "codestarnotifications.amazonaws.com",
 	"cognitoidp":              "cognito-idp.amazonaws.com",
