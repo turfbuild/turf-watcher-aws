@@ -333,12 +333,23 @@ const (
 	// CodeBuildProjectOfARN is the name in a CodeBuild project's ARN,
 	// project/name.
 	CodeBuildProjectOfARN Format = "CodeBuildProjectOfARN"
+	// EFSFileSystem and EFSAccessPoint are an EFS file system's ID, fs-, and
+	// an access point's, fsap-, from the ID or the ARN: file-system/fs-… and
+	// access-point/fsap-….
+	EFSFileSystem  Format = "EFSFileSystem"
+	EFSAccessPoint Format = "EFSAccessPoint"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	EFSFileSystem: func(s string) string {
+		return prefixed(whole(nameOrARN(s, "elasticfilesystem", "file-system/")), "fs-")
+	},
+	EFSAccessPoint: func(s string) string {
+		return prefixed(whole(nameOrARN(s, "elasticfilesystem", "access-point/")), "fsap-")
+	},
 	CodeBuildProjectOfARN: func(s string) string { return whole(ofARN(s, "codebuild", "project/")) },
 	CodePipelineOfARN: func(s string) string {
 		if name := ofARN(s, "codepipeline", ""); !strings.ContainsAny(name, ":/") {
@@ -678,6 +689,14 @@ func elb(s, kind string, n int, as string, drop int) string {
 // /restapis/id/stages/prod.
 func whole(id string) string {
 	if strings.Contains(id, "/") {
+		return ""
+	}
+	return id
+}
+
+// prefixed is an ID, if it has this prefix and something after it. Else "".
+func prefixed(id, prefix string) string {
+	if len(id) <= len(prefix) || !strings.HasPrefix(id, prefix) {
 		return ""
 	}
 	return id

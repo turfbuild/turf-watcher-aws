@@ -117,11 +117,7 @@ var unmapped = map[string][]string{
 		"aws_directory_service_ip_routes_exclusive",
 	},
 	"dsql": {"aws_dsql_cluster", "aws_dsql_cluster_policy", "aws_dsql_stream"},
-	"efs": {
-		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
-		"aws_efs_mount_target", "aws_efs_replication_configuration",
-	},
-	"fis": {"aws_fis_safety_lever_state"},
+	"fis":  {"aws_fis_safety_lever_state"},
 	"globalaccelerator": {
 		"aws_globalaccelerator_accelerator", "aws_globalaccelerator_cross_account_attachment",
 		"aws_globalaccelerator_custom_routing_accelerator", "aws_globalaccelerator_custom_routing_endpoint_group",
@@ -308,6 +304,7 @@ var packages = map[string]string{
 	"batch":          "batch.amazonaws.com",
 	"codepipeline":   "codepipeline.amazonaws.com",
 	"codebuild":      "codebuild.amazonaws.com",
+	"efs":            "elasticfilesystem.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -357,7 +354,6 @@ var unmappedSources = map[string]string{
 	"docdbelastic":            "docdb-elastic.amazonaws.com",
 	"ds":                      "ds.amazonaws.com",
 	"dsql":                    "dsql.amazonaws.com",
-	"efs":                     "elasticfilesystem.amazonaws.com",
 	"fis":                     "fis.amazonaws.com",
 	"globalaccelerator":       "globalaccelerator.amazonaws.com",
 	"glue":                    "glue.amazonaws.com",

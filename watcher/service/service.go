@@ -257,6 +257,7 @@ func All() []Service {
 		batch,
 		codepipeline,
 		codebuild,
+		elasticfilesystem,
 	}
 }
 
