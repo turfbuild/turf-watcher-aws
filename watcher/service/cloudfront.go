@@ -10,6 +10,9 @@ import "slices"
 var cloudfront = Service{
 	Source: "cloudfront.amazonaws.com",
 	Global: true,
+	// In the China partition its API signs for cn-northwest-1, and its calls
+	// are recorded there, not in cn-north-1 as IAM's are.
+	RecordedIn: map[string]string{"aws-cn": "cn-northwest-1"},
 
 	Rules: []Rule{
 		{

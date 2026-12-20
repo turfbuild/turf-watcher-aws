@@ -31,8 +31,10 @@ type Service struct {
 	// RecordedIn is where each partition records the service's calls, by
 	// partition, for a service whose identities name no region and whose
 	// calls are not recorded in the partition's global region: Global
-	// Accelerator's are in us-west-2. In a partition that is not here, its
-	// objects have no region.
+	// Accelerator's are in us-west-2, and Organizations' in aws-cn are in
+	// cn-northwest-1, where IAM's are in cn-north-1. In a partition that is
+	// not here, a global service's objects are in the global region, and any
+	// other's have no region.
 	RecordedIn map[string]string
 	// DatedNames: the service adds a date to the names of its events, as in
 	// UpdateFunctionCode20150331v2. The date is dropped.

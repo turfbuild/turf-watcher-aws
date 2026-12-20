@@ -382,3 +382,21 @@ func TestCatalogOfTheAccount(t *testing.T) {
 		}
 	}
 }
+
+// In the China partition the calls of Organizations, Route 53 and CloudFront
+// are recorded in cn-northwest-1, and IAM's in its global region,
+// cn-north-1. Elsewhere they are all in the global region.
+func TestRecordedInBeforeGlobal(t *testing.T) {
+	for _, tt := range []struct{ partition, typ, identity, want string }{
+		{"aws-cn", "aws_organizations_organizational_unit", `{"account_id":"111122223333","id":"ou-ab12-cd34"}`, "cn-northwest-1"},
+		{"aws-cn", "aws_route53_zone", `{"account_id":"111122223333","zone_id":"Z1"}`, "cn-northwest-1"},
+		{"aws-cn", "aws_iam_role", `{"account_id":"111122223333","name":"deployer"}`, "cn-north-1"},
+		{"aws", "aws_organizations_organizational_unit", `{"account_id":"111122223333","id":"ou-ab12-cd34"}`, east},
+		{"aws-us-gov", "aws_route53_zone", `{"account_id":"111122223333","zone_id":"Z1"}`, "us-gov-west-1"},
+	} {
+		ix := match.NewIndex(service.Default, []match.Item{item(tt.identity, tt.typ)}, match.Scope{Partition: tt.partition})
+		if got := ix.Region(0); got != tt.want {
+			t.Errorf("%s in %s: %q, want %q", tt.typ, tt.partition, got, tt.want)
+		}
+	}
+}

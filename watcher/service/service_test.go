@@ -123,10 +123,10 @@ func TestEveryIdentityIsAccountedFor(t *testing.T) {
 			if s.Global && slices.Contains(attrs, "region") || !s.Global && !located && !slices.Contains(attrs, "region") {
 				t.Errorf("%s: the service is global %v, and the identity has %v", r.Type, s.Global, attrs)
 			}
-			// A service whose calls are recorded in a region of its own is not
-			// global, and its identities say no region of theirs.
-			if len(s.RecordedIn) > 0 && (s.Global || slices.Contains(attrs, "region")) {
-				t.Errorf("%s: recorded in %v, global %v, and the identity has %v", r.Type, s.RecordedIn, s.Global, attrs)
+			// A service whose calls are recorded in a region of its own has
+			// identities that say no region of theirs.
+			if len(s.RecordedIn) > 0 && slices.Contains(attrs, "region") {
+				t.Errorf("%s: recorded in %v, and the identity has %v", r.Type, s.RecordedIn, attrs)
 			}
 			want := s.Identities[r.Type]
 			if want == nil {
