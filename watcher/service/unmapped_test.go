@@ -128,8 +128,7 @@ var unmapped = map[string][]string{
 		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
 		"aws_efs_mount_target", "aws_efs_replication_configuration",
 	},
-	"firehose": {"aws_kinesis_firehose_delivery_stream"},
-	"fis":      {"aws_fis_safety_lever_state"},
+	"fis": {"aws_fis_safety_lever_state"},
 	"globalaccelerator": {
 		"aws_globalaccelerator_accelerator", "aws_globalaccelerator_cross_account_attachment",
 		"aws_globalaccelerator_custom_routing_accelerator", "aws_globalaccelerator_custom_routing_endpoint_group",
@@ -158,9 +157,6 @@ var unmapped = map[string][]string{
 	"ivschat": {"aws_ivschat_logging_configuration", "aws_ivschat_room"},
 	"kafka": {
 		"aws_msk_channel", "aws_msk_cluster", "aws_msk_replicator", "aws_msk_serverless_cluster", "aws_msk_topic",
-	},
-	"kinesis": {
-		"aws_kinesis_account_settings", "aws_kinesis_resource_policy", "aws_kinesis_stream", "aws_kinesis_stream_consumer",
 	},
 	"lakeformation": {"aws_lakeformation_identity_center_configuration"},
 	"macie2":        {"aws_macie2_classification_export_configuration"},
@@ -313,6 +309,8 @@ var packages = map[string]string{
 	"sns":            "sns.amazonaws.com",
 	"sqs":            "sqs.amazonaws.com",
 	"ssm":            "ssm.amazonaws.com",
+	"kinesis":        "kinesis.amazonaws.com",
+	"firehose":       "firehose.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -367,7 +365,6 @@ var unmappedSources = map[string]string{
 	"ds":                      "ds.amazonaws.com",
 	"dsql":                    "dsql.amazonaws.com",
 	"efs":                     "elasticfilesystem.amazonaws.com",
-	"firehose":                "firehose.amazonaws.com",
 	"fis":                     "fis.amazonaws.com",
 	"globalaccelerator":       "globalaccelerator.amazonaws.com",
 	"glue":                    "glue.amazonaws.com",
@@ -380,7 +377,6 @@ var unmappedSources = map[string]string{
 	"ivs":                     "ivs.amazonaws.com",
 	"ivschat":                 "ivschat.amazonaws.com",
 	"kafka":                   "kafka.amazonaws.com",
-	"kinesis":                 "kinesis.amazonaws.com",
 	"lakeformation":           "lakeformation.amazonaws.com",
 	"macie2":                  "macie2.amazonaws.com",
 	"mailmanager":             "ses.amazonaws.com", // signing name

@@ -291,12 +291,23 @@ const (
 	// may have a % of its own. A value that is not encoded reads as it is, and
 	// one that is not a valid encoding as nothing.
 	PathEscaped Format = "PathEscaped"
+	// KinesisStreamOfARN is the name in a Kinesis stream's ARN, stream/name.
+	// KinesisConsumerARN is an ARN, if it is a stream consumer's:
+	// stream/name/consumer/name:time.
+	KinesisStreamOfARN Format = "KinesisStreamOfARN"
+	KinesisConsumerARN Format = "KinesisConsumerARN"
+	// FirehoseStreamOfARN is the name in a Firehose delivery stream's ARN,
+	// deliverystream/name.
+	FirehoseStreamOfARN Format = "FirehoseStreamOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	KinesisStreamOfARN:  func(s string) string { return whole(ofARN(s, "kinesis", "stream/")) },
+	FirehoseStreamOfARN: func(s string) string { return whole(ofARN(s, "firehose", "deliverystream/")) },
+	KinesisConsumerARN:  func(s string) string { return arnOfParts(s, "kinesis", "stream/", 3, 1, "consumer") },
 	ARNRegion: func(s string) string {
 		if p := strings.SplitN(s, ":", 6); len(p) == 6 && p[0] == "arn" {
 			return p[3]
@@ -595,6 +606,17 @@ func whole(id string) string {
 		return ""
 	}
 	return id
+}
+
+// arnOfParts answers an ARN if what follows prefix in its resource has n parts
+// separated by /, none empty, and the part at index i is kind: stream/s/consumer/c
+// has three after stream/, and consumer at 1. Else "".
+func arnOfParts(s, service, prefix string, n, i int, kind string) string {
+	p := strings.Split(ofARN(s, service, prefix), "/")
+	if len(p) != n || slices.Contains(p, "") || kind != "" && p[i] != kind {
+		return ""
+	}
+	return s
 }
 
 func alphanumeric(s string) bool {

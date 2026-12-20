@@ -249,6 +249,8 @@ func All() []Service {
 		route53,
 		acm,
 		events,
+		kinesis,
+		firehose,
 	}
 }
 
