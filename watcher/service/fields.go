@@ -392,12 +392,19 @@ const (
 	OrganizationsUnit           Format = "OrganizationsUnit"
 	OrganizationsPolicy         Format = "OrganizationsPolicy"
 	OrganizationsResourcePolicy Format = "OrganizationsResourcePolicy"
+	// SSOApplicationARN and SSOTrustedTokenIssuerARN are an ARN, if it is an
+	// IAM Identity Center application's, application/instance/id, or a
+	// trusted token issuer's, trustedTokenIssuer/instance/id.
+	SSOApplicationARN        Format = "SSOApplicationARN"
+	SSOTrustedTokenIssuerARN Format = "SSOTrustedTokenIssuerARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	SSOApplicationARN:        func(s string) string { return arnOfParts(s, "sso", "application/", 2, 0, "") },
+	SSOTrustedTokenIssuerARN: func(s string) string { return arnOfParts(s, "sso", "trustedTokenIssuer/", 2, 0, "") },
 	OrganizationsAccount: func(s string) string {
 		if len(s) == 12 && digits(s) {
 			return s

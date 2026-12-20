@@ -209,11 +209,6 @@ var unmapped = map[string][]string{
 	"servicequotas": {"aws_servicequotas_auto_management"},
 	"shield":        {"aws_shield_application_layer_automatic_response"},
 	"ssmcontacts":   {"aws_ssmcontacts_contact", "aws_ssmcontacts_contact_channel", "aws_ssmcontacts_rotation"},
-	"ssoadmin": {
-		"aws_ssoadmin_account_assignment", "aws_ssoadmin_application", "aws_ssoadmin_application_assignment_configuration",
-		"aws_ssoadmin_customer_managed_policy_attachments_exclusive", "aws_ssoadmin_managed_policy_attachment",
-		"aws_ssoadmin_managed_policy_attachments_exclusive", "aws_ssoadmin_region", "aws_ssoadmin_trusted_token_issuer",
-	},
 	"timestreaminfluxdb": {
 		"aws_timestreaminfluxdb_db_backup", "aws_timestreaminfluxdb_db_cluster", "aws_timestreaminfluxdb_db_instance",
 	},
@@ -281,6 +276,7 @@ var packages = map[string]string{
 	"globalaccelerator":    "globalaccelerator.amazonaws.com",
 	"opensearchserverless": "aoss.amazonaws.com",
 	"organizations":        "organizations.amazonaws.com",
+	"ssoadmin":             "sso.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -368,7 +364,6 @@ var unmappedSources = map[string]string{
 	"servicequotas":           "servicequotas.amazonaws.com",
 	"shield":                  "shield.amazonaws.com",
 	"ssmcontacts":             "ssmcontacts.amazonaws.com",
-	"ssoadmin":                "sso.amazonaws.com",
 	"timestreaminfluxdb":      "timestream-influxdb.amazonaws.com", // signing name
 	"uxc":                     "uxc.amazonaws.com",                 // signing name
 	"workmail":                "workmail.amazonaws.com",

@@ -266,6 +266,7 @@ func All() []Service {
 		globalaccelerator,
 		aoss,
 		organizations,
+		sso,
 	}
 }
 
