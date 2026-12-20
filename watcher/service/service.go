@@ -28,6 +28,12 @@ type Service struct {
 	// Global: the service's calls are recorded in the partition's global
 	// region, and its identities name no region.
 	Global bool
+	// RecordedIn is where each partition records the service's calls, by
+	// partition, for a service whose identities name no region and whose
+	// calls are not recorded in the partition's global region: Global
+	// Accelerator's are in us-west-2. In a partition that is not here, its
+	// objects have no region.
+	RecordedIn map[string]string
 	// DatedNames: the service adds a date to the names of its events, as in
 	// UpdateFunctionCode20150331v2. The date is dropped.
 	DatedNames bool
@@ -606,6 +612,15 @@ func (r *Registry) Partial(typ string) bool { return r.takenBy[typ] }
 // Global reports whether a type's calls are recorded in the partition's global
 // region.
 func (r *Registry) Global(typ string) bool { return r.types[typ] != nil && r.types[typ].Global }
+
+// RecordedIn answers the region where a partition records the calls that
+// write a type, if its service says, and "" otherwise.
+func (r *Registry) RecordedIn(typ, partition string) string {
+	if s := r.types[typ]; s != nil {
+		return s.RecordedIn[partition]
+	}
+	return ""
+}
 
 // Identity reads the attributes of an identity in the form in which Resolve
 // answers them. Attributes that are null or empty are left out.

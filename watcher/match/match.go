@@ -90,6 +90,13 @@ func NewIndex(rules *service.Registry, items []Item, scope Scope) *Index {
 		if region == "" && rules.Global(it.Type) {
 			region = globalRegion(partition)
 		}
+		if region == "" {
+			p := partition
+			if p == "" {
+				p = "aws"
+			}
+			region = rules.RecordedIn(it.Type, p)
+		}
 		switch why := rules.Covered(it.Type); {
 		case scope.Account != "" && x.account != "" && x.account != scope.Account:
 			x.uncovered = ReasonOtherAccount

@@ -51,8 +51,9 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    belong in the modelled cases of the test.
 3. A value with a spelling of its own (a name, an ARN, `name:version`) takes a `Format`. Add one only
    for a form that AWS documents, and say where it is used.
-   What is true of a whole service is a field of `Service`: `DatedNames`, `Recorded`, `Wrapped` (EC2's
-   XML) and `Internal` (events of what a service does by itself, which name their objects only in
+   What is true of a whole service is a field of `Service`: `Global`, `RecordedIn` (a region of its
+   own, as Global Accelerator's us-west-2), `DatedNames`, `Recorded`, `Wrapped` (EC2's XML) and
+   `Internal` (events of what a service does by itself, which name their objects only in
    `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
    An argument that a call may leave out, and that AWS then takes as a named object (ECS's cluster
    `default`, EventBridge's bus `default`), goes into the rule's `Defaults`. Attributes of one

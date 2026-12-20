@@ -6,12 +6,13 @@ package service
 // for a cross-account attachment. An accelerator cannot be deleted while it
 // has listeners, nor a listener while it has endpoint groups.
 //
-// CloudTrail records the service's calls in us-west-2, and an identity's ARN
-// names no region, so the index finds no region for these types: Global
-// would look in us-east-1. Their objects are uncovered until a service can
-// say where its calls are recorded.
+// The service's API is in us-west-2 alone, and CloudTrail records its calls
+// there, so an object's region is that one whatever its ARN says. That is so
+// in the aws partition, the one that has Global Accelerator; in any other an
+// object has no region, and is uncovered.
 var globalaccelerator = Service{
-	Source: "globalaccelerator.amazonaws.com",
+	Source:     "globalaccelerator.amazonaws.com",
+	RecordedIn: map[string]string{"aws": "us-west-2"},
 
 	Rules: []Rule{
 		{

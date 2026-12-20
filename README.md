@@ -207,9 +207,9 @@ Not covered:
   - Security Hub: tags of a hub are not matched.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
-- **Global Accelerator, for now.** CloudTrail records its calls in us-west-2, and its ARNs name no
-  region, so its objects are uncovered: the watcher cannot say yet where a service records its
-  calls when that is neither the identity's region nor the partition's global one.
+- **Global Accelerator outside the aws partition.** Its calls are recorded in us-west-2, which the
+  watcher reads for its objects, and it has no API in the other partitions: there its objects are
+  uncovered.
 - **Other services**, which have no rules yet. Of the 594 types with an identity, 300 have rules
   and 16 more a stated reason for having none; the others are listed by service in
   [`unmapped_test.go`](watcher/service/unmapped_test.go).

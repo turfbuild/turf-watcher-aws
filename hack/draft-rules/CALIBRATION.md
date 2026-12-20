@@ -167,8 +167,8 @@ What the review changed:
   says `applicationautoscaling.amazonaws.com`. Its rules joined EC2 Auto Scaling's, told apart by
   the fields that each API's calls have, and the service reference script now takes several IAM
   prefixes for one event source. The drafter warns of it. Global Accelerator records its calls in
-  us-west-2, which no field of a service can say: its rules are written, and its objects are
-  uncovered. Organizations is `Global`, as drafted. The other nineteen event sources are their IAM
+  us-west-2, and its ARNs name no region: a new field of a service, `RecordedIn`, says so, for the aws
+  partition, the only one with Global Accelerator. Organizations is `Global`, as drafted. The other nineteen event sources are their IAM
   prefixes.
 - **Types the drafts missed:** Firehose's delivery stream (its calls name the stream, its identity
   has the ARN), the two exclusive policy lists of IAM Identity Center and Security Hub's standards

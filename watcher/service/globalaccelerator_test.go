@@ -36,10 +36,16 @@ func TestGlobalAcceleratorModel(t *testing.T) {
 	})
 }
 
-// The service's calls are recorded in us-west-2 and its ARNs name no region,
-// which the index cannot say yet: the types are not global.
-func TestGlobalAcceleratorIsNotGlobal(t *testing.T) {
-	if Default.Global("aws_globalaccelerator_accelerator") {
-		t.Error("global, and recorded in us-west-2")
+// The service's calls are recorded in us-west-2, in the aws partition, and
+// it is not global.
+func TestGlobalAcceleratorIsRecordedInUSWest2(t *testing.T) {
+	const typ = "aws_globalaccelerator_accelerator"
+	if Default.Global(typ) {
+		t.Error("global")
+	}
+	for partition, want := range map[string]string{"aws": "us-west-2", "aws-us-gov": "", "aws-cn": ""} {
+		if got := Default.RecordedIn(typ, partition); got != want {
+			t.Errorf("%s: %q, want %q", partition, got, want)
+		}
 	}
 }

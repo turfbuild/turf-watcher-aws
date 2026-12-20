@@ -88,7 +88,7 @@ var traps = map[string][]string{
 		"needs a format that drops the suffix, or reads the name."},
 	"events.amazonaws.com": {"EventBridge leaves out the bus when it is the default one: a rule that reads eventBusName must make it optional, " +
 		"and the identity's spelling of the default bus must agree."},
-	"globalaccelerator.amazonaws.com": {"Global Accelerator is said to record its calls in us-west-2: check the region of a real event before Global is set."},
+	"globalaccelerator.amazonaws.com": {"Global Accelerator records its calls in us-west-2, and only in the aws partition: set RecordedIn, not Global."},
 	"lambda.amazonaws.com":            {"Lambda adds a date to the names of its events (UpdateFunctionCode20150331v2): set DatedNames."},
 	"apigatewayv2.amazonaws.com": {"API Gateway records the calls of both its APIs as apigateway.amazonaws.com, whatever this model says: " +
 		"merge this draft into that service, and tell the two apart by the fields that they name (apiId, restApiId)."},

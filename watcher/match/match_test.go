@@ -336,3 +336,27 @@ func TestQueueURLSpellings(t *testing.T) {
 		}
 	}
 }
+
+// Global Accelerator's calls are recorded in us-west-2, and its ARNs name no
+// region: its objects are matched there, and not in the global region. In a
+// partition without it they have no region.
+func TestRecordedIn(t *testing.T) {
+	const accelerator = "arn:aws:globalaccelerator::111122223333:accelerator/0b1c2d3e"
+	ix := match.NewIndex(service.Default, []match.Item{item(`{"arn":"`+accelerator+`"}`, "aws_globalaccelerator_accelerator")}, match.Scope{})
+	if got := ix.Regions(); !slices.Equal(got, []string{west}) {
+		t.Errorf("regions %v", got)
+	}
+	gov := match.NewIndex(service.Default, []match.Item{
+		item(`{"arn":"arn:aws-us-gov:globalaccelerator::111122223333:accelerator/0b1c2d3e"}`, "aws_globalaccelerator_accelerator"),
+	}, match.Scope{})
+	if got := gov.Uncovered(0); got != match.ReasonNoRegion {
+		t.Errorf("another partition: %q", got)
+	}
+	call := `{"acceleratorArn":"` + accelerator + `","enabled":false}`
+	if got := matches(ix, wrote(t, "globalaccelerator", "UpdateAccelerator", west, call)); !slices.Equal(got, []int{0}) {
+		t.Errorf("in us-west-2: matched %v", got)
+	}
+	if got := matches(ix, wrote(t, "globalaccelerator", "UpdateAccelerator", east, call)); got != nil {
+		t.Errorf("in us-east-1: matched %v", got)
+	}
+}
