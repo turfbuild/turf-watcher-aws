@@ -196,9 +196,21 @@ Not covered:
   - API Gateway: deleting a resource deletes the resources under it, which it does not name.
   - Secrets Manager: a version that the service deletes once no staging label is on it is not
     named.
+  - Application Auto Scaling: tags of a scalable target go by an ID that its identity does not have.
+  - Kinesis Data Streams: deleting a stream with its consumers does not name them, and a consumer
+    that is deregistered by its stream and its name is not named.
+  - Step Functions: deleting a state machine deletes its aliases, which it does not name.
+  - Glue: a call on a table that leaves out the catalog, which then is the caller's account's, is
+    not matched.
+  - MSK: tags of a channel are not matched, since its ARN does not have its cluster's.
+  - Organizations: deleting the resource policy names no policy.
+  - Security Hub: tags of a hub are not matched.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
-- **Other services**, which have no rules yet. Of the 594 types with an identity, 204 have rules
+- **Global Accelerator, for now.** CloudTrail records its calls in us-west-2, and its ARNs name no
+  region, so its objects are uncovered: the watcher cannot say yet where a service records its
+  calls when that is neither the identity's region nor the partition's global one.
+- **Other services**, which have no rules yet. Of the 594 types with an identity, 300 have rules
   and 16 more a stated reason for having none; the others are listed by service in
   [`unmapped_test.go`](watcher/service/unmapped_test.go).
 - **Changes that AWS makes without a call**, such as an automatic version upgrade, unless

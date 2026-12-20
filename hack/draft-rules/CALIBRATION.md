@@ -142,3 +142,55 @@ The sixteen services of batch A were drafted with the fixes above and reviewed b
 - **Event sources:** the model gives API Gateway's second API `apigatewayv2.amazonaws.com`; AWS's
   documentation and its IAM prefix say `apigateway`. The drafter now warns of it, and of the calls
   that Elastic Load Balancing's two APIs and CloudWatch's IAM prefix share.
+
+## Batch B
+
+Twenty more services, picked by how much they are used: Application Auto Scaling, EFS, Kinesis Data
+Streams, Data Firehose, Step Functions, Glue, WAF, Backup, Batch, CodeBuild, CodePipeline, CloudTrail,
+RAM, EventBridge Scheduler, Global Accelerator, MSK, Organizations, IAM Identity Center, Security Hub
+and OpenSearch Serverless. They hold 96 types with an identity. The drafts had a rule for 92 of them,
+90 with a rule that had no TODO: 183 rules, 15 of them with a TODO. The reviewed rules are 206, 11 of
+them `GoesWith`. Compared as above (`-calibrate`, Application Auto Scaling counted by hand, since its
+draft has another source):
+
+- Calls by type: the hand rules have 394, the drafts 314, and both 307. Fields agree on 284 of the 307
+  (92%).
+- Formats: 112 of the 307 need one, and the drafts flagged 18, none needlessly.
+- No-identity lists: 123 of the 140 calls that the hand rules list as written by a type with no
+  identity are listed so by the drafts.
+- TODOs: 457, of which 401 are calls under the one TODO reason for lists.
+
+What the review changed:
+
+- **Event sources and regions:** CloudTrail records Application Auto Scaling's calls as
+  autoscaling.amazonaws.com, with `application-autoscaling` in `additionalEventData`; its model
+  says `applicationautoscaling.amazonaws.com`. Its rules joined EC2 Auto Scaling's, told apart by
+  the fields that each API's calls have, and the service reference script now takes several IAM
+  prefixes for one event source. The drafter warns of it. Global Accelerator records its calls in
+  us-west-2, which no field of a service can say: its rules are written, and its objects are
+  uncovered. Organizations is `Global`, as drafted. The other nineteen event sources are their IAM
+  prefixes.
+- **Types the drafts missed:** Firehose's delivery stream (its calls name the stream, its identity
+  has the ARN), the two exclusive policy lists of IAM Identity Center and Security Hub's standards
+  control association (a list of updates, read element by element).
+- **Identities:** 14 types needed one. Most have an ARN that calls name by a name or an ID in it
+  (Firehose, CloudTrail, Batch, CodeBuild, CodePipeline, Glue's registry). Glue's schema and WAF's
+  web ACL rule are split into the parts of an ARN that calls name. Glue keeps table and database
+  names in lower case. An organization and a Security Hub hub are named by no call that changes
+  them, and are compared by their account (and region) alone; a product subscription by its ARN.
+- **Formats:** as in batch A, nearly every tag call needed an ARN format that the draft did not
+  flag. So did calls that take a name or an ARN without saying so (Kinesis, Batch, CloudTrail), IDs
+  of several kinds in one field (Organizations, EFS) and Step Functions' versions.
+- **Not drafted, as expected:** `GoesWith` (11 rules), `Defaults` (Scheduler's group), `Unless`
+  (Glue's resource policy), `Unnamed` (tags of objects with no identity, a consumer named by its
+  stream, an account not made yet).
+- **Wrong pairs:** `DeleteRecoveryPoint` on `aws_backup_vault` and `ProvisionPermissionSet` on
+  `aws_ssoadmin_managed_policy_attachment`, both helper calls of the provider. `UpdateWebACL` on
+  `aws_wafv2_web_acl_rule` became a `GoesWith`: it writes every rule of the ACL.
+- **Calls the drafts missed:** mostly calls the provider does not make that write the object
+  (`MergeShards`, `AddEndpoints`, `RestoreEventDataStore`), and the older tag calls of Kinesis and EFS.
+  Fields read from a create's response were often moved to its request, where a name is.
+- **Lists:** every leftover write was sorted by hand. Writes that are permissions and not calls are
+  many here: 39 of Glue's 209.
+- **Not expressible yet:** a Glue table's catalog that a call leaves out is the caller's account,
+  and no `Default` can say "the account". Such a call is unnamed, and logged.

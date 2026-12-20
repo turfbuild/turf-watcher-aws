@@ -94,6 +94,11 @@ var traps = map[string][]string{
 		"merge this draft into that service, and tell the two apart by the fields that they name (apiId, restApiId)."},
 	"elasticloadbalancing.amazonaws.com": {"both APIs of Elastic Load Balancing have calls of one name (CreateLoadBalancer, AddTags): " +
 		"merge the two drafts, and tell them apart by the fields that they name (loadBalancerName, loadBalancerArn)."},
+	"applicationautoscaling.amazonaws.com": {"CloudTrail records Application Auto Scaling's calls as autoscaling.amazonaws.com, " +
+		"with application-autoscaling in additionalEventData, whatever this model says: merge this draft into that service, and tell " +
+		"the two apart by the fields that they name (serviceNamespace, autoScalingGroupName)."},
+	"glue.amazonaws.com": {"Glue keeps the names of databases and tables in lower case, and a call that leaves out catalogId means " +
+		"the caller's account, which no rule can say."},
 	"monitoring.amazonaws.com": {"the IAM prefix cloudwatch has the calls of CloudWatch's other APIs, which this model does not: " +
 		"list them as not this API's."},
 }
