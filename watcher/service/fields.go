@@ -344,12 +344,40 @@ const (
 	BackupVaultOfARN Format = "BackupVaultOfARN"
 	// RAMPermissionARN is an ARN, if it is a RAM permission's, permission/name.
 	RAMPermissionARN Format = "RAMPermissionARN"
+	// GlueName is a Glue database's or table's name, which Glue keeps in
+	// lower case. GlueCatalogOfARN, GlueJobOfARN and GlueRegistryOfARN are the
+	// name in a catalog's ARN, catalog/name, a job's, job/name, and a
+	// registry's, registry/name. GlueSchemaRegistryOfARN and
+	// GlueSchemaNameOfARN are the registry and the name in a schema's,
+	// schema/registry/name.
+	GlueName                Format = "GlueName"
+	GlueCatalogOfARN        Format = "GlueCatalogOfARN"
+	GlueJobOfARN            Format = "GlueJobOfARN"
+	GlueRegistryOfARN       Format = "GlueRegistryOfARN"
+	GlueSchemaRegistryOfARN Format = "GlueSchemaRegistryOfARN"
+	GlueSchemaNameOfARN     Format = "GlueSchemaNameOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	GlueName:          strings.ToLower,
+	GlueCatalogOfARN:  func(s string) string { return whole(ofARN(s, "glue", "catalog/")) },
+	GlueJobOfARN:      func(s string) string { return whole(ofARN(s, "glue", "job/")) },
+	GlueRegistryOfARN: func(s string) string { return whole(ofARN(s, "glue", "registry/")) },
+	GlueSchemaRegistryOfARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "glue", "schema/"), "/"); len(p) == 2 && p[1] != "" {
+			return p[0]
+		}
+		return ""
+	},
+	GlueSchemaNameOfARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "glue", "schema/"), "/"); len(p) == 2 && p[0] != "" {
+			return p[1]
+		}
+		return ""
+	},
 	RAMPermissionARN: func(s string) string {
 		if whole(ofARN(s, "ram", "permission/")) == "" {
 			return ""

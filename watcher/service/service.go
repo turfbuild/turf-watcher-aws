@@ -260,6 +260,7 @@ func All() []Service {
 		elasticfilesystem,
 		backup,
 		ram,
+		glue,
 	}
 }
 

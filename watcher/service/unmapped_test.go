@@ -121,10 +121,6 @@ var unmapped = map[string][]string{
 		"aws_globalaccelerator_custom_routing_listener", "aws_globalaccelerator_endpoint_group",
 		"aws_globalaccelerator_listener",
 	},
-	"glue": {
-		"aws_glue_catalog", "aws_glue_catalog_table", "aws_glue_job", "aws_glue_registry", "aws_glue_resource_policy",
-		"aws_glue_schema",
-	},
 	"identitystore": {"aws_identitystore_group_membership"},
 	"imagebuilder": {
 		"aws_imagebuilder_container_recipe", "aws_imagebuilder_distribution_configuration", "aws_imagebuilder_image",
@@ -300,6 +296,7 @@ var packages = map[string]string{
 	"efs":            "elasticfilesystem.amazonaws.com",
 	"backup":         "backup.amazonaws.com",
 	"ram":            "ram.amazonaws.com",
+	"glue":           "glue.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -350,7 +347,6 @@ var unmappedSources = map[string]string{
 	"dsql":                    "dsql.amazonaws.com",
 	"fis":                     "fis.amazonaws.com",
 	"globalaccelerator":       "globalaccelerator.amazonaws.com",
-	"glue":                    "glue.amazonaws.com",
 	"identitystore":           "identitystore.amazonaws.com",
 	"imagebuilder":            "imagebuilder.amazonaws.com",
 	"inspector":               "inspector.amazonaws.com",

@@ -159,6 +159,7 @@ the engine's sweep keeps reading it.
 | EFS | `aws_efs_access_point`, `aws_efs_backup_policy`, `aws_efs_file_system`, `aws_efs_file_system_policy`, `aws_efs_mount_target`, `aws_efs_replication_configuration` |
 | Backup | `aws_backup_plan`, `aws_backup_region_settings`, `aws_backup_selection`, `aws_backup_vault` |
 | RAM | `aws_ram_permission`, `aws_ram_principal_association`, `aws_ram_resource_association`, `aws_ram_resource_share_associations_exclusive` |
+| Glue | `aws_glue_catalog`, `aws_glue_catalog_table`, `aws_glue_job`, `aws_glue_registry`, `aws_glue_resource_policy`, `aws_glue_schema` |
 
 Not covered:
 

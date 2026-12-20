@@ -1,0 +1,67 @@
+package service
+
+import "testing"
+
+func TestGlueModel(t *testing.T) {
+	const (
+		arn    = "arn:aws:glue:us-west-2:111122223333:"
+		schema = arn + "schema/events/orders"
+		table  = "glue_catalog_table catalog_id=111122223333 database_name=sales name=orders"
+	)
+	testModelled(t, glue, []modelled{
+		{"CreateCatalog", `{"name":"lake","catalogInput":{}}`, "", "glue_catalog name=lake"},
+		{"UpdateCatalog", `{"catalogId":"lake","catalogInput":{}}`, "", "glue_catalog name=lake"},
+		{"DeleteCatalog", `{"catalogId":"lake"}`, "", "glue_catalog name=lake"},
+		{"TagResource", `{"resourceArn":"` + arn + `catalog/lake","tagsToAdd":{"a":"b"}}`, "", "glue_catalog name=lake"},
+		// A table is named by its catalog, its database and its name, which
+		// Glue keeps in lower case.
+		{"CreateTable", `{"catalogId":"111122223333","databaseName":"Sales","tableInput":{"name":"Orders"}}`, "", table},
+		{"UpdateTable", `{"catalogId":"111122223333","databaseName":"sales","tableInput":{"name":"orders"}}`, "", table},
+		{"DeleteTable", `{"catalogId":"111122223333","databaseName":"sales","name":"orders"}`, "", table},
+		{"BatchDeleteTable", `{"catalogId":"111122223333","databaseName":"sales","tablesToDelete":["orders","returns"]}`, "", lines(
+			table, "glue_catalog_table catalog_id=111122223333 database_name=sales name=returns",
+		)},
+		// A call that leaves the catalog out names the caller's.
+		{"DeleteTable", `{"databaseName":"sales","name":"orders"}`, "", "unnamed"},
+		// Deleting a database deletes its tables.
+		{"DeleteDatabase", `{"catalogId":"111122223333","name":"sales"}`, "", "+glue_catalog_table catalog_id=111122223333 database_name=sales"},
+		{"CreateDatabase", `{"catalogId":"111122223333","databaseInput":{"name":"sales"}}`, "", "not_mapped"},
+		{"CreateJob", `{"name":"etl","role":"r","command":{}}`, `{"name":"etl"}`, "glue_job name=etl"},
+		{"UpdateJob", `{"jobName":"etl","jobUpdate":{}}`, "", "glue_job name=etl"},
+		{"DeleteJob", `{"jobName":"etl"}`, "", "glue_job name=etl"},
+		{"UntagResource", `{"resourceArn":"` + arn + `job/etl","tagsToRemove":["a"]}`, "", "glue_job name=etl"},
+		{"TagResource", `{"resourceArn":"` + arn + `crawler/c-1"}`, "", "unnamed"},
+		// A registry is named by its name or its ARN.
+		{"CreateRegistry", `{"registryName":"events"}`, `{"registryArn":"` + arn + `registry/events"}`, "glue_registry arn=events"},
+		{"UpdateRegistry", `{"registryId":{"registryArn":"` + arn + `registry/events"},"description":"d"}`, "", "glue_registry arn=events"},
+		{"TagResource", `{"resourceArn":"` + arn + `registry/events"}`, "", "glue_registry arn=events"},
+		// Deleting a registry deletes its schemas.
+		{"DeleteRegistry", `{"registryId":{"registryName":"events"}}`, "", lines("glue_registry arn=events", "+glue_schema registry_name=events")},
+		// A schema is named by its registry and name, or by its ARN.
+		{"CreateSchema", `{"registryId":{"registryName":"events"},"schemaName":"orders","dataFormat":"AVRO"}`, `{"schemaArn":"` + schema + `"}`,
+			"glue_schema registry_name=events schema_name=orders"},
+		{"UpdateSchema", `{"schemaId":{"schemaName":"orders","registryName":"events"},"compatibility":"BACKWARD"}`, "",
+			"glue_schema registry_name=events schema_name=orders"},
+		{"RegisterSchemaVersion", `{"schemaId":{"schemaArn":"` + schema + `"},"schemaDefinition":"{}"}`, "", "glue_schema registry_name=events schema_name=orders"},
+		{"DeleteSchema", `{"schemaId":{"schemaArn":"` + schema + `"}}`, "", "glue_schema registry_name=events schema_name=orders"},
+		{"UntagResource", `{"resourceArn":"` + schema + `"}`, "", "glue_schema registry_name=events schema_name=orders"},
+		// The Data Catalog's policy, and not a resource's.
+		{"PutResourcePolicy", `{"policyInJson":"{}"}`, "", "glue_resource_policy"},
+		{"DeleteResourcePolicy", `{}`, "", "glue_resource_policy"},
+		{"DeleteResourcePolicy", `{"resourceArn":"` + arn + `catalog/lake"}`, "", ""},
+		{"StartJobRun", `{"jobName":"etl"}`, "", "ignored"},
+	})
+}
+
+// An identity's names are compared in lower case, and a registry's and a
+// schema's by what their ARNs have.
+func TestGlueIdentity(t *testing.T) {
+	got := Default.Identity("aws_glue_catalog_table", map[string]any{"catalog_id": "111122223333", "database_name": "Sales", "name": "Orders"})
+	if got["database_name"] != "sales" || got["name"] != "orders" || got["catalog_id"] != "111122223333" {
+		t.Errorf("%v", got)
+	}
+	got = Default.Identity("aws_glue_schema", map[string]any{"arn": "arn:aws:glue:us-west-2:111122223333:schema/events/orders"})
+	if got["registry_name"] != "events" || got["schema_name"] != "orders" {
+		t.Errorf("%v", got)
+	}
+}
