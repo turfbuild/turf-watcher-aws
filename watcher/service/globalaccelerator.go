@@ -19,31 +19,37 @@ var globalaccelerator = Service{
 			Type:     "aws_globalaccelerator_accelerator",
 			Identity: Fields{"arn": {{"response.accelerator.acceleratorArn", ""}}},
 			Calls:    []string{"CreateAccelerator"},
+			Seen:     []string{"CreateAccelerator"},
 		},
 		{
 			Type:     "aws_globalaccelerator_accelerator",
 			Identity: Fields{"arn": {{"request.acceleratorArn", ""}}},
 			Calls:    []string{"DeleteAccelerator", "UpdateAccelerator", "UpdateAcceleratorAttributes"},
+			Seen:     []string{"DeleteAccelerator", "UpdateAccelerator"},
 		},
 		{
 			Type:     "aws_globalaccelerator_accelerator",
 			Identity: Fields{"arn": {{"request.resourceArn", GlobalAcceleratorARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 		{
 			Type:     "aws_globalaccelerator_cross_account_attachment",
 			Identity: Fields{"arn": {{"response.crossAccountAttachment.attachmentArn", ""}}},
 			Calls:    []string{"CreateCrossAccountAttachment"},
+			Seen:     []string{"CreateCrossAccountAttachment"},
 		},
 		{
 			Type:     "aws_globalaccelerator_cross_account_attachment",
 			Identity: Fields{"arn": {{"request.attachmentArn", ""}}},
 			Calls:    []string{"DeleteCrossAccountAttachment", "UpdateCrossAccountAttachment"},
+			Seen:     []string{"DeleteCrossAccountAttachment", "UpdateCrossAccountAttachment"},
 		},
 		{
 			Type:     "aws_globalaccelerator_cross_account_attachment",
 			Identity: Fields{"arn": {{"request.resourceArn", GlobalAcceleratorAttachmentARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource"},
 		},
 		{
 			// The provider sets a custom routing accelerator's flow logs
@@ -64,6 +70,7 @@ var globalaccelerator = Service{
 			Type:     "aws_globalaccelerator_custom_routing_accelerator",
 			Identity: Fields{"arn": {{"request.resourceArn", GlobalAcceleratorARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 		{
 			Type:     "aws_globalaccelerator_custom_routing_endpoint_group",
@@ -92,21 +99,25 @@ var globalaccelerator = Service{
 			Type:     "aws_globalaccelerator_endpoint_group",
 			Identity: Fields{"arn": {{"response.endpointGroup.endpointGroupArn", ""}}},
 			Calls:    []string{"CreateEndpointGroup"},
+			Seen:     []string{"CreateEndpointGroup"},
 		},
 		{
 			Type:     "aws_globalaccelerator_endpoint_group",
 			Identity: Fields{"arn": {{"request.endpointGroupArn", ""}}},
 			Calls:    []string{"AddEndpoints", "DeleteEndpointGroup", "RemoveEndpoints", "UpdateEndpointGroup"},
+			Seen:     []string{"DeleteEndpointGroup", "UpdateEndpointGroup"},
 		},
 		{
 			Type:     "aws_globalaccelerator_listener",
 			Identity: Fields{"arn": {{"response.listener.listenerArn", ""}}},
 			Calls:    []string{"CreateListener"},
+			Seen:     []string{"CreateListener"},
 		},
 		{
 			Type:     "aws_globalaccelerator_listener",
 			Identity: Fields{"arn": {{"request.listenerArn", ""}}},
 			Calls:    []string{"DeleteListener", "UpdateListener"},
+			Seen:     []string{"DeleteListener", "UpdateListener"},
 		},
 	},
 

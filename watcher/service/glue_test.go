@@ -2,6 +2,35 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestGlueEvents(t *testing.T) {
+	// The lineage events are Glue's own.
+	testEvents(t, glue, map[string]string{
+		"CreateDatabase":    "not_mapped",
+		"CreateJob":         "glue_job name=example-job",
+		"CreateLineageNode": "not_mapped",
+		"CreateRegistry":    "glue_registry arn=example-registry",
+		"CreateSchema":      "glue_schema registry_name=example-registry schema_name=example-schema",
+		"CreateTable":       "glue_catalog_table catalog_id=111122223333 database_name=example_db name=example_table",
+		"DeleteDatabase":    "+glue_catalog_table catalog_id=111122223333 database_name=example_db",
+		"DeleteJob":         "glue_job name=example-job",
+		"DeleteRegistry": lines(
+			"+glue_schema registry_name=example-registry",
+			"glue_registry arn=example-registry",
+		),
+		"DeleteSchema":      "glue_schema registry_name=example-registry schema_name=example-schema",
+		"DeleteTable":       "glue_catalog_table catalog_id=111122223333 database_name=example_db name=example_table",
+		"TagResource":       "glue_schema registry_name=example-registry schema_name=example-schema",
+		"UntagResource":     "glue_job name=example-job",
+		"UpdateJob":         "glue_job name=example-job",
+		"UpdateLineageNode": "not_mapped",
+		"UpdateRegistry":    "glue_registry arn=example-registry",
+		"UpdateSchema":      "glue_schema registry_name=example-registry schema_name=example-schema",
+		"UpdateTable":       "glue_catalog_table catalog_id=111122223333 database_name=example_db name=example_table",
+	})
+}
+
 func TestGlueModel(t *testing.T) {
 	const (
 		arn    = "arn:aws:glue:us-west-2:111122223333:"

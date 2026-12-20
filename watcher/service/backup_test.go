@@ -2,6 +2,23 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestBackupEvents(t *testing.T) {
+	testEvents(t, backup, map[string]string{
+		"CreateBackupPlan":             "backup_plan id=11111111-2222-4333-8444-000000000131",
+		"CreateBackupSelection":        "backup_selection id=11111111-2222-4333-8444-000000000127 plan_id=11111111-2222-4333-8444-000000000131",
+		"CreateBackupSelection failed": "unnamed",
+		"CreateBackupVault":            "backup_vault name=example-vault",
+		"DeleteBackupPlan":             "backup_plan id=11111111-2222-4333-8444-000000000131",
+		"DeleteBackupSelection":        "backup_selection id=11111111-2222-4333-8444-000000000127 plan_id=11111111-2222-4333-8444-000000000131",
+		"DeleteBackupVault":            "backup_vault name=example-vault",
+		"TagResource":                  "backup_vault name=example-vault",
+		"UntagResource":                "backup_plan id=11111111-2222-4333-8444-000000000131",
+		"UpdateBackupPlan":             "backup_plan id=11111111-2222-4333-8444-000000000131",
+	})
+}
+
 func TestBackupModel(t *testing.T) {
 	const (
 		arn  = "arn:aws:backup:us-west-2:111122223333:"

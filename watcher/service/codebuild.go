@@ -24,6 +24,7 @@ var codebuild = Service{
 			Type:     "aws_codebuild_project",
 			Identity: Fields{"arn": {{"request.name", CodeBuildProject}}},
 			Calls:    []string{"CreateProject", "DeleteProject", "UpdateProject"},
+			Seen:     []string{"CreateProject", "DeleteProject", "UpdateProject"},
 		},
 		{
 			Type:     "aws_codebuild_project",
@@ -34,16 +35,19 @@ var codebuild = Service{
 			Type:     "aws_codebuild_report_group",
 			Identity: Fields{"arn": {{"response.reportGroup.arn", ""}}},
 			Calls:    []string{"CreateReportGroup"},
+			Seen:     []string{"CreateReportGroup"},
 		},
 		{
 			Type:     "aws_codebuild_report_group",
 			Identity: Fields{"arn": {{"request.arn", ""}}},
 			Calls:    []string{"DeleteReportGroup", "UpdateReportGroup"},
+			Seen:     []string{"DeleteReportGroup", "UpdateReportGroup"},
 		},
 		{
 			Type:     "aws_codebuild_resource_policy",
 			Identity: Fields{"resource_arn": {{"request.resourceArn", ""}}},
 			Calls:    []string{"DeleteResourcePolicy", "PutResourcePolicy"},
+			Seen:     []string{"DeleteResourcePolicy", "PutResourcePolicy"},
 		},
 		{
 			Type:     "aws_codebuild_source_credential",

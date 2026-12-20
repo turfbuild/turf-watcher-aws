@@ -2,6 +2,22 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestWAFv2Events(t *testing.T) {
+	testEvents(t, wafv2, map[string]string{
+		"CreateIPSet":         "wafv2_ip_set id=11111111-2222-4333-8444-000000000106 name=example-ipset scope=REGIONAL",
+		"CreateWebACL":        "not_mapped",
+		"DeleteIPSet":         "wafv2_ip_set id=11111111-2222-4333-8444-000000000106 name=example-ipset scope=REGIONAL",
+		"DeleteWebACL":        "+wafv2_web_acl_rule web_acl_id=11111111-2222-4333-8444-000000000132 web_acl_name=example-acl web_acl_scope=REGIONAL",
+		"DeleteWebACL failed": "+wafv2_web_acl_rule web_acl_id=11111111-2222-4333-8444-000000000132 web_acl_name=example-acl web_acl_scope=REGIONAL",
+		"TagResource":         "wafv2_ip_set id=11111111-2222-4333-8444-000000000106 name=example-ipset scope=REGIONAL",
+		"UntagResource":       "wafv2_ip_set id=11111111-2222-4333-8444-000000000106 name=example-ipset scope=REGIONAL",
+		"UpdateIPSet":         "wafv2_ip_set id=11111111-2222-4333-8444-000000000106 name=example-ipset scope=REGIONAL",
+		"UpdateWebACL":        "+wafv2_web_acl_rule web_acl_id=11111111-2222-4333-8444-000000000132 web_acl_name=example-acl web_acl_scope=REGIONAL",
+	})
+}
+
 func TestWAFv2Model(t *testing.T) {
 	const (
 		arn = "arn:aws:wafv2:us-west-2:111122223333:"

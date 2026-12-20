@@ -2,6 +2,23 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestBatchEvents(t *testing.T) {
+	testEvents(t, batch, map[string]string{
+		"CreateComputeEnvironment": "not_mapped",
+		"CreateJobQueue":           "batch_job_queue arn=example-queue",
+		"DeleteComputeEnvironment": "not_mapped",
+		"DeleteJobQueue":           "batch_job_queue arn=example-queue",
+		"DeregisterJobDefinition":  "batch_job_definition arn=example-jobdef:1",
+		"RegisterJobDefinition":    "batch_job_definition arn=example-jobdef:1",
+		"TagResource":              "batch_job_definition arn=example-jobdef:1",
+		"UntagResource":            "batch_job_queue arn=example-queue",
+		"UpdateComputeEnvironment": "not_mapped",
+		"UpdateJobQueue":           "batch_job_queue arn=example-queue",
+	})
+}
+
 func TestBatchModel(t *testing.T) {
 	const (
 		arn        = "arn:aws:batch:us-west-2:111122223333:"

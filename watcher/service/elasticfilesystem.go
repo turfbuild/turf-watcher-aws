@@ -16,26 +16,31 @@ var elasticfilesystem = Service{
 			Type:     "aws_efs_access_point",
 			Identity: Fields{"id": {{"response.accessPointId", ""}}},
 			Calls:    []string{"CreateAccessPoint"},
+			Seen:     []string{"CreateAccessPoint"},
 		},
 		{
 			Type:     "aws_efs_access_point",
 			Identity: Fields{"id": {{"request.accessPointId", EFSAccessPoint}}},
 			Calls:    []string{"DeleteAccessPoint"},
+			Seen:     []string{"DeleteAccessPoint"},
 		},
 		{
 			Type:     "aws_efs_access_point",
 			Identity: Fields{"id": {{"request.resourceId", EFSAccessPoint}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource"},
 		},
 		{
 			Type:     "aws_efs_backup_policy",
 			Identity: Fields{"id": {{"request.fileSystemId", EFSFileSystem}}},
 			Calls:    []string{"DeleteFileSystem", "PutBackupPolicy"},
+			Seen:     []string{"DeleteFileSystem", "PutBackupPolicy"},
 		},
 		{
 			Type:     "aws_efs_file_system",
 			Identity: Fields{"id": {{"response.fileSystemId", ""}}},
 			Calls:    []string{"CreateFileSystem"},
+			Seen:     []string{"CreateFileSystem"},
 		},
 		{
 			Type:     "aws_efs_file_system",
@@ -44,11 +49,13 @@ var elasticfilesystem = Service{
 				"CreateTags", "DeleteFileSystem", "DeleteTags", "PutLifecycleConfiguration", "UpdateFileSystem",
 				"UpdateFileSystemProtection",
 			},
+			Seen: []string{"CreateTags", "DeleteFileSystem", "DeleteTags", "PutLifecycleConfiguration", "UpdateFileSystem", "UpdateFileSystemProtection"},
 		},
 		{
 			Type:     "aws_efs_file_system",
 			Identity: Fields{"id": {{"request.resourceId", EFSFileSystem}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 		{
 			// The destination, in the region that the call names.
@@ -66,6 +73,7 @@ var elasticfilesystem = Service{
 			Type:     "aws_efs_file_system_policy",
 			Identity: Fields{"id": {{"request.fileSystemId", EFSFileSystem}}},
 			Calls:    []string{"DeleteFileSystem", "DeleteFileSystemPolicy", "PutFileSystemPolicy"},
+			Seen:     []string{"DeleteFileSystem", "DeleteFileSystemPolicy", "PutFileSystemPolicy"},
 		},
 		{
 			Type:     "aws_efs_mount_target",

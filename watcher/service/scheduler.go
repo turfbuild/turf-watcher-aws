@@ -16,11 +16,13 @@ var scheduler = Service{
 			},
 			Defaults: map[string]string{"group_name": "default"},
 			Calls:    []string{"CreateSchedule", "DeleteSchedule", "UpdateSchedule"},
+			Seen:     []string{"CreateSchedule", "DeleteSchedule", "UpdateSchedule"},
 		},
 		{
 			Type:     "aws_scheduler_schedule",
 			Identity: Fields{"group_name": {{"request.name", ""}}},
 			GoesWith: []string{"DeleteScheduleGroup"},
+			Seen:     []string{"DeleteScheduleGroup"},
 		},
 	},
 

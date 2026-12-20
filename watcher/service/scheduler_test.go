@@ -2,6 +2,20 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestSchedulerEvents(t *testing.T) {
+	testEvents(t, scheduler, map[string]string{
+		"CreateSchedule":      "scheduler_schedule group_name=example-group name=example-schedule",
+		"CreateScheduleGroup": "not_mapped",
+		"DeleteSchedule":      "scheduler_schedule group_name=example-group name=example-schedule",
+		"DeleteScheduleGroup": "+scheduler_schedule group_name=example-group",
+		"TagResource":         "not_mapped",
+		"UntagResource":       "not_mapped",
+		"UpdateSchedule":      "scheduler_schedule group_name=default name=example-default",
+	})
+}
+
 func TestSchedulerModel(t *testing.T) {
 	testModelled(t, scheduler, []modelled{
 		{"CreateSchedule", `{"name":"nightly","groupName":"jobs","scheduleExpression":"rate(1 day)"}`,

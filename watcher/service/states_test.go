@@ -2,6 +2,26 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestStepFunctionsEvents(t *testing.T) {
+	// DeleteStateMachineVersion is Step Functions' own, when the state
+	// machine was deleted.
+	testEvents(t, states, map[string]string{
+		"CreateActivity":            "sfn_activity arn=arn:aws:states:us-west-2:111122223333:activity:example-activity",
+		"CreateStateMachine":        "sfn_state_machine arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm",
+		"CreateStateMachineAlias":   "sfn_alias arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm:example-alias",
+		"DeleteActivity":            "sfn_activity arn=arn:aws:states:us-west-2:111122223333:activity:example-activity",
+		"DeleteStateMachine":        "sfn_state_machine arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm",
+		"DeleteStateMachineAlias":   "sfn_alias arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm:example-alias",
+		"DeleteStateMachineVersion": "sfn_state_machine arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm",
+		"TagResource":               "sfn_activity arn=arn:aws:states:us-west-2:111122223333:activity:example-activity",
+		"UntagResource":             "sfn_state_machine arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm",
+		"UpdateStateMachine":        "sfn_state_machine arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm",
+		"UpdateStateMachineAlias":   "sfn_alias arn=arn:aws:states:us-west-2:111122223333:stateMachine:example-sm:example-alias",
+	})
+}
+
 func TestStepFunctionsModel(t *testing.T) {
 	const (
 		arn      = "arn:aws:states:us-west-2:111122223333:"

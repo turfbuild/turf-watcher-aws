@@ -2,6 +2,22 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestCodeBuildEvents(t *testing.T) {
+	testEvents(t, codebuild, map[string]string{
+		"CreateProject":        "codebuild_project arn=example-project",
+		"CreateProject failed": "codebuild_project arn=example-project",
+		"CreateReportGroup":    "codebuild_report_group arn=arn:aws:codebuild:us-west-2:111122223333:report-group/example-reports",
+		"DeleteProject":        "codebuild_project arn=example-project",
+		"DeleteReportGroup":    "codebuild_report_group arn=arn:aws:codebuild:us-west-2:111122223333:report-group/example-reports",
+		"DeleteResourcePolicy": "codebuild_resource_policy resource_arn=arn:aws:codebuild:us-west-2:111122223333:report-group/example-reports",
+		"PutResourcePolicy":    "codebuild_resource_policy resource_arn=arn:aws:codebuild:us-west-2:111122223333:report-group/example-reports",
+		"UpdateProject":        "codebuild_project arn=example-project",
+		"UpdateReportGroup":    "codebuild_report_group arn=arn:aws:codebuild:us-west-2:111122223333:report-group/example-reports",
+	})
+}
+
 func TestCodeBuildModel(t *testing.T) {
 	const (
 		arn     = "arn:aws:codebuild:us-west-2:111122223333:"

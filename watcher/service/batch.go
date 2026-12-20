@@ -16,31 +16,37 @@ var batch = Service{
 			Type:     "aws_batch_job_definition",
 			Identity: Fields{"arn": {{"response.jobDefinitionArn", BatchJobDefinition}}},
 			Calls:    []string{"RegisterJobDefinition"},
+			Seen:     []string{"RegisterJobDefinition"},
 		},
 		{
 			Type:     "aws_batch_job_definition",
 			Identity: Fields{"arn": {{"request.jobDefinition", BatchJobDefinition}}},
 			Calls:    []string{"DeregisterJobDefinition"},
+			Seen:     []string{"DeregisterJobDefinition"},
 		},
 		{
 			Type:     "aws_batch_job_definition",
 			Identity: Fields{"arn": {{"request.resource-arn", BatchJobDefinitionOfARN}, {"request.resourceArn", BatchJobDefinitionOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource"},
 		},
 		{
 			Type:     "aws_batch_job_queue",
 			Identity: Fields{"arn": {{"request.jobQueueName", ""}}},
 			Calls:    []string{"CreateJobQueue"},
+			Seen:     []string{"CreateJobQueue"},
 		},
 		{
 			Type:     "aws_batch_job_queue",
 			Identity: Fields{"arn": {{"request.jobQueue", BatchJobQueue}}},
 			Calls:    []string{"DeleteJobQueue", "UpdateJobQueue"},
+			Seen:     []string{"DeleteJobQueue", "UpdateJobQueue"},
 		},
 		{
 			Type:     "aws_batch_job_queue",
 			Identity: Fields{"arn": {{"request.resource-arn", BatchJobQueueOfARN}, {"request.resourceArn", BatchJobQueueOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 	},
 	Identities: map[string]Fields{

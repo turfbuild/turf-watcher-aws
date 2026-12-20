@@ -13,16 +13,19 @@ var cloudtrail = Service{
 			Type:     "aws_cloudtrail",
 			Identity: Fields{"arn": {{"request.name", CloudTrailTrail}}},
 			Calls:    []string{"CreateTrail", "DeleteTrail", "StartLogging", "StopLogging", "UpdateTrail"},
+			Seen:     []string{"CreateTrail", "DeleteTrail", "StartLogging", "StopLogging", "UpdateTrail"},
 		},
 		{
 			Type:     "aws_cloudtrail",
 			Identity: Fields{"arn": {{"request.trailName", CloudTrailTrail}}},
 			Calls:    []string{"PutEventConfiguration", "PutEventSelectors", "PutInsightSelectors"},
+			Seen:     []string{"PutEventSelectors"},
 		},
 		{
 			Type:     "aws_cloudtrail",
 			Identity: Fields{"arn": {{"request.resourceId", CloudTrailTrailOfARN}}},
 			Calls:    []string{"AddTags", "RemoveTags"},
+			Seen:     []string{"AddTags", "RemoveTags"},
 		},
 		{
 			Type:     "aws_cloudtrail_event_data_store",

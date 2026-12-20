@@ -2,6 +2,19 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestCodePipelineEvents(t *testing.T) {
+	testEvents(t, codepipeline, map[string]string{
+		"CreatePipeline":        "codepipeline name=example-pipeline",
+		"CreatePipeline failed": "unnamed",
+		"DeletePipeline":        "codepipeline name=example-pipeline",
+		"TagResource":           "codepipeline name=example-pipeline",
+		"UntagResource":         "codepipeline name=example-pipeline",
+		"UpdatePipeline":        "codepipeline name=example-pipeline",
+	})
+}
+
 func TestCodePipelineModel(t *testing.T) {
 	const (
 		arn     = "arn:aws:codepipeline:us-west-2:111122223333:"

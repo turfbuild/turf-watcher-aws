@@ -97,6 +97,7 @@ var autoscaling = Service{
 				"service_namespace":  {{"request.serviceNamespace", ""}},
 			},
 			Calls: []string{"DeleteScalingPolicy", "PutScalingPolicy"},
+			Seen:  []string{"DeleteScalingPolicy", "PutScalingPolicy"},
 		},
 		{
 			Type: "aws_appautoscaling_policy",
@@ -106,6 +107,7 @@ var autoscaling = Service{
 				"service_namespace":  {{"request.serviceNamespace", ""}},
 			},
 			GoesWith: []string{"DeregisterScalableTarget"},
+			Seen:     []string{"DeregisterScalableTarget"},
 		},
 		{
 			Type: "aws_appautoscaling_target",
@@ -115,6 +117,7 @@ var autoscaling = Service{
 				"service_namespace":  {{"request.serviceNamespace", ""}},
 			},
 			Calls: []string{"DeregisterScalableTarget", "RegisterScalableTarget"},
+			Seen:  []string{"DeregisterScalableTarget", "RegisterScalableTarget"},
 		},
 		{
 			Type:     "aws_launch_configuration",

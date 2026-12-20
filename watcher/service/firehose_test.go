@@ -2,6 +2,19 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestFirehoseEvents(t *testing.T) {
+	testEvents(t, firehose, map[string]string{
+		"CreateDeliveryStream":        "kinesis_firehose_delivery_stream arn=example-delivery",
+		"CreateDeliveryStream failed": "kinesis_firehose_delivery_stream arn=example-delivery",
+		"DeleteDeliveryStream":        "kinesis_firehose_delivery_stream arn=example-delivery",
+		"TagDeliveryStream":           "kinesis_firehose_delivery_stream arn=example-delivery",
+		"UntagDeliveryStream":         "kinesis_firehose_delivery_stream arn=example-delivery",
+		"UpdateDestination":           "kinesis_firehose_delivery_stream arn=example-delivery",
+	})
+}
+
 func TestFirehoseModel(t *testing.T) {
 	testModelled(t, firehose, []modelled{
 		{"CreateDeliveryStream", `{"deliveryStreamName":"logs","deliveryStreamType":"DirectPut"}`,

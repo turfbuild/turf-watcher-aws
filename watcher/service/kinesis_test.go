@@ -2,6 +2,24 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestKinesisEvents(t *testing.T) {
+	testEvents(t, kinesis, map[string]string{
+		"AddTagsToStream":               "kinesis_stream name=example-stream",
+		"CreateStream":                  "kinesis_stream name=example-stream",
+		"DeleteResourcePolicy":          "kinesis_resource_policy resource_arn=arn:aws:kinesis:us-west-2:111122223333:stream/example-stream",
+		"DeleteStream":                  "kinesis_stream name=example-stream",
+		"DeregisterStreamConsumer":      "kinesis_stream_consumer arn=arn:aws:kinesis:us-west-2:111122223333:stream/example-stream/consumer/example-consumer:1797796421",
+		"IncreaseStreamRetentionPeriod": "kinesis_stream name=example-stream",
+		"PutResourcePolicy":             "kinesis_resource_policy resource_arn=arn:aws:kinesis:us-west-2:111122223333:stream/example-stream",
+		"RegisterStreamConsumer":        "kinesis_stream_consumer arn=arn:aws:kinesis:us-west-2:111122223333:stream/example-stream/consumer/example-consumer:1797796421",
+		"RemoveTagsFromStream":          "kinesis_stream name=example-stream",
+		"TagResource":                   "kinesis_stream_consumer arn=arn:aws:kinesis:us-west-2:111122223333:stream/example-stream/consumer/example-consumer:1797796421",
+		"UntagResource":                 "kinesis_stream_consumer arn=arn:aws:kinesis:us-west-2:111122223333:stream/example-stream/consumer/example-consumer:1797796421",
+	})
+}
+
 func TestKinesisModel(t *testing.T) {
 	const (
 		stream   = "arn:aws:kinesis:us-west-2:111122223333:stream/orders"

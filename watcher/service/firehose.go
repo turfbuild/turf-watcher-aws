@@ -14,6 +14,7 @@ var firehose = Service{
 				"CreateDeliveryStream", "DeleteDeliveryStream", "StartDeliveryStreamEncryption", "StopDeliveryStreamEncryption",
 				"TagDeliveryStream", "UntagDeliveryStream", "UpdateDestination",
 			},
+			Seen: []string{"CreateDeliveryStream", "DeleteDeliveryStream", "TagDeliveryStream", "UntagDeliveryStream", "UpdateDestination"},
 		},
 	},
 	Identities: map[string]Fields{

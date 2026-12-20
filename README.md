@@ -196,13 +196,16 @@ Not covered:
   - API Gateway: deleting a resource deletes the resources under it, which it does not name.
   - Secrets Manager: a version that the service deletes once no staging label is on it is not
     named.
-  - Application Auto Scaling: tags of a scalable target go by an ID that its identity does not have.
+  - Application Auto Scaling: tags of a scalable target go by an ID that its identity does not have,
+    and CloudTrail records them as reads.
   - EFS: deleting a replication names only its source, and not the destination whose protection it
     changes.
   - Kinesis Data Streams: deleting a stream with its consumers does not name them, and a consumer
     that is deregistered by its stream and its name is not named.
   - Step Functions: deleting a state machine deletes its aliases, which it does not name.
   - MSK: tags of a channel are not matched, since its ARN does not have its cluster's.
+  - RAM: an association that RAM takes away by itself, as when the shared resource is deleted, is
+    recorded by an event of RAM's own that names the share and not the resource or principal.
   - Organizations: tags of the resource policy are not matched.
   - Security Hub: tags of a hub are not matched.
 - **Data events.** Event history has management events only. Writes to S3 objects

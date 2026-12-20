@@ -2,6 +2,31 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestEFSEvents(t *testing.T) {
+	testEvents(t, elasticfilesystem, map[string]string{
+		"CreateAccessPoint": "efs_access_point id=fsap-0aaaaaaaaaaaaaaa2",
+		"CreateFileSystem":  "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+		"CreateTags":        "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+		"DeleteAccessPoint": "efs_access_point id=fsap-0aaaaaaaaaaaaaaa2",
+		"DeleteFileSystem": lines(
+			"efs_backup_policy id=fs-0aaaaaaaaaaaaaaa1",
+			"efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+			"efs_file_system_policy id=fs-0aaaaaaaaaaaaaaa1",
+		),
+		"DeleteFileSystemPolicy":     "efs_file_system_policy id=fs-0aaaaaaaaaaaaaaa1",
+		"DeleteTags":                 "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+		"PutBackupPolicy":            "efs_backup_policy id=fs-0aaaaaaaaaaaaaaa1",
+		"PutFileSystemPolicy":        "efs_file_system_policy id=fs-0aaaaaaaaaaaaaaa1",
+		"PutLifecycleConfiguration":  "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+		"TagResource":                "efs_access_point id=fsap-0aaaaaaaaaaaaaaa2",
+		"UntagResource":              "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+		"UpdateFileSystem":           "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+		"UpdateFileSystemProtection": "efs_file_system id=fs-0aaaaaaaaaaaaaaa1",
+	})
+}
+
 func TestEFSModel(t *testing.T) {
 	const arn = "arn:aws:elasticfilesystem:us-west-2:111122223333:"
 	testModelled(t, elasticfilesystem, []modelled{

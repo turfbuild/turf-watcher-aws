@@ -13,16 +13,19 @@ var codepipeline = Service{
 			Type:     "aws_codepipeline",
 			Identity: Fields{"name": {{"request.pipeline.name", ""}}},
 			Calls:    []string{"CreatePipeline", "UpdatePipeline"},
+			Seen:     []string{"CreatePipeline", "UpdatePipeline"},
 		},
 		{
 			Type:     "aws_codepipeline",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"DeletePipeline"},
+			Seen:     []string{"DeletePipeline"},
 		},
 		{
 			Type:     "aws_codepipeline",
 			Identity: Fields{"name": {{"request.resourceArn", CodePipelineOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type:     "aws_codepipeline_webhook",

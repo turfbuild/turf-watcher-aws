@@ -4,8 +4,10 @@ import "testing"
 
 // The calls of a capture that created, changed and destroyed one object of
 // each kind, with the Terraform provider and by hand.
+// Application Auto Scaling's are in a file of their own, since both APIs have
+// a PutScalingPolicy and a DeleteScheduledAction.
 func TestAutoScalingEvents(t *testing.T) {
-	testEvents(t, autoscaling, map[string]string{
+	testEventFiles(t, autoscaling, map[string]map[string]string{"autoscaling": {
 		"CreateAutoScalingGroup": "autoscaling_group name=example-asg",
 		"CreateOrUpdateTags":     "autoscaling_group name=example-asg",
 		"DeleteAutoScalingGroup": lines(
@@ -22,7 +24,17 @@ func TestAutoScalingEvents(t *testing.T) {
 		"PutScalingPolicy":              "autoscaling_policy autoscaling_group_name=example-asg name=example-policy",
 		"PutScheduledUpdateGroupAction": "autoscaling_schedule autoscaling_group_name=example-asg scheduled_action_name=example-schedule",
 		"UpdateAutoScalingGroup":        "autoscaling_group name=example-asg",
-	})
+	}, "application-autoscaling": {
+		"DeleteScalingPolicy":   "appautoscaling_policy name=example-read resource_id=table/example-aas scalable_dimension=dynamodb:table:ReadCapacityUnits service_namespace=dynamodb",
+		"DeleteScheduledAction": "unnamed",
+		"DeregisterScalableTarget": lines(
+			"+appautoscaling_policy resource_id=table/example-aas scalable_dimension=dynamodb:table:ReadCapacityUnits service_namespace=dynamodb",
+			"appautoscaling_target resource_id=table/example-aas scalable_dimension=dynamodb:table:ReadCapacityUnits service_namespace=dynamodb",
+		),
+		"PutScalingPolicy":       "appautoscaling_policy name=example-read resource_id=table/example-aas scalable_dimension=dynamodb:table:ReadCapacityUnits service_namespace=dynamodb",
+		"PutScheduledAction":     "not_mapped",
+		"RegisterScalableTarget": "appautoscaling_target resource_id=table/example-aas scalable_dimension=dynamodb:table:ReadCapacityUnits service_namespace=dynamodb",
+	}})
 }
 
 func TestAutoScalingModel(t *testing.T) {

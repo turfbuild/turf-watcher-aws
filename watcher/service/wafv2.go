@@ -19,6 +19,7 @@ var wafv2 = Service{
 				"scope": {{"request.scope", ""}},
 			},
 			Calls: []string{"CreateIPSet"},
+			Seen:  []string{"CreateIPSet"},
 		},
 		{
 			Type: "aws_wafv2_ip_set",
@@ -28,6 +29,7 @@ var wafv2 = Service{
 				"scope": {{"request.scope", ""}},
 			},
 			Calls: []string{"DeleteIPSet", "UpdateIPSet"},
+			Seen:  []string{"DeleteIPSet", "UpdateIPSet"},
 		},
 		{
 			Type: "aws_wafv2_ip_set",
@@ -37,6 +39,7 @@ var wafv2 = Service{
 				"scope": {{"request.resourceARN", WAFv2IPSetScopeOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_wafv2_web_acl_rule",
@@ -46,6 +49,7 @@ var wafv2 = Service{
 				"web_acl_scope": {{"request.scope", ""}},
 			},
 			GoesWith: []string{"DeleteWebACL", "UpdateWebACL"},
+			Seen:     []string{"DeleteWebACL", "UpdateWebACL"},
 		},
 	},
 	Identities: map[string]Fields{

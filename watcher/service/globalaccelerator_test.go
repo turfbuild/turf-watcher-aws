@@ -2,6 +2,30 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestGlobalAcceleratorEvents(t *testing.T) {
+	testEvents(t, globalaccelerator, map[string]string{
+		"CreateAccelerator":            "globalaccelerator_accelerator arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114",
+		"CreateCrossAccountAttachment": "globalaccelerator_cross_account_attachment arn=arn:aws:globalaccelerator::111122223333:attachment/11111111-2222-4333-8444-000000000126",
+		"CreateEndpointGroup":          "globalaccelerator_endpoint_group arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114/listener/abcdef01/endpoint-group/abcdef012345",
+		"CreateListener":               "globalaccelerator_listener arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114/listener/abcdef01",
+		"DeleteAccelerator":            "globalaccelerator_accelerator arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114",
+		"DeleteCrossAccountAttachment": "globalaccelerator_cross_account_attachment arn=arn:aws:globalaccelerator::111122223333:attachment/11111111-2222-4333-8444-000000000126",
+		"DeleteEndpointGroup":          "globalaccelerator_endpoint_group arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114/listener/abcdef01/endpoint-group/abcdef012345",
+		"DeleteListener":               "globalaccelerator_listener arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114/listener/abcdef01",
+		"TagResource":                  "globalaccelerator_cross_account_attachment arn=arn:aws:globalaccelerator::111122223333:attachment/11111111-2222-4333-8444-000000000126",
+		"UntagResource": lines(
+			"globalaccelerator_accelerator arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114",
+			"globalaccelerator_custom_routing_accelerator arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114",
+		),
+		"UpdateAccelerator":            "globalaccelerator_accelerator arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114",
+		"UpdateCrossAccountAttachment": "globalaccelerator_cross_account_attachment arn=arn:aws:globalaccelerator::111122223333:attachment/11111111-2222-4333-8444-000000000126",
+		"UpdateEndpointGroup":          "globalaccelerator_endpoint_group arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114/listener/abcdef01/endpoint-group/abcdef012345",
+		"UpdateListener":               "globalaccelerator_listener arn=arn:aws:globalaccelerator::111122223333:accelerator/11111111-2222-4333-8444-000000000114/listener/abcdef01",
+	})
+}
+
 func TestGlobalAcceleratorModel(t *testing.T) {
 	const (
 		arn         = "arn:aws:globalaccelerator::111122223333:"

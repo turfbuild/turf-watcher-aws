@@ -39,6 +39,7 @@ var glue = Service{
 				"name":          {{"request.tableInput.name", GlueName}, {"request.name", GlueName}},
 			},
 			Calls: []string{"CreateTable"},
+			Seen:  []string{"CreateTable"},
 		},
 		{
 			// The name that it has, and not one that it is given.
@@ -49,6 +50,7 @@ var glue = Service{
 				"name":          {{"request.name", GlueName}, {"request.tableInput.name", GlueName}},
 			},
 			Calls: []string{"DeleteTable", "UpdateTable"},
+			Seen:  []string{"DeleteTable", "UpdateTable"},
 		},
 		{
 			Type: "aws_glue_catalog_table",
@@ -66,31 +68,37 @@ var glue = Service{
 				"database_name": {{"request.name", GlueName}},
 			},
 			GoesWith: []string{"DeleteDatabase"},
+			Seen:     []string{"DeleteDatabase"},
 		},
 		{
 			Type:     "aws_glue_job",
 			Identity: Fields{"name": {{"request.name", ""}}},
 			Calls:    []string{"CreateJob"},
+			Seen:     []string{"CreateJob"},
 		},
 		{
 			Type:     "aws_glue_job",
 			Identity: Fields{"name": {{"request.jobName", ""}}},
 			Calls:    []string{"DeleteJob", "UpdateJob", "UpdateJobFromSourceControl"},
+			Seen:     []string{"DeleteJob", "UpdateJob"},
 		},
 		{
 			Type:     "aws_glue_job",
 			Identity: Fields{"name": {{"request.resourceArn", GlueJobOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 		{
 			Type:     "aws_glue_registry",
 			Identity: Fields{"arn": {{"request.registryName", ""}}},
 			Calls:    []string{"CreateRegistry"},
+			Seen:     []string{"CreateRegistry"},
 		},
 		{
 			Type:     "aws_glue_registry",
 			Identity: Fields{"arn": {{"request.registryId.registryName", ""}, {"request.registryId.registryArn", GlueRegistryOfARN}}},
 			Calls:    []string{"DeleteRegistry", "UpdateRegistry"},
+			Seen:     []string{"DeleteRegistry", "UpdateRegistry"},
 		},
 		{
 			Type:     "aws_glue_registry",
@@ -110,6 +118,7 @@ var glue = Service{
 				"schema_name":   {{"response.schemaArn", GlueSchemaNameOfARN}},
 			},
 			Calls: []string{"CreateSchema"},
+			Seen:  []string{"CreateSchema"},
 		},
 		{
 			Type: "aws_glue_schema",
@@ -118,6 +127,7 @@ var glue = Service{
 				"schema_name":   {{"request.schemaId.schemaName", ""}, {"request.schemaId.schemaArn", GlueSchemaNameOfARN}},
 			},
 			Calls: []string{"DeleteSchema", "DeleteSchemaVersions", "RegisterSchemaVersion", "UpdateSchema"},
+			Seen:  []string{"DeleteSchema", "UpdateSchema"},
 		},
 		{
 			Type: "aws_glue_schema",
@@ -126,11 +136,13 @@ var glue = Service{
 				"schema_name":   {{"request.resourceArn", GlueSchemaNameOfARN}},
 			},
 			Calls: []string{"TagResource", "UntagResource"},
+			Seen:  []string{"TagResource"},
 		},
 		{
 			Type:     "aws_glue_schema",
 			Identity: Fields{"registry_name": {{"request.registryId.registryName", ""}, {"request.registryId.registryArn", GlueRegistryOfARN}}},
 			GoesWith: []string{"DeleteRegistry"},
+			Seen:     []string{"DeleteRegistry"},
 		},
 	},
 	Identities: map[string]Fields{

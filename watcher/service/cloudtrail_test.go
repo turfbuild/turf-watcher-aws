@@ -2,6 +2,22 @@ package service
 
 import "testing"
 
+// The calls of a capture that created, changed and destroyed one object of
+// each kind, with the Terraform provider and by hand.
+func TestCloudTrailEvents(t *testing.T) {
+	testEvents(t, cloudtrail, map[string]string{
+		"AddTags":                     "cloudtrail arn=example-trail",
+		"CreateEventDataStore failed": "unnamed",
+		"CreateTrail":                 "cloudtrail arn=example-trail",
+		"DeleteTrail":                 "cloudtrail arn=example-trail",
+		"PutEventSelectors":           "cloudtrail arn=example-trail",
+		"RemoveTags":                  "cloudtrail arn=example-trail",
+		"StartLogging":                "cloudtrail arn=example-trail",
+		"StopLogging":                 "cloudtrail arn=example-trail",
+		"UpdateTrail":                 "cloudtrail arn=example-trail",
+	})
+}
+
 func TestCloudTrailModel(t *testing.T) {
 	const (
 		arn   = "arn:aws:cloudtrail:us-west-2:111122223333:"

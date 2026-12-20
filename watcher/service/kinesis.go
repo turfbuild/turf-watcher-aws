@@ -21,6 +21,7 @@ var kinesis = Service{
 			Type:     "aws_kinesis_resource_policy",
 			Identity: Fields{"resource_arn": {{"request.resourceARN", ""}}},
 			Calls:    []string{"DeleteResourcePolicy", "PutResourcePolicy"},
+			Seen:     []string{"DeleteResourcePolicy", "PutResourcePolicy"},
 		},
 		{
 			Type:     "aws_kinesis_stream",
@@ -31,6 +32,7 @@ var kinesis = Service{
 				"StartStreamEncryption", "StopStreamEncryption", "UpdateMaxRecordSize", "UpdateShardCount", "UpdateStreamMode",
 				"UpdateStreamRecordDistributionStrategy", "UpdateStreamWarmThroughput",
 			},
+			Seen: []string{"AddTagsToStream", "CreateStream", "DeleteStream", "IncreaseStreamRetentionPeriod", "RemoveTagsFromStream"},
 		},
 		{
 			Type:     "aws_kinesis_stream",
@@ -41,16 +43,19 @@ var kinesis = Service{
 			Type:     "aws_kinesis_stream_consumer",
 			Identity: Fields{"arn": {{"response.consumer.consumerARN", KinesisConsumerARN}}},
 			Calls:    []string{"RegisterStreamConsumer"},
+			Seen:     []string{"RegisterStreamConsumer"},
 		},
 		{
 			Type:     "aws_kinesis_stream_consumer",
 			Identity: Fields{"arn": {{"request.consumerARN", KinesisConsumerARN}}},
 			Calls:    []string{"DeregisterStreamConsumer"},
+			Seen:     []string{"DeregisterStreamConsumer"},
 		},
 		{
 			Type:     "aws_kinesis_stream_consumer",
 			Identity: Fields{"arn": {{"request.resourceARN", KinesisConsumerARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 	},
 	Unnamed: map[string][]Form{

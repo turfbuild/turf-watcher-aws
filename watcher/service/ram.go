@@ -16,6 +16,7 @@ var ram = Service{
 			Type:     "aws_ram_permission",
 			Identity: Fields{"arn": {{"response.permission.arn", ""}}},
 			Calls:    []string{"CreatePermission", "PromotePermissionCreatedFromPolicy"},
+			Seen:     []string{"CreatePermission"},
 		},
 		{
 			Type:     "aws_ram_permission",
@@ -24,11 +25,13 @@ var ram = Service{
 				"CreatePermissionVersion", "DeletePermission", "DeletePermissionVersion", "SetDefaultPermissionVersion",
 				"UpdatePermission",
 			},
+			Seen: []string{"CreatePermissionVersion", "DeletePermission"},
 		},
 		{
 			Type:     "aws_ram_permission",
 			Identity: Fields{"arn": {{"request.resourceArn", RAMPermissionARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource", "UntagResource"},
 		},
 		{
 			Type: "aws_ram_principal_association",
@@ -42,6 +45,7 @@ var ram = Service{
 			Type:     "aws_ram_principal_association",
 			Identity: Fields{"resource_share_arn": {{"request.resourceShareArn", ""}}},
 			GoesWith: []string{"DeleteResourceShare"},
+			Seen:     []string{"DeleteResourceShare"},
 		},
 		{
 			Type: "aws_ram_resource_association",
@@ -50,17 +54,20 @@ var ram = Service{
 				"resource_share_arn": {{"request.resourceShareArn", ""}},
 			},
 			Calls: []string{"AssociateResourceShare", "DisassociateResourceShare"},
+			Seen:  []string{"AssociateResourceShare", "DisassociateResourceShare"},
 		},
 		{
 			Type:     "aws_ram_resource_association",
 			Identity: Fields{"resource_share_arn": {{"request.resourceShareArn", ""}}},
 			GoesWith: []string{"DeleteResourceShare"},
+			Seen:     []string{"DeleteResourceShare"},
 		},
 		{
 			// The principals, resources and sources of one share.
 			Type:     "aws_ram_resource_share_associations_exclusive",
 			Identity: Fields{"resource_share_arn": {{"request.resourceShareArn", ""}}},
 			Calls:    []string{"AssociateResourceShare", "DeleteResourceShare", "DisassociateResourceShare"},
+			Seen:     []string{"AssociateResourceShare", "DeleteResourceShare", "DisassociateResourceShare"},
 		},
 	},
 	Unnamed: map[string][]Form{

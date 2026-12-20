@@ -13,16 +13,19 @@ var backup = Service{
 			Type:     "aws_backup_plan",
 			Identity: Fields{"id": {{"response.backupPlanId", ""}}},
 			Calls:    []string{"CreateBackupPlan"},
+			Seen:     []string{"CreateBackupPlan"},
 		},
 		{
 			Type:     "aws_backup_plan",
 			Identity: Fields{"id": {{"request.backupPlanId", ""}}},
 			Calls:    []string{"DeleteBackupPlan", "UpdateBackupPlan"},
+			Seen:     []string{"DeleteBackupPlan", "UpdateBackupPlan"},
 		},
 		{
 			Type:     "aws_backup_plan",
 			Identity: Fields{"id": {{"request.resourceArn", BackupPlanOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"UntagResource"},
 		},
 		{
 			Type:     "aws_backup_region_settings",
@@ -36,6 +39,7 @@ var backup = Service{
 				"plan_id": {{"request.backupPlanId", ""}},
 			},
 			Calls: []string{"CreateBackupSelection"},
+			Seen:  []string{"CreateBackupSelection"},
 		},
 		{
 			Type: "aws_backup_selection",
@@ -44,16 +48,19 @@ var backup = Service{
 				"plan_id": {{"request.backupPlanId", ""}},
 			},
 			Calls: []string{"DeleteBackupSelection"},
+			Seen:  []string{"DeleteBackupSelection"},
 		},
 		{
 			Type:     "aws_backup_vault",
 			Identity: Fields{"name": {{"request.backupVaultName", ""}}},
 			Calls:    []string{"CreateBackupVault", "DeleteBackupVault"},
+			Seen:     []string{"CreateBackupVault", "DeleteBackupVault"},
 		},
 		{
 			Type:     "aws_backup_vault",
 			Identity: Fields{"name": {{"request.resourceArn", BackupVaultOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+			Seen:     []string{"TagResource"},
 		},
 	},
 	Unnamed: map[string][]Form{
