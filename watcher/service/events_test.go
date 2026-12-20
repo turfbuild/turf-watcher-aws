@@ -44,44 +44,55 @@ func lines(s ...string) string { slices.Sort(s); return strings.Join(s, "\n") }
 // type where the rule looks for one.
 func testEvents(t *testing.T, s Service, want map[string]string) {
 	t.Helper()
-	var records []json.RawMessage
-	readJSON(t, "testdata/"+s.name()+".json", &records)
+	testEventFiles(t, s, map[string]map[string]string{s.name(): want})
+}
+
+// testEventFiles is testEvents for a service whose events are in more than
+// one file of testdata, by file: two APIs that CloudTrail records under one
+// source, with calls of the same name. What the rules saw is of all of them.
+func testEventFiles(t *testing.T, s Service, files map[string]map[string]string) {
+	t.Helper()
 	// seen are the calls that each rule built an object from.
 	seen := map[*Rule]map[string]bool{}
-	left := maps.Clone(want)
-	for _, raw := range records {
-		var r struct{ EventName, ErrorCode string }
-		if err := json.Unmarshal(raw, &r); err != nil {
-			t.Fatal(err)
-		}
-		name := r.EventName
-		got := objects(t, string(raw))
-		if r.ErrorCode != "" {
-			name += " failed"
-		} else {
-			e, call := event(t, string(raw)), s.call(r.EventName)
-			for i := range s.Rules {
-				rule := &s.Rules[i]
-				if objects, _, _ := rule.build(s.root(e), slices.Contains(rule.GoesWith, call)); len(objects) > 0 && slices.Contains(slices.Concat(rule.Calls, rule.GoesWith), call) {
-					if seen[rule] == nil {
-						seen[rule] = map[string]bool{}
+	for _, file := range slices.Sorted(maps.Keys(files)) {
+		want := files[file]
+		var records []json.RawMessage
+		readJSON(t, "testdata/"+file+".json", &records)
+		left := maps.Clone(want)
+		for _, raw := range records {
+			var r struct{ EventName, ErrorCode string }
+			if err := json.Unmarshal(raw, &r); err != nil {
+				t.Fatal(err)
+			}
+			name := r.EventName
+			got := objects(t, string(raw))
+			if r.ErrorCode != "" {
+				name += " failed"
+			} else {
+				e, call := event(t, string(raw)), s.call(r.EventName)
+				for i := range s.Rules {
+					rule := &s.Rules[i]
+					if objects, _, _ := rule.build(s.root(e), slices.Contains(rule.GoesWith, call)); len(objects) > 0 && slices.Contains(slices.Concat(rule.Calls, rule.GoesWith), call) {
+						if seen[rule] == nil {
+							seen[rule] = map[string]bool{}
+						}
+						seen[rule][call] = true
 					}
-					seen[rule][call] = true
 				}
 			}
+			w, ok := want[name]
+			if !ok {
+				t.Errorf("%s: no expectation for %s", file, name)
+				continue
+			}
+			delete(left, name)
+			if got != w {
+				t.Errorf("%s: %s wrote\n%s\nwant\n%s", file, name, got, w)
+			}
 		}
-		w, ok := want[name]
-		if !ok {
-			t.Errorf("no expectation for %s", name)
-			continue
+		for name := range left {
+			t.Errorf("%s: no event %s", file, name)
 		}
-		delete(left, name)
-		if got != w {
-			t.Errorf("%s wrote\n%s\nwant\n%s", name, got, w)
-		}
-	}
-	for name := range left {
-		t.Errorf("no event %s", name)
 	}
 	for i := range s.Rules {
 		r := &s.Rules[i]
