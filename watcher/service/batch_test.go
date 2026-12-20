@@ -22,6 +22,10 @@ func TestBatchModel(t *testing.T) {
 		{"DeleteJobQueue", `{"jobQueue":"` + queue + `"}`, "", "batch_job_queue arn=nightly"},
 		{"UntagResource", `{"resourceArn":"` + queue + `","tagKeys":["a"]}`, "", "batch_job_queue arn=nightly"},
 		{"TagResource", `{"resourceArn":"` + arn + `compute-environment/ce-1"}`, "", "unnamed"},
+		// As CloudTrail records the tag calls, with resource-arn.
+		{"TagResource", `{"resource-arn":"` + definition + `","tags":{"a":"b"}}`, "", "batch_job_definition arn=report:3"},
+		{"UntagResource", `{"resource-arn":"` + queue + `","tagKeys":["a"]}`, "", "batch_job_queue arn=nightly"},
+		{"TagResource", `{"resource-arn":"` + arn + `compute-environment/ce-1"}`, "", "unnamed"},
 		{"CreateComputeEnvironment", `{"computeEnvironmentName":"ce-1"}`, "", "not_mapped"},
 		{"SubmitJob", `{"jobQueue":"nightly","jobDefinition":"report:3"}`, "", "ignored"},
 	})

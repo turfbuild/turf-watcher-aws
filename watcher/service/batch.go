@@ -1,7 +1,10 @@
 package service
 
+import "slices"
+
 // Batch takes a job queue by its name or its ARN, job-queue/name, and a job
-// definition by name:revision or its ARN, job-definition/name:revision. Their
+// definition by name:revision or its ARN, job-definition/name:revision. The
+// tag calls are recorded with resource-arn, the name in their URL. Their
 // identities have the ARN, and are compared by the name, or the name and
 // revision, in it. Registering a job definition that has a name already makes
 // a new revision, and so a new object; the revision before it is as it was.
@@ -21,7 +24,7 @@ var batch = Service{
 		},
 		{
 			Type:     "aws_batch_job_definition",
-			Identity: Fields{"arn": {{"request.resourceArn", BatchJobDefinitionOfARN}}},
+			Identity: Fields{"arn": {{"request.resource-arn", BatchJobDefinitionOfARN}, {"request.resourceArn", BatchJobDefinitionOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
 		},
 		{
@@ -36,7 +39,7 @@ var batch = Service{
 		},
 		{
 			Type:     "aws_batch_job_queue",
-			Identity: Fields{"arn": {{"request.resourceArn", BatchJobQueueOfARN}}},
+			Identity: Fields{"arn": {{"request.resource-arn", BatchJobQueueOfARN}, {"request.resourceArn", BatchJobQueueOfARN}}},
 			Calls:    []string{"TagResource", "UntagResource"},
 		},
 	},
@@ -67,9 +70,13 @@ var batch = Service{
 }
 
 // batchTagged are the objects that the tag calls take and that have no
-// identity.
-var batchTagged = append(
-	kinds("request.resourceArn", "compute environments, scheduling policies and jobs have no identity",
-		"compute-environment/", "scheduling-policy/", "job/", "service-job/"),
-	kinds("request.resourceArn", "no resource type manages a consumable resource, a quota share or a service environment",
-		"consumable-resource/", "job-queue/*/quota-share/", "service-environment/")...)
+// identity, at the place where they are recorded and at the model's.
+var batchTagged = slices.Concat(batchTaggedAt("request.resource-arn"), batchTaggedAt("request.resourceArn"))
+
+func batchTaggedAt(at string) []Form {
+	return append(
+		kinds(at, "compute environments, scheduling policies and jobs have no identity",
+			"compute-environment/", "scheduling-policy/", "job/", "service-job/"),
+		kinds(at, "no resource type manages a consumable resource, a quota share or a service environment",
+			"consumable-resource/", "job-queue/*/quota-share/", "service-environment/")...)
+}

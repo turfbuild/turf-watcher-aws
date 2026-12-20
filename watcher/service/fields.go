@@ -330,8 +330,9 @@ const (
 	// CodePipelineWebhookOfARN is the name in a webhook's, webhook:name.
 	CodePipelineOfARN        Format = "CodePipelineOfARN"
 	CodePipelineWebhookOfARN Format = "CodePipelineWebhookOfARN"
-	// CodeBuildProjectOfARN is the name in a CodeBuild project's ARN,
-	// project/name.
+	// CodeBuildProject is a CodeBuild project's name, from the name or the
+	// ARN, project/name, and CodeBuildProjectOfARN the name in the ARN alone.
+	CodeBuildProject      Format = "CodeBuildProject"
 	CodeBuildProjectOfARN Format = "CodeBuildProjectOfARN"
 	// EFSFileSystem and EFSAccessPoint are an EFS file system's ID, fs-, and
 	// an access point's, fsap-, from the ID or the ARN: file-system/fs-… and
@@ -487,6 +488,7 @@ var formats = map[Format]func(string) string{
 	EFSAccessPoint: func(s string) string {
 		return prefixed(whole(nameOrARN(s, "elasticfilesystem", "access-point/")), "fsap-")
 	},
+	CodeBuildProject:      func(s string) string { return whole(nameOrARN(s, "codebuild", "project/")) },
 	CodeBuildProjectOfARN: func(s string) string { return whole(ofARN(s, "codebuild", "project/")) },
 	CodePipelineOfARN: func(s string) string {
 		if name := ofARN(s, "codepipeline", ""); !strings.ContainsAny(name, ":/") {

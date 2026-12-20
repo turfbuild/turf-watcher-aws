@@ -15,6 +15,10 @@ func TestCodeBuildModel(t *testing.T) {
 			"codebuild_project arn=build"},
 		{"UpdateProject", `{"name":"build","timeoutInMinutes":30}`, "", "codebuild_project arn=build"},
 		{"DeleteProject", `{"name":"build"}`, "", "codebuild_project arn=build"},
+		// As CloudTrail records them, with the project's ARN for its name.
+		{"UpdateProject", `{"name":"` + project + `","description":"d"}`, "", "codebuild_project arn=build"},
+		{"DeleteProject", `{"name":"` + project + `"}`, "", "codebuild_project arn=build"},
+		{"DeleteProject", `{"name":"` + arn + `report-group/build"}`, "", "unnamed"},
 		{"UpdateProjectVisibility", `{"projectArn":"` + project + `","projectVisibility":"PRIVATE"}`, "", "codebuild_project arn=build"},
 		{"CreateFleet", `{"name":"linux","baseCapacity":1}`, `{"fleet":{"arn":"` + fleet + `","name":"linux"}}`, "codebuild_fleet arn=" + fleet},
 		{"UpdateFleet", `{"arn":"` + fleet + `","baseCapacity":2}`, "", "codebuild_fleet arn=" + fleet},

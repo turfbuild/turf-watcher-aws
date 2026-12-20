@@ -1,10 +1,11 @@
 package service
 
-// CodeBuild names a project by its name, and its identity has its ARN,
-// project/name, compared by the name in it. A fleet, a report group and a
-// source credential are named by their ARNs, and a resource policy by the ARN
-// of its project or report group. CodeBuild has no tag calls: a project's,
-// fleet's or report group's tags go in its update.
+// CodeBuild names a project by its name or its ARN, project/name, and its
+// identity has the ARN, compared by the name in it. CloudTrail records the
+// ARN in a project's calls, though the call was given the name. A fleet, a
+// report group and a source credential are named by their ARNs, and a
+// resource policy by the ARN of its project or report group. CodeBuild has no
+// tag calls: a project's, fleet's or report group's tags go in its update.
 var codebuild = Service{
 	Source: "codebuild.amazonaws.com",
 
@@ -21,7 +22,7 @@ var codebuild = Service{
 		},
 		{
 			Type:     "aws_codebuild_project",
-			Identity: Fields{"arn": {{"request.name", ""}}},
+			Identity: Fields{"arn": {{"request.name", CodeBuildProject}}},
 			Calls:    []string{"CreateProject", "DeleteProject", "UpdateProject"},
 		},
 		{

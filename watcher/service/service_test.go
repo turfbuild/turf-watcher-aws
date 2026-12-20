@@ -321,6 +321,7 @@ func TestKnownNotToNameTheirObject(t *testing.T) {
 		{"batch", "TagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:job-queue/nightly/quota-share/q"}`, "", "request.resourceArn job-queue/*/quota-share/"},
 		{"batch", "UntagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:consumable-resource/licences"}`, "", "request.resourceArn consumable-resource/"},
 		{"batch", "TagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:service-environment/se"}`, "", "request.resourceArn service-environment/"},
+		{"batch", "TagResource", `{"resource-arn":"arn:aws:batch:us-west-2:111122223333:compute-environment/ce"}`, "", "request.resource-arn compute-environment/"},
 		// Or an ID of a kind that no rule reads, and no other.
 		{"organizations", "TagResource", `{"resourceId":"r-ab12"}`, "", "request.resourceId r-"},
 		{"organizations", "UntagResource", `{"resourceId":"rp-0123abcd"}`, "", "request.resourceId rp-"},
