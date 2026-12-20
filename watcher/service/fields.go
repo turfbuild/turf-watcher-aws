@@ -307,12 +307,25 @@ const (
 	SFNActivityARN              Format = "SFNActivityARN"
 	SFNStateMachineOfVersionARN Format = "SFNStateMachineOfVersionARN"
 
+	// CloudTrailTrail is a trail's name, from the name or the ARN, trail/name.
+	// CloudTrailTrailOfARN is the name in the ARN alone.
+	// CloudTrailEventDataStore is an event data store's ID, from the ID or the
+	// ARN, eventdatastore/id, and CloudTrailEventDataStoreOfARN the ID in the
+	// ARN alone.
+	CloudTrailTrail               Format = "CloudTrailTrail"
+	CloudTrailTrailOfARN          Format = "CloudTrailTrailOfARN"
+	CloudTrailEventDataStore      Format = "CloudTrailEventDataStore"
+	CloudTrailEventDataStoreOfARN Format = "CloudTrailEventDataStoreOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	CloudTrailTrail:               func(s string) string { return whole(nameOrARN(s, "cloudtrail", "trail/")) },
+	CloudTrailTrailOfARN:          func(s string) string { return whole(ofARN(s, "cloudtrail", "trail/")) },
+	CloudTrailEventDataStore:      func(s string) string { return whole(nameOrARN(s, "cloudtrail", "eventdatastore/")) },
+	CloudTrailEventDataStoreOfARN: func(s string) string { return whole(ofARN(s, "cloudtrail", "eventdatastore/")) },
 	SFNStateMachineARN: func(s string) string {
 		if p := strings.Split(ofARN(s, "states", "stateMachine:"), ":"); len(p) == 1 && p[0] != "" {
 			return s

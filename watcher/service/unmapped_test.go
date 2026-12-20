@@ -65,7 +65,6 @@ var unmapped = map[string][]string{
 		"aws_cleanrooms_collaboration", "aws_cleanrooms_configured_table", "aws_cleanrooms_membership",
 	},
 	"cloudfrontkeyvaluestore": {"aws_cloudfrontkeyvaluestore_key"},
-	"cloudtrail":              {"aws_cloudtrail", "aws_cloudtrail_event_data_store"},
 	"cloudwatchomni": {
 		"aws_cloudwatchomni_access_grant", "aws_cloudwatchomni_access_profile", "aws_cloudwatchomni_alert",
 		"aws_cloudwatchomni_dashboard", "aws_cloudwatchomni_domain", "aws_cloudwatchomni_organization_access_grant",
@@ -311,6 +310,7 @@ var packages = map[string]string{
 	"firehose":       "firehose.amazonaws.com",
 	"sfn":            "states.amazonaws.com",
 	"scheduler":      "scheduler.amazonaws.com",
+	"cloudtrail":     "cloudtrail.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -338,8 +338,7 @@ var unmappedSources = map[string]string{
 	"chimesdkmediapipelines":  "chimesdkmediapipelines.amazonaws.com",
 	"cleanrooms":              "cleanrooms.amazonaws.com",
 	"cloudfrontkeyvaluestore": "cloudfront-keyvaluestore.amazonaws.com", // signing name
-	"cloudtrail":              "cloudtrail.amazonaws.com",
-	"cloudwatchomni":          "cloudwatch.amazonaws.com", // signing name
+	"cloudwatchomni":          "cloudwatch.amazonaws.com",               // signing name
 	"codeartifact":            "codeartifact.amazonaws.com",
 	"codebuild":               "codebuild.amazonaws.com",
 	"codeconnections":         "codeconnections.amazonaws.com",

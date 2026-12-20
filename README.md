@@ -152,6 +152,7 @@ the engine's sweep keeps reading it.
 | Data Firehose | `aws_kinesis_firehose_delivery_stream` |
 | Step Functions | `aws_sfn_activity`, `aws_sfn_alias`, `aws_sfn_state_machine` |
 | EventBridge Scheduler | `aws_scheduler_schedule` |
+| CloudTrail | `aws_cloudtrail`, `aws_cloudtrail_event_data_store` |
 
 Not covered:
 

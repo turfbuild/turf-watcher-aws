@@ -253,6 +253,7 @@ func All() []Service {
 		firehose,
 		states,
 		scheduler,
+		cloudtrail,
 	}
 }
 
