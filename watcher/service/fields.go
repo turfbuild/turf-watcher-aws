@@ -376,12 +376,35 @@ const (
 	// cross-account attachment's, attachment/id.
 	GlobalAcceleratorARN           Format = "GlobalAcceleratorARN"
 	GlobalAcceleratorAttachmentARN Format = "GlobalAcceleratorAttachmentARN"
+	// AOSSCollectionOfARN and AOSSCollectionGroupOfARN are the ID in an
+	// OpenSearch Serverless collection's ARN, collection/id, and in a
+	// collection group's, collection-group/id. AOSSSecurityConfigType and
+	// AOSSSecurityConfigName are the type and the name in a security
+	// configuration's ID, type/account/name.
+	AOSSCollectionOfARN      Format = "AOSSCollectionOfARN"
+	AOSSCollectionGroupOfARN Format = "AOSSCollectionGroupOfARN"
+	AOSSSecurityConfigType   Format = "AOSSSecurityConfigType"
+	AOSSSecurityConfigName   Format = "AOSSSecurityConfigName"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	AOSSCollectionOfARN:      func(s string) string { return whole(ofARN(s, "aoss", "collection/")) },
+	AOSSCollectionGroupOfARN: func(s string) string { return whole(ofARN(s, "aoss", "collection-group/")) },
+	AOSSSecurityConfigType: func(s string) string {
+		if p := strings.Split(s, "/"); len(p) == 3 && !slices.Contains(p, "") {
+			return p[0]
+		}
+		return ""
+	},
+	AOSSSecurityConfigName: func(s string) string {
+		if p := strings.Split(s, "/"); len(p) == 3 && !slices.Contains(p, "") {
+			return p[2]
+		}
+		return ""
+	},
 	GlobalAcceleratorARN:           func(s string) string { return arnOfParts(s, "globalaccelerator", "accelerator/", 1, 0, "") },
 	GlobalAcceleratorAttachmentARN: func(s string) string { return arnOfParts(s, "globalaccelerator", "attachment/", 1, 0, "") },
 	KafkaClusterARN:                func(s string) string { return arnOfParts(s, "kafka", "cluster/", 2, 0, "") },

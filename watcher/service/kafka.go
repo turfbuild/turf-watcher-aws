@@ -4,8 +4,10 @@ package service
 // its cluster's ARN and its name. A provisioned and a serverless cluster have
 // ARNs of one form, cluster/name/uuid, and each is its own type: a call on a
 // cluster is matched to both, and only the one that has the ARN matches.
-// Deleting a cluster deletes its topics and channels. The tag calls take
-// configurations and VPC connections too, which have no identity.
+// Deleting a cluster deletes its topics and channels. A channel's identity has
+// its cluster's ARN, and the ARN that the tag calls take names the cluster
+// only by its name and ID. The tag calls take configurations and VPC
+// connections too, which have no identity.
 var kafka = Service{
 	Source: "kafka.amazonaws.com",
 
@@ -114,4 +116,5 @@ var kafka = Service{
 
 // kafkaTagged are the objects that the tag calls take and that have no
 // identity.
-var kafkaTagged = kinds("request.resourceArn", "configurations and VPC connections have no identity", "configuration/", "vpc-connection/")
+var kafkaTagged = append(kinds("request.resourceArn", "configurations and VPC connections have no identity", "configuration/", "vpc-connection/"),
+	Form{At: "request.resourceArn", Resource: "channel/", Why: "a channel's ARN does not have its cluster's, which its identity has"})

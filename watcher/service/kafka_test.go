@@ -25,6 +25,7 @@ func TestMSKModel(t *testing.T) {
 		{"TagResource", `{"resourceArn":"` + cluster + `","tags":{"a":"b"}}`, "", lines("msk_cluster arn="+cluster, "msk_serverless_cluster arn="+cluster)},
 		{"UntagResource", `{"resourceArn":"` + replicator + `","tagKeys":["a"]}`, "", "msk_replicator arn=" + replicator},
 		{"TagResource", `{"resourceArn":"` + arn + `configuration/base/0b1c-1"}`, "", "unnamed"},
+		{"TagResource", `{"resourceArn":"` + channel + `"}`, "", "unnamed"},
 		{"CreateReplicator", `{"replicatorName":"copy"}`, `{"replicatorArn":"` + replicator + `"}`, "msk_replicator arn=" + replicator},
 		{"UpdateReplicationInfo", `{"replicatorArn":"` + replicator + `","currentVersion":"1"}`, "", "msk_replicator arn=" + replicator},
 		{"DeleteReplicator", `{"replicatorArn":"` + replicator + `"}`, "", "msk_replicator arn=" + replicator},

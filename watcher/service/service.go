@@ -264,6 +264,7 @@ func All() []Service {
 		wafv2,
 		kafka,
 		globalaccelerator,
+		aoss,
 	}
 }
 
