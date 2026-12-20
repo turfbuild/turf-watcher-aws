@@ -262,6 +262,7 @@ func All() []Service {
 		ram,
 		glue,
 		wafv2,
+		kafka,
 	}
 }
 

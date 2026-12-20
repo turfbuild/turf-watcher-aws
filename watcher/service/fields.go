@@ -367,12 +367,18 @@ const (
 	WAFv2WebACLIDOfARN    Format = "WAFv2WebACLIDOfARN"
 	WAFv2WebACLNameOfARN  Format = "WAFv2WebACLNameOfARN"
 	WAFv2WebACLScopeOfARN Format = "WAFv2WebACLScopeOfARN"
+	// KafkaClusterARN and KafkaReplicatorARN are an ARN, if it is an MSK
+	// cluster's, cluster/name/uuid, or a replicator's, replicator/name/uuid.
+	KafkaClusterARN    Format = "KafkaClusterARN"
+	KafkaReplicatorARN Format = "KafkaReplicatorARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	KafkaClusterARN:       func(s string) string { return arnOfParts(s, "kafka", "cluster/", 2, 0, "") },
+	KafkaReplicatorARN:    func(s string) string { return arnOfParts(s, "kafka", "replicator/", 2, 0, "") },
 	WAFv2IPSetIDOfARN:     func(s string) string { _, _, id := waf(s, "ipset"); return id },
 	WAFv2IPSetNameOfARN:   func(s string) string { _, name, _ := waf(s, "ipset"); return name },
 	WAFv2IPSetScopeOfARN:  func(s string) string { scope, _, _ := waf(s, "ipset"); return scope },

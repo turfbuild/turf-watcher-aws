@@ -135,11 +135,8 @@ var unmapped = map[string][]string{
 	"iot": {
 		"aws_iot_event_configurations", "aws_iot_indexing_configuration", "aws_iot_logging_options",
 	},
-	"ivs":     {"aws_ivs_channel", "aws_ivs_playback_key_pair", "aws_ivs_recording_configuration"},
-	"ivschat": {"aws_ivschat_logging_configuration", "aws_ivschat_room"},
-	"kafka": {
-		"aws_msk_channel", "aws_msk_cluster", "aws_msk_replicator", "aws_msk_serverless_cluster", "aws_msk_topic",
-	},
+	"ivs":           {"aws_ivs_channel", "aws_ivs_playback_key_pair", "aws_ivs_recording_configuration"},
+	"ivschat":       {"aws_ivschat_logging_configuration", "aws_ivschat_room"},
 	"lakeformation": {"aws_lakeformation_identity_center_configuration"},
 	"macie2":        {"aws_macie2_classification_export_configuration"},
 	"mailmanager": {
@@ -297,6 +294,7 @@ var packages = map[string]string{
 	"ram":            "ram.amazonaws.com",
 	"glue":           "glue.amazonaws.com",
 	"wafv2":          "wafv2.amazonaws.com",
+	"kafka":          "kafka.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -355,7 +353,6 @@ var unmappedSources = map[string]string{
 	"iot":                     "iot.amazonaws.com",
 	"ivs":                     "ivs.amazonaws.com",
 	"ivschat":                 "ivschat.amazonaws.com",
-	"kafka":                   "kafka.amazonaws.com",
 	"lakeformation":           "lakeformation.amazonaws.com",
 	"macie2":                  "macie2.amazonaws.com",
 	"mailmanager":             "ses.amazonaws.com", // signing name

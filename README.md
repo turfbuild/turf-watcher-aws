@@ -161,6 +161,7 @@ the engine's sweep keeps reading it.
 | RAM | `aws_ram_permission`, `aws_ram_principal_association`, `aws_ram_resource_association`, `aws_ram_resource_share_associations_exclusive` |
 | Glue | `aws_glue_catalog`, `aws_glue_catalog_table`, `aws_glue_job`, `aws_glue_registry`, `aws_glue_resource_policy`, `aws_glue_schema` |
 | WAF | `aws_wafv2_ip_set`, `aws_wafv2_web_acl_rule` |
+| MSK | `aws_msk_channel`, `aws_msk_cluster`, `aws_msk_replicator`, `aws_msk_serverless_cluster`, `aws_msk_topic` |
 
 Not covered:
 
