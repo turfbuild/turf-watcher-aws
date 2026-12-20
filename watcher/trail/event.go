@@ -27,6 +27,9 @@ type Event struct {
 	// Resources are the ARNs that the event itself lists, each in an object. An
 	// event of something that a service did by itself has them and no request.
 	Resources Body
+	// Additional is the event's additionalEventData, where some services put
+	// what they did by themselves: RAM, the resource of an association.
+	Additional Body
 }
 
 // Body is the request or the response of a call, decoded. It is content, so it
@@ -129,6 +132,7 @@ type record struct {
 	RequestParameters json.RawMessage `json:"requestParameters"`
 	ResponseElements  json.RawMessage `json:"responseElements"`
 	Resources         json.RawMessage `json:"resources"`
+	Additional        json.RawMessage `json:"additionalEventData"`
 }
 
 // decodeRecord keeps the decoder's error to itself: it can quote the body.
@@ -157,6 +161,10 @@ func (r *record) event() (Event, error) {
 	if err != nil {
 		return Event{}, err
 	}
+	additional, err := decodeBody(r.Additional)
+	if err != nil {
+		return Event{}, err
+	}
 	at, err := time.Parse(time.RFC3339, r.EventTime)
 	if err != nil {
 		return Event{}, errors.New("the record's eventTime is not a time")
@@ -175,11 +183,12 @@ func (r *record) event() (Event, error) {
 			FederatedProvider: r.UserIdentity.SessionContext.WebIDFederationData.FederatedProvider,
 			InvokedBy:         r.UserIdentity.InvokedBy,
 		},
-		Account:   account,
-		Region:    r.AWSRegion,
-		Request:   request,
-		Response:  response,
-		Resources: resources,
+		Account:    account,
+		Region:     r.AWSRegion,
+		Request:    request,
+		Response:   response,
+		Resources:  resources,
+		Additional: additional,
 	}
 	if issuer := r.UserIdentity.SessionContext.SessionIssuer; issuer.Type == "Role" {
 		e.Caller.Role = issuer.ARN

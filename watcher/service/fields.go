@@ -343,8 +343,10 @@ const (
 	// ARN, backup-plan:id, and the name in a vault's, backup-vault:name.
 	BackupPlanOfARN  Format = "BackupPlanOfARN"
 	BackupVaultOfARN Format = "BackupVaultOfARN"
-	// RAMPermissionARN is an ARN, if it is a RAM permission's, permission/name.
+	// RAMPermissionARN is an ARN, if it is a RAM permission's, permission/name,
+	// and RAMShareARN if it is a resource share's, resource-share/id.
 	RAMPermissionARN Format = "RAMPermissionARN"
+	RAMShareARN      Format = "RAMShareARN"
 	// GlueName is a Glue database's or table's name, which Glue keeps in
 	// lower case. GlueCatalogOfARN, GlueJobOfARN and GlueRegistryOfARN are the
 	// name in a catalog's ARN, catalog/name, a job's, job/name, and a
@@ -476,6 +478,12 @@ var formats = map[Format]func(string) string{
 	},
 	RAMPermissionARN: func(s string) string {
 		if whole(ofARN(s, "ram", "permission/")) == "" {
+			return ""
+		}
+		return s
+	},
+	RAMShareARN: func(s string) string {
+		if whole(ofARN(s, "ram", "resource-share/")) == "" {
 			return ""
 		}
 		return s

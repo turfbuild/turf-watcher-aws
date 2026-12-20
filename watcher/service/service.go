@@ -183,9 +183,10 @@ type Fields map[string][]From
 // From is one place to find an attribute. Of several, the first that has it
 // counts.
 type From struct {
-	// Path starts with request, response or resources[], or is account: the
-	// account that the call was recorded in, which some APIs take when an
-	// argument is left out, as Glue does a catalog. In Service.Identities it
+	// Path starts with request, response, resources[] or additional, the
+	// event's additionalEventData, or is account: the account that the call
+	// was recorded in, which some APIs take when an argument is left out, as
+	// Glue does a catalog. In Service.Identities it
 	// starts with the name of an attribute. Its steps are separated by dots, and [] takes each
 	// element of a list: request.names[]. Letter case does not matter, since
 	// CloudTrail's is not always the API's.
@@ -359,7 +360,9 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	// A call whose rules found their places and built nothing from them has a
 	// value of another kind there, such as the ARN of an object that no rule
 	// covers: it is unnamed too, so that it is logged and Known can say why.
-	if len(out) == 0 && (found || !other) {
+	// So is a call that built nothing and has one of its Unnamed forms, though
+	// a rule did not apply to it.
+	if len(out) == 0 && (found || !other || s.unnamedForm(name, root) != nil) {
 		return nil, Unnamed
 	}
 	for i := range out {
@@ -381,25 +384,31 @@ func (r *Registry) Known(e trail.Event) (why, form string) {
 		return "", ""
 	}
 	name := s.call(e.Name)
-	if forms := s.Unnamed[name]; len(forms) > 0 {
-		root := s.root(e)
-		for _, f := range forms {
-			found, _ := at(root, f.At)
-			if slices.ContainsFunc(found, f.has) {
-				return f.Why, f.String()
-			}
-		}
+	if f := s.unnamedForm(name, s.root(e)); f != nil {
+		return f.Why, f.String()
 	}
 	return s.notMapped[name], ""
+}
+
+// unnamedForm is the form of the call's Unnamed that the event has, or nil.
+func (s *Service) unnamedForm(name string, root map[string]any) *Form {
+	for i, f := range s.Unnamed[name] {
+		found, _ := at(root, f.At)
+		if slices.ContainsFunc(found, f.has) {
+			return &s.Unnamed[name][i]
+		}
+	}
+	return nil
 }
 
 // root is what the paths of a call's rules start in.
 func (s *Service) root(e trail.Event) map[string]any {
 	return map[string]any{
-		"request":   s.body(e, e.Request, "Request"),
-		"response":  s.body(e, e.Response, "Response"),
-		"resources": e.Resources.Value(),
-		"account":   e.Account,
+		"request":    s.body(e, e.Request, "Request"),
+		"response":   s.body(e, e.Response, "Response"),
+		"resources":  e.Resources.Value(),
+		"additional": e.Additional.Value(),
+		"account":    e.Account,
 	}
 }
 

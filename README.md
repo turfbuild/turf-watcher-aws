@@ -204,8 +204,8 @@ Not covered:
     that is deregistered by its stream and its name is not named.
   - Step Functions: deleting a state machine deletes its aliases, which it does not name.
   - MSK: tags of a channel are not matched, since its ARN does not have its cluster's.
-  - RAM: an association that RAM takes away by itself, as when the shared resource is deleted, is
-    recorded by an event of RAM's own that names the share and not the resource or principal.
+  - RAM: of the associations that RAM records by events of its own, as when the shared resource is
+    deleted, one that adds a principal is matched only as one of the share's associations.
   - Organizations: tags of the resource policy are not matched.
   - Security Hub: tags of a hub are not matched.
 - **Data events.** Event history has management events only. Writes to S3 objects

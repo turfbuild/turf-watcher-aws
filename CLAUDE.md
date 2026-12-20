@@ -54,7 +54,7 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    What is true of a whole service is a field of `Service`: `Global`, `RecordedIn` (a region of its
    own, as Global Accelerator's us-west-2), `DatedNames`, `Recorded`, `Wrapped` (EC2's XML) and
    `Internal` (events of what a service does by itself, which name their objects only in
-   `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
+   `resources[]` and `additional`, the event's additionalEventData, as RAM's associations do). The shape of an event is not always the API's, so prefer a recorded one to the model.
    An argument that a call may leave out, and that AWS then takes as a named object (ECS's cluster
    `default`, EventBridge's bus `default`), goes into the rule's `Defaults`. One that AWS takes as the
    account's (Glue's catalog) is read from `account`, the account of the event, after the call's own

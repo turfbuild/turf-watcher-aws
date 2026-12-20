@@ -3,13 +3,18 @@ package service
 // RAM names a resource share, a permission and their associations by ARNs.
 // A share's associations are its principals, resources and sources, which
 // one call adds or takes away in lists: each element is an association.
-// Deleting a share takes its associations along. The share itself has no
-// identity, and neither does the acceptance of an invitation to one.
+// Deleting a share takes its associations along. RAM records each
+// association that it makes or takes away by an event of its own as well,
+// also when it takes one away by itself, as when the shared resource is
+// deleted: the share is in the event's resources, and the resource or
+// principal in its additionalEventData. The share itself has no identity, and
+// neither does the acceptance of an invitation to one.
 var ram = Service{
 	Source: "ram.amazonaws.com",
 	// RAM makes a share of its own for a resource policy that another service
-	// sets, such as CodeBuild's PutResourcePolicy.
-	Internal: []string{"CreateResourceShareFromPolicy"},
+	// sets, such as CodeBuild's PutResourcePolicy, and records associations
+	// by events of its own.
+	Internal: []string{"CreateResourceShareAssociation", "CreateResourceShareFromPolicy", "RemoveResourceShareAssociation"},
 
 	Rules: []Rule{
 		{
@@ -63,6 +68,35 @@ var ram = Service{
 			Seen:     []string{"DeleteResourceShare"},
 		},
 		{
+			// RAM's own record of a resource that it associated with a share,
+			// or took away.
+			Type: "aws_ram_resource_association",
+			Identity: Fields{
+				"resource_arn":       {{"additional.AssociatedResource", ""}, {"additional.DisassociatedResourceArn", ""}},
+				"resource_share_arn": {{"resources[].ARN", RAMShareARN}},
+			},
+			Calls: []string{"CreateResourceShareAssociation", "RemoveResourceShareAssociation"},
+			Seen:  []string{"CreateResourceShareAssociation", "RemoveResourceShareAssociation"},
+		},
+		{
+			// RAM's own record of a principal that it took away from a share.
+			Type: "aws_ram_principal_association",
+			Identity: Fields{
+				"principal":          {{"additional.DisassociatedPrincipal", ""}},
+				"resource_share_arn": {{"resources[].ARN", RAMShareARN}},
+			},
+			Calls: []string{"RemoveResourceShareAssociation"},
+			Seen:  []string{"RemoveResourceShareAssociation"},
+		},
+		{
+			// RAM's own record of any association but a permission's.
+			Type:     "aws_ram_resource_share_associations_exclusive",
+			Identity: Fields{"resource_share_arn": {{"resources[].ARN", RAMShareARN}}},
+			Unless:   []From{{"additional.PermissionArn", ""}},
+			Calls:    []string{"CreateResourceShareAssociation", "RemoveResourceShareAssociation"},
+			Seen:     []string{"CreateResourceShareAssociation", "RemoveResourceShareAssociation"},
+		},
+		{
 			// The principals, resources and sources of one share.
 			Type:     "aws_ram_resource_share_associations_exclusive",
 			Identity: Fields{"resource_share_arn": {{"request.resourceShareArn", ""}}},
@@ -71,8 +105,10 @@ var ram = Service{
 		},
 	},
 	Unnamed: map[string][]Form{
-		"TagResource":   {{At: "request.resourceShareArn", Why: "aws_ram_resource_share has no identity"}},
-		"UntagResource": {{At: "request.resourceShareArn", Why: "aws_ram_resource_share has no identity"}},
+		"CreateResourceShareAssociation": ramPermissionAssociated,
+		"RemoveResourceShareAssociation": ramPermissionAssociated,
+		"TagResource":                    {{At: "request.resourceShareArn", Why: "aws_ram_resource_share has no identity"}},
+		"UntagResource":                  {{At: "request.resourceShareArn", Why: "aws_ram_resource_share has no identity"}},
 	},
 
 	NotMapped: map[string][]string{
@@ -88,3 +124,7 @@ var ram = Service{
 		"it is a permission and not a call": {"DeleteCustomerManagedPermissionPolicy", "PutCustomerManagedPermissionPolicy"},
 	},
 }
+
+// ramPermissionAssociated is RAM's own record of a permission that it
+// associated with a share, or took away.
+var ramPermissionAssociated = []Form{{At: "additional.PermissionArn", Why: "a share's permissions are the share's, and aws_ram_resource_share has no identity"}}

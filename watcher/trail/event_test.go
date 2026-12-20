@@ -132,7 +132,7 @@ func TestCallers(t *testing.T) {
 }
 
 func TestEventPrintsNoContent(t *testing.T) {
-	r, err := decodeRecord(`{"eventID":"e1","eventTime":"2026-11-20T07:07:17Z","requestParameters":{"password":"hunter2"}}`)
+	r, err := decodeRecord(`{"eventID":"e1","eventTime":"2026-11-20T07:07:17Z","requestParameters":{"password":"hunter2"},"additionalEventData":{"secret":"hunter3"}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,9 +142,9 @@ func TestEventPrintsNoContent(t *testing.T) {
 	}
 	var b strings.Builder
 	slog.New(slog.NewTextHandler(&b, nil)).Info("x", "event", e)
-	slog.New(slog.NewJSONHandler(&b, nil)).Info("x", "event", e, "request", e.Request)
+	slog.New(slog.NewJSONHandler(&b, nil)).Info("x", "event", e, "request", e.Request, "additional", e.Additional)
 	_, _ = fmt.Fprintf(&b, "%v %+v %#v", e, e, e)
-	if s := b.String(); !strings.Contains(s, "e1") || strings.Contains(s, "hunter2") {
+	if s := b.String(); !strings.Contains(s, "e1") || strings.Contains(s, "hunter2") || strings.Contains(s, "hunter3") {
 		t.Errorf("log %s", s)
 	}
 }

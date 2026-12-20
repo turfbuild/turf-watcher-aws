@@ -202,3 +202,9 @@ What the review changed:
   `Unnamed` form; a `Form` can now be an ID's prefix.
 - **Policy:** a call that changes a setting of an object that the provider does not manage
   (Kinesis's record distribution, CloudTrail's federation) is still matched to the object.
+- **The live capture** of fifteen services found what neither review could: Batch's tag calls are
+  recorded with `resource-arn`, a CodeBuild project's calls with its ARN for its name, and Step
+  Functions, Glue and RAM record what they do by themselves in events of their own; RAM's name the
+  resource or principal of an association in `additionalEventData`, which a path now reads as
+  `additional`. CloudTrail Lake no longer accepts new customers, so the event data store could not
+  be captured, and its rules are drawn from the model alone.
