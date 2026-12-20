@@ -2,8 +2,8 @@ apiVersion: v2
 name: turf-watcher-aws
 description: Turf watcher for AWS. Reads one AWS account's CloudTrail event history for the objects that Turf drift sources name, and posts their changes to the Turf engine. Read-only; dials out only.
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.3.0
+appVersion: "0.3.0"
 home: https://github.com/turfbuild/turf-watcher-aws
 sources:
   - https://github.com/turfbuild/turf-watcher-aws
