@@ -237,8 +237,7 @@ var unmapped = map[string][]string{
 	"timestreaminfluxdb": {
 		"aws_timestreaminfluxdb_db_backup", "aws_timestreaminfluxdb_db_cluster", "aws_timestreaminfluxdb_db_instance",
 	},
-	"uxc":   {"aws_uxc_account_customizations"},
-	"wafv2": {"aws_wafv2_ip_set", "aws_wafv2_web_acl_rule"},
+	"uxc": {"aws_uxc_account_customizations"},
 	"workmail": {
 		"aws_workmail_default_domain", "aws_workmail_domain", "aws_workmail_group", "aws_workmail_organization",
 		"aws_workmail_user",
@@ -297,6 +296,7 @@ var packages = map[string]string{
 	"backup":         "backup.amazonaws.com",
 	"ram":            "ram.amazonaws.com",
 	"glue":           "glue.amazonaws.com",
+	"wafv2":          "wafv2.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -391,7 +391,6 @@ var unmappedSources = map[string]string{
 	"ssoadmin":                "sso.amazonaws.com",
 	"timestreaminfluxdb":      "timestream-influxdb.amazonaws.com", // signing name
 	"uxc":                     "uxc.amazonaws.com",                 // signing name
-	"wafv2":                   "wafv2.amazonaws.com",
 	"workmail":                "workmail.amazonaws.com",
 	"workspaces":              "workspaces.amazonaws.com",
 	"xray":                    "xray.amazonaws.com",

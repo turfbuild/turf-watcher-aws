@@ -356,16 +356,33 @@ const (
 	GlueRegistryOfARN       Format = "GlueRegistryOfARN"
 	GlueSchemaRegistryOfARN Format = "GlueSchemaRegistryOfARN"
 	GlueSchemaNameOfARN     Format = "GlueSchemaNameOfARN"
+	// WAFv2IPSetIDOfARN, WAFv2IPSetNameOfARN and WAFv2IPSetScopeOfARN are the
+	// ID, the name and the scope in a WAF IP set's ARN, regional/ipset/name/id,
+	// or global/ipset/name/id for CloudFront: REGIONAL or CLOUDFRONT, as the
+	// API spells the scope. WAFv2WebACLIDOfARN and so on are the same in a web
+	// ACL's ARN, regional/webacl/name/id.
+	WAFv2IPSetIDOfARN     Format = "WAFv2IPSetIDOfARN"
+	WAFv2IPSetNameOfARN   Format = "WAFv2IPSetNameOfARN"
+	WAFv2IPSetScopeOfARN  Format = "WAFv2IPSetScopeOfARN"
+	WAFv2WebACLIDOfARN    Format = "WAFv2WebACLIDOfARN"
+	WAFv2WebACLNameOfARN  Format = "WAFv2WebACLNameOfARN"
+	WAFv2WebACLScopeOfARN Format = "WAFv2WebACLScopeOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
-	GlueName:          strings.ToLower,
-	GlueCatalogOfARN:  func(s string) string { return whole(ofARN(s, "glue", "catalog/")) },
-	GlueJobOfARN:      func(s string) string { return whole(ofARN(s, "glue", "job/")) },
-	GlueRegistryOfARN: func(s string) string { return whole(ofARN(s, "glue", "registry/")) },
+	WAFv2IPSetIDOfARN:     func(s string) string { _, _, id := waf(s, "ipset"); return id },
+	WAFv2IPSetNameOfARN:   func(s string) string { _, name, _ := waf(s, "ipset"); return name },
+	WAFv2IPSetScopeOfARN:  func(s string) string { scope, _, _ := waf(s, "ipset"); return scope },
+	WAFv2WebACLIDOfARN:    func(s string) string { _, _, id := waf(s, "webacl"); return id },
+	WAFv2WebACLNameOfARN:  func(s string) string { _, name, _ := waf(s, "webacl"); return name },
+	WAFv2WebACLScopeOfARN: func(s string) string { scope, _, _ := waf(s, "webacl"); return scope },
+	GlueName:              strings.ToLower,
+	GlueCatalogOfARN:      func(s string) string { return whole(ofARN(s, "glue", "catalog/")) },
+	GlueJobOfARN:          func(s string) string { return whole(ofARN(s, "glue", "job/")) },
+	GlueRegistryOfARN:     func(s string) string { return whole(ofARN(s, "glue", "registry/")) },
 	GlueSchemaRegistryOfARN: func(s string) string {
 		if p := strings.Split(ofARN(s, "glue", "schema/"), "/"); len(p) == 2 && p[1] != "" {
 			return p[0]
@@ -734,6 +751,22 @@ func whole(id string) string {
 		return ""
 	}
 	return id
+}
+
+// waf reads a WAF ARN of a kind, regional/kind/name/id or global/kind/name/id,
+// into its scope as the API spells it, its name and its ID.
+func waf(s, kind string) (scope, name, id string) {
+	p := strings.Split(ofARN(s, "wafv2", ""), "/")
+	if len(p) != 4 || p[1] != kind || slices.Contains(p, "") {
+		return "", "", ""
+	}
+	switch p[0] {
+	case "regional":
+		return "REGIONAL", p[2], p[3]
+	case "global":
+		return "CLOUDFRONT", p[2], p[3]
+	}
+	return "", "", ""
 }
 
 // single is a name or an ID that is the whole of what follows its prefix in an

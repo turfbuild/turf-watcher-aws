@@ -160,6 +160,7 @@ the engine's sweep keeps reading it.
 | Backup | `aws_backup_plan`, `aws_backup_region_settings`, `aws_backup_selection`, `aws_backup_vault` |
 | RAM | `aws_ram_permission`, `aws_ram_principal_association`, `aws_ram_resource_association`, `aws_ram_resource_share_associations_exclusive` |
 | Glue | `aws_glue_catalog`, `aws_glue_catalog_table`, `aws_glue_job`, `aws_glue_registry`, `aws_glue_resource_policy`, `aws_glue_schema` |
+| WAF | `aws_wafv2_ip_set`, `aws_wafv2_web_acl_rule` |
 
 Not covered:
 

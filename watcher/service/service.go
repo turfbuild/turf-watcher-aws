@@ -261,6 +261,7 @@ func All() []Service {
 		backup,
 		ram,
 		glue,
+		wafv2,
 	}
 }
 
