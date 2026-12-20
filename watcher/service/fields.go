@@ -397,14 +397,35 @@ const (
 	// trusted token issuer's, trustedTokenIssuer/instance/id.
 	SSOApplicationARN        Format = "SSOApplicationARN"
 	SSOTrustedTokenIssuerARN Format = "SSOTrustedTokenIssuerARN"
+	// SecurityHubAggregatorV2ARN, SecurityHubAutomationRuleARN and
+	// SecurityHubAutomationRuleV2ARN are an ARN, if it is a Security Hub
+	// object of that kind: aggregatorv2/id, automation-rule/id,
+	// automation-rulev2/id. SecurityHubConfigurationPolicy is a configuration
+	// policy's ID, from the ID or the ARN, configuration-policy/id, and
+	// SecurityHubConfigurationPolicyOfARN the ID in the ARN alone.
+	// SecurityHubConnectorV2OfARN is the ID in a connector's, connectorv2/id.
+	SecurityHubAggregatorV2ARN          Format = "SecurityHubAggregatorV2ARN"
+	SecurityHubAutomationRuleARN        Format = "SecurityHubAutomationRuleARN"
+	SecurityHubAutomationRuleV2ARN      Format = "SecurityHubAutomationRuleV2ARN"
+	SecurityHubConfigurationPolicy      Format = "SecurityHubConfigurationPolicy"
+	SecurityHubConfigurationPolicyOfARN Format = "SecurityHubConfigurationPolicyOfARN"
+	SecurityHubConnectorV2OfARN         Format = "SecurityHubConnectorV2OfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
-	SSOApplicationARN:        func(s string) string { return arnOfParts(s, "sso", "application/", 2, 0, "") },
-	SSOTrustedTokenIssuerARN: func(s string) string { return arnOfParts(s, "sso", "trustedTokenIssuer/", 2, 0, "") },
+	SecurityHubAggregatorV2ARN:     func(s string) string { return arnOfParts(s, "securityhub", "aggregatorv2/", 1, 0, "") },
+	SecurityHubAutomationRuleARN:   func(s string) string { return arnOfParts(s, "securityhub", "automation-rule/", 1, 0, "") },
+	SecurityHubAutomationRuleV2ARN: func(s string) string { return arnOfParts(s, "securityhub", "automation-rulev2/", 1, 0, "") },
+	SecurityHubConfigurationPolicy: func(s string) string {
+		return whole(nameOrARN(s, "securityhub", "configuration-policy/"))
+	},
+	SecurityHubConfigurationPolicyOfARN: func(s string) string { return whole(ofARN(s, "securityhub", "configuration-policy/")) },
+	SecurityHubConnectorV2OfARN:         func(s string) string { return whole(ofARN(s, "securityhub", "connectorv2/")) },
+	SSOApplicationARN:                   func(s string) string { return arnOfParts(s, "sso", "application/", 2, 0, "") },
+	SSOTrustedTokenIssuerARN:            func(s string) string { return arnOfParts(s, "sso", "trustedTokenIssuer/", 2, 0, "") },
 	OrganizationsAccount: func(s string) string {
 		if len(s) == 12 && digits(s) {
 			return s

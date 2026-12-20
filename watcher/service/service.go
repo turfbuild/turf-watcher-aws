@@ -267,6 +267,7 @@ func All() []Service {
 		aoss,
 		organizations,
 		sso,
+		securityhub,
 	}
 }
 

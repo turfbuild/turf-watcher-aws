@@ -196,15 +196,6 @@ var unmapped = map[string][]string{
 		"aws_sagemaker_hyper_parameter_tuning_job", "aws_sagemaker_inference_component", "aws_sagemaker_mlflow_app",
 		"aws_sagemaker_servicecatalog_portfolio_status", "aws_sagemaker_training_job", "aws_sagemaker_user_profile",
 	},
-	"securityhub": {
-		"aws_securityhub_account_v2", "aws_securityhub_action_target", "aws_securityhub_aggregator_v2",
-		"aws_securityhub_automation_rule", "aws_securityhub_automation_rule_v2", "aws_securityhub_configuration_policy",
-		"aws_securityhub_configuration_policy_association", "aws_securityhub_connector_v2", "aws_securityhub_feature_v2",
-		"aws_securityhub_finding_aggregator", "aws_securityhub_insight", "aws_securityhub_member",
-		"aws_securityhub_organization_admin_account", "aws_securityhub_product_subscription",
-		"aws_securityhub_standards_control", "aws_securityhub_standards_control_association",
-		"aws_securityhub_standards_subscription",
-	},
 	"securitylake":  {"aws_securitylake_data_lake"},
 	"servicequotas": {"aws_servicequotas_auto_management"},
 	"shield":        {"aws_shield_application_layer_automatic_response"},
@@ -277,6 +268,7 @@ var packages = map[string]string{
 	"opensearchserverless": "aoss.amazonaws.com",
 	"organizations":        "organizations.amazonaws.com",
 	"ssoadmin":             "sso.amazonaws.com",
+	"securityhub":          "securityhub.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -359,7 +351,6 @@ var unmappedSources = map[string]string{
 	"s3tables":                "s3tables.amazonaws.com",
 	"s3vectors":               "s3vectors.amazonaws.com", // signing name
 	"sagemaker":               "sagemaker.amazonaws.com",
-	"securityhub":             "securityhub.amazonaws.com",
 	"securitylake":            "securitylake.amazonaws.com",
 	"servicequotas":           "servicequotas.amazonaws.com",
 	"shield":                  "shield.amazonaws.com",
