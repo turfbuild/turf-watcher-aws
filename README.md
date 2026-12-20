@@ -151,6 +151,7 @@ the engine's sweep keeps reading it.
 | Kinesis Data Streams | `aws_kinesis_account_settings`, `aws_kinesis_resource_policy`, `aws_kinesis_stream`, `aws_kinesis_stream_consumer` |
 | Data Firehose | `aws_kinesis_firehose_delivery_stream` |
 | Step Functions | `aws_sfn_activity`, `aws_sfn_alias`, `aws_sfn_state_machine` |
+| EventBridge Scheduler | `aws_scheduler_schedule` |
 
 Not covered:
 

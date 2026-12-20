@@ -252,6 +252,7 @@ func All() []Service {
 		kinesis,
 		firehose,
 		states,
+		scheduler,
 	}
 }
 

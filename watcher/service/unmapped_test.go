@@ -238,7 +238,6 @@ var unmapped = map[string][]string{
 		"aws_sagemaker_hyper_parameter_tuning_job", "aws_sagemaker_inference_component", "aws_sagemaker_mlflow_app",
 		"aws_sagemaker_servicecatalog_portfolio_status", "aws_sagemaker_training_job", "aws_sagemaker_user_profile",
 	},
-	"scheduler": {"aws_scheduler_schedule"},
 	"securityhub": {
 		"aws_securityhub_account_v2", "aws_securityhub_action_target", "aws_securityhub_aggregator_v2",
 		"aws_securityhub_automation_rule", "aws_securityhub_automation_rule_v2", "aws_securityhub_configuration_policy",
@@ -311,6 +310,7 @@ var packages = map[string]string{
 	"kinesis":        "kinesis.amazonaws.com",
 	"firehose":       "firehose.amazonaws.com",
 	"sfn":            "states.amazonaws.com",
+	"scheduler":      "scheduler.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -405,7 +405,6 @@ var unmappedSources = map[string]string{
 	"s3tables":                "s3tables.amazonaws.com",
 	"s3vectors":               "s3vectors.amazonaws.com", // signing name
 	"sagemaker":               "sagemaker.amazonaws.com",
-	"scheduler":               "scheduler.amazonaws.com", // signing name
 	"securityhub":             "securityhub.amazonaws.com",
 	"securitylake":            "securitylake.amazonaws.com",
 	"servicequotas":           "servicequotas.amazonaws.com",
