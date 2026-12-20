@@ -40,7 +40,6 @@ var unmapped = map[string][]string{
 	"backup": {
 		"aws_backup_plan", "aws_backup_region_settings", "aws_backup_selection", "aws_backup_vault",
 	},
-	"batch":          {"aws_batch_job_definition", "aws_batch_job_queue"},
 	"bcmdataexports": {"aws_bcmdataexports_export"},
 	"bedrock": {
 		"aws_bedrock_custom_model", "aws_bedrock_enforced_guardrail_configuration", "aws_bedrock_evaluation_job",
@@ -311,6 +310,7 @@ var packages = map[string]string{
 	"sfn":            "states.amazonaws.com",
 	"scheduler":      "scheduler.amazonaws.com",
 	"cloudtrail":     "cloudtrail.amazonaws.com",
+	"batch":          "batch.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -329,7 +329,6 @@ var unmappedSources = map[string]string{
 	"arczonalshift":           "arc-zonal-shift.amazonaws.com",   // signing name
 	"auditmanager":            "auditmanager.amazonaws.com",
 	"backup":                  "backup.amazonaws.com",
-	"batch":                   "batch.amazonaws.com",
 	"bcmdataexports":          "bcm-data-exports.amazonaws.com",
 	"bedrock":                 "bedrock.amazonaws.com", // signing name
 	"bedrockagentcore":        "bedrock-agentcore.amazonaws.com",

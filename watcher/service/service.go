@@ -254,6 +254,7 @@ func All() []Service {
 		states,
 		scheduler,
 		cloudtrail,
+		batch,
 	}
 }
 

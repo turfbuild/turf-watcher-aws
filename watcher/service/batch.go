@@ -1,0 +1,72 @@
+package service
+
+// Batch takes a job queue by its name or its ARN, job-queue/name, and a job
+// definition by name:revision or its ARN, job-definition/name:revision. Their
+// identities have the ARN, and are compared by the name, or the name and
+// revision, in it. Registering a job definition that has a name already makes
+// a new revision, and so a new object; the revision before it is as it was.
+var batch = Service{
+	Source: "batch.amazonaws.com",
+
+	Rules: []Rule{
+		{
+			Type:     "aws_batch_job_definition",
+			Identity: Fields{"arn": {{"response.jobDefinitionArn", BatchJobDefinition}}},
+			Calls:    []string{"RegisterJobDefinition"},
+		},
+		{
+			Type:     "aws_batch_job_definition",
+			Identity: Fields{"arn": {{"request.jobDefinition", BatchJobDefinition}}},
+			Calls:    []string{"DeregisterJobDefinition"},
+		},
+		{
+			Type:     "aws_batch_job_definition",
+			Identity: Fields{"arn": {{"request.resourceArn", BatchJobDefinitionOfARN}}},
+			Calls:    []string{"TagResource", "UntagResource"},
+		},
+		{
+			Type:     "aws_batch_job_queue",
+			Identity: Fields{"arn": {{"request.jobQueueName", ""}}},
+			Calls:    []string{"CreateJobQueue"},
+		},
+		{
+			Type:     "aws_batch_job_queue",
+			Identity: Fields{"arn": {{"request.jobQueue", BatchJobQueue}}},
+			Calls:    []string{"DeleteJobQueue", "UpdateJobQueue"},
+		},
+		{
+			Type:     "aws_batch_job_queue",
+			Identity: Fields{"arn": {{"request.resourceArn", BatchJobQueueOfARN}}},
+			Calls:    []string{"TagResource", "UntagResource"},
+		},
+	},
+	Identities: map[string]Fields{
+		"aws_batch_job_definition": {"arn": {{"arn", BatchJobDefinitionOfARN}}},
+		"aws_batch_job_queue":      {"arn": {{"arn", BatchJobQueueOfARN}}},
+	},
+	Unnamed: map[string][]Form{
+		"TagResource":   batchTagged,
+		"UntagResource": batchTagged,
+	},
+
+	NotMapped: map[string][]string{
+		"aws_batch_compute_environment has no identity": {"CreateComputeEnvironment", "DeleteComputeEnvironment", "UpdateComputeEnvironment"},
+		"aws_batch_scheduling_policy has no identity":   {"CreateSchedulingPolicy", "DeleteSchedulingPolicy", "UpdateSchedulingPolicy"},
+		"no resource type manages a consumable resource, a quota share or a service environment": {
+			"CreateConsumableResource", "CreateQuotaShare", "CreateServiceEnvironment", "DeleteConsumableResource",
+			"DeleteQuotaShare", "DeleteServiceEnvironment", "UpdateConsumableResource", "UpdateQuotaShare",
+			"UpdateServiceEnvironment",
+		},
+	},
+	Ignored: map[string][]string{
+		"it submits, changes, cancels or ends jobs, which no configuration holds": {
+			"CancelJob", "CancelJobs", "SubmitJob", "SubmitServiceJob", "TerminateJob", "TerminateJobs", "TerminateServiceJob",
+			"TerminateServiceJobs", "UpdateServiceJob",
+		},
+	},
+}
+
+// batchTagged are the objects that the tag calls take and that have no
+// identity.
+var batchTagged = kinds("request.resourceArn", "compute environments, scheduling policies and jobs have no identity",
+	"compute-environment/", "scheduling-policy/", "job/")

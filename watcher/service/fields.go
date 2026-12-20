@@ -316,12 +316,27 @@ const (
 	CloudTrailTrailOfARN          Format = "CloudTrailTrailOfARN"
 	CloudTrailEventDataStore      Format = "CloudTrailEventDataStore"
 	CloudTrailEventDataStoreOfARN Format = "CloudTrailEventDataStoreOfARN"
+	// BatchJobQueue is a Batch job queue's name, from the name or the ARN,
+	// job-queue/name, and BatchJobQueueOfARN the name in the ARN alone.
+	// BatchJobDefinition is a job definition's name:revision, from itself or
+	// from the ARN, job-definition/name:revision, and BatchJobDefinitionOfARN
+	// the same from the ARN alone.
+	BatchJobQueue           Format = "BatchJobQueue"
+	BatchJobQueueOfARN      Format = "BatchJobQueueOfARN"
+	BatchJobDefinition      Format = "BatchJobDefinition"
+	BatchJobDefinitionOfARN Format = "BatchJobDefinitionOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	BatchJobQueue:      func(s string) string { return whole(nameOrARN(s, "batch", "job-queue/")) },
+	BatchJobQueueOfARN: func(s string) string { return whole(ofARN(s, "batch", "job-queue/")) },
+	BatchJobDefinition: func(s string) string {
+		return revisioned(whole(nameOrARN(s, "batch", "job-definition/")))
+	},
+	BatchJobDefinitionOfARN:       func(s string) string { return revisioned(whole(ofARN(s, "batch", "job-definition/"))) },
 	CloudTrailTrail:               func(s string) string { return whole(nameOrARN(s, "cloudtrail", "trail/")) },
 	CloudTrailTrailOfARN:          func(s string) string { return whole(ofARN(s, "cloudtrail", "trail/")) },
 	CloudTrailEventDataStore:      func(s string) string { return whole(nameOrARN(s, "cloudtrail", "eventdatastore/")) },
@@ -645,6 +660,16 @@ func whole(id string) string {
 		return ""
 	}
 	return id
+}
+
+// revisioned is name:revision, if it is that: a name, and a revision that is a
+// number. Else "".
+func revisioned(s string) string {
+	name, revision, _ := strings.Cut(s, ":")
+	if name == "" || !digits(revision) {
+		return ""
+	}
+	return s
 }
 
 // arnOfParts answers an ARN if what follows prefix in its resource has n parts
