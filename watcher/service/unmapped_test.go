@@ -73,10 +73,6 @@ var unmapped = map[string][]string{
 		"aws_codeartifact_domain", "aws_codeartifact_domain_permissions_policy", "aws_codeartifact_repository",
 		"aws_codeartifact_repository_permissions_policy",
 	},
-	"codebuild": {
-		"aws_codebuild_fleet", "aws_codebuild_project", "aws_codebuild_report_group", "aws_codebuild_resource_policy",
-		"aws_codebuild_source_credential",
-	},
 	"codeconnections":       {"aws_codeconnections_connection", "aws_codeconnections_host"},
 	"codegurureviewer":      {"aws_codegurureviewer_repository_association"},
 	"codestarconnections":   {"aws_codestarconnections_connection", "aws_codestarconnections_host"},
@@ -311,6 +307,7 @@ var packages = map[string]string{
 	"cloudtrail":     "cloudtrail.amazonaws.com",
 	"batch":          "batch.amazonaws.com",
 	"codepipeline":   "codepipeline.amazonaws.com",
+	"codebuild":      "codebuild.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -339,7 +336,6 @@ var unmappedSources = map[string]string{
 	"cloudfrontkeyvaluestore": "cloudfront-keyvaluestore.amazonaws.com", // signing name
 	"cloudwatchomni":          "cloudwatch.amazonaws.com",               // signing name
 	"codeartifact":            "codeartifact.amazonaws.com",
-	"codebuild":               "codebuild.amazonaws.com",
 	"codeconnections":         "codeconnections.amazonaws.com",
 	"codegurureviewer":        "codeguru-reviewer.amazonaws.com",
 	"codestarconnections":     "codestarconnections.amazonaws.com",

@@ -330,12 +330,16 @@ const (
 	// CodePipelineWebhookOfARN is the name in a webhook's, webhook:name.
 	CodePipelineOfARN        Format = "CodePipelineOfARN"
 	CodePipelineWebhookOfARN Format = "CodePipelineWebhookOfARN"
+	// CodeBuildProjectOfARN is the name in a CodeBuild project's ARN,
+	// project/name.
+	CodeBuildProjectOfARN Format = "CodeBuildProjectOfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	CodeBuildProjectOfARN: func(s string) string { return whole(ofARN(s, "codebuild", "project/")) },
 	CodePipelineOfARN: func(s string) string {
 		if name := ofARN(s, "codepipeline", ""); !strings.ContainsAny(name, ":/") {
 			return name

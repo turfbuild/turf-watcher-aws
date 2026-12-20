@@ -155,6 +155,7 @@ the engine's sweep keeps reading it.
 | CloudTrail | `aws_cloudtrail`, `aws_cloudtrail_event_data_store` |
 | Batch | `aws_batch_job_definition`, `aws_batch_job_queue` |
 | CodePipeline | `aws_codepipeline`, `aws_codepipeline_webhook` |
+| CodeBuild | `aws_codebuild_fleet`, `aws_codebuild_project`, `aws_codebuild_report_group`, `aws_codebuild_resource_policy`, `aws_codebuild_source_credential` |
 
 Not covered:
 
