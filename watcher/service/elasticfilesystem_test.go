@@ -35,7 +35,19 @@ func TestEFSModel(t *testing.T) {
 		{"CreateMountTarget", `{"fileSystemId":"fs-0123","subnetId":"subnet-1"}`, `{"mountTargetId":"fsmt-0789","fileSystemId":"fs-0123"}`, "efs_mount_target id=fsmt-0789"},
 		{"ModifyMountTargetSecurityGroups", `{"mountTargetId":"fsmt-0789","securityGroups":["sg-1"]}`, "", "efs_mount_target id=fsmt-0789"},
 		{"DeleteMountTarget", `{"mountTargetId":"fsmt-0789"}`, "", "efs_mount_target id=fsmt-0789"},
+		// Replicating to a new file system names none that is there.
 		{"CreateReplicationConfiguration", `{"sourceFileSystemId":"fs-0123","destinations":[{"region":"us-east-1"}]}`, "", "efs_replication_configuration id=fs-0123"},
+		// Replicating to one that is there changes its protection.
+		{"CreateReplicationConfiguration", `{"sourceFileSystemId":"fs-0123","destinations":[{"region":"us-east-1","fileSystemId":"fs-0999"}]}`,
+			`{"sourceFileSystemId":"fs-0123","destinations":[{"status":"ENABLING","fileSystemId":"fs-0999","region":"us-east-1"}]}`, lines(
+				"efs_file_system id=fs-0999 in us-east-1", "efs_replication_configuration id=fs-0123",
+			)},
+		{"CreateReplicationConfiguration", `{"sourceFileSystemId":"fs-0123","destinations":[{"fileSystemId":"arn:aws:elasticfilesystem:eu-west-1:111122223333:file-system/fs-0999"}]}`, "", lines(
+			"efs_file_system id=fs-0999 in eu-west-1", "efs_replication_configuration id=fs-0123",
+		)},
+		{"CreateReplicationConfiguration", `{"sourceFileSystemId":"fs-0123","destinations":[{"fileSystemId":"fs-0999"}]}`, "", lines(
+			"efs_file_system id=fs-0999", "efs_replication_configuration id=fs-0123",
+		)},
 		{"DeleteReplicationConfiguration", `{"sourceFileSystemId":"fs-0123"}`, "", "efs_replication_configuration id=fs-0123"},
 		{"PutAccountPreferences", `{"resourceIdType":"LONG_ID"}`, "", "not_mapped"},
 	})

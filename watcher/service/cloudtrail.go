@@ -33,8 +33,8 @@ var cloudtrail = Service{
 			Type:     "aws_cloudtrail_event_data_store",
 			Identity: Fields{"arn": {{"request.eventDataStore", CloudTrailEventDataStore}}},
 			Calls: []string{
-				"DeleteEventDataStore", "DisableFederation", "EnableFederation", "PutEventConfiguration", "RestoreEventDataStore",
-				"StartEventDataStoreIngestion", "StopEventDataStoreIngestion", "UpdateEventDataStore",
+				"DeleteEventDataStore", "DisableFederation", "EnableFederation", "PutEventConfiguration", "PutInsightSelectors",
+				"RestoreEventDataStore", "StartEventDataStoreIngestion", "StopEventDataStoreIngestion", "UpdateEventDataStore",
 			},
 		},
 		{

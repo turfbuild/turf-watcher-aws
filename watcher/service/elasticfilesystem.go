@@ -5,7 +5,9 @@ package service
 // replication configuration are named by the file system's ID too, and go
 // when it does: a file system that has mount targets or a replication
 // configuration cannot be deleted. A call takes a file system or an access
-// point by its ID or its ARN.
+// point by its ID or its ARN. Replicating to a file system that is there
+// changes its replication overwrite protection, in its own region; deleting
+// the replication changes it back, by a call that names only the source.
 var elasticfilesystem = Service{
 	Source: "elasticfilesystem.amazonaws.com",
 
@@ -47,6 +49,18 @@ var elasticfilesystem = Service{
 			Type:     "aws_efs_file_system",
 			Identity: Fields{"id": {{"request.resourceId", EFSFileSystem}}},
 			Calls:    []string{"TagResource", "UntagResource"},
+		},
+		{
+			// The destination, in the region that the call names.
+			Type: "aws_efs_file_system",
+			Identity: Fields{"id": {
+				{"response.destinations[].fileSystemId", EFSFileSystem}, {"request.destinations[].fileSystemId", EFSFileSystem},
+			}},
+			Region: []From{
+				{"response.destinations[].region", ""}, {"request.destinations[].region", ""},
+				{"request.destinations[].fileSystemId", ARNRegion},
+			},
+			Calls: []string{"CreateReplicationConfiguration"},
 		},
 		{
 			Type:     "aws_efs_file_system_policy",

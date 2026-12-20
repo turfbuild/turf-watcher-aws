@@ -197,6 +197,8 @@ Not covered:
   - Secrets Manager: a version that the service deletes once no staging label is on it is not
     named.
   - Application Auto Scaling: tags of a scalable target go by an ID that its identity does not have.
+  - EFS: deleting a replication names only its source, and not the destination whose protection it
+    changes.
   - Kinesis Data Streams: deleting a stream with its consumers does not name them, and a consumer
     that is deregistered by its stream and its name is not named.
   - Step Functions: deleting a state machine deletes its aliases, which it does not name.

@@ -16,6 +16,9 @@ func TestCloudTrailModel(t *testing.T) {
 		{"StopLogging", `{"name":"audit"}`, "", "cloudtrail arn=audit"},
 		{"PutEventSelectors", `{"trailName":"audit","advancedEventSelectors":[]}`, "", "cloudtrail arn=audit"},
 		{"PutInsightSelectors", `{"trailName":"` + trail + `","insightSelectors":[]}`, "", "cloudtrail arn=audit"},
+		// Insights on an event data store, which the provider does not manage:
+		// the source store is named, and not where its insights go.
+		{"PutInsightSelectors", `{"eventDataStore":"` + id + `","insightsDestination":"e-2","insightSelectors":[]}`, "", "cloudtrail_event_data_store arn=" + id},
 		{"DeleteTrail", `{"name":"` + store + `"}`, "", "unnamed"},
 		{"AddTags", `{"resourceId":"` + trail + `","tagsList":[{"key":"a","value":"b"}]}`, "", "cloudtrail arn=audit"},
 		// An event data store is named by its ARN or its ID.
