@@ -275,6 +275,8 @@ func TestKnownNotToNameTheirObject(t *testing.T) {
 		{"ec2", "DeleteKeyPair", `{"keyPairId":"key-1"}`, "", "request.keyPairId"},
 		{"ssm", "DeleteAssociation", `{"name":"patch","instanceId":"i-1"}`, "", "request.instanceId"},
 		{"autoscaling", "TerminateInstanceInAutoScalingGroup", `{"instanceId":"i-1"}`, "", "request.instanceId"},
+		{"autoscaling", "DeleteScheduledAction", `{"serviceNamespace":"ecs","scheduledActionName":"s","resourceId":"service/c/s","scalableDimension":"ecs:service:DesiredCount"}`, "", "request.serviceNamespace"},
+		{"autoscaling", "DeleteScheduledAction", `{"scheduledActionName":"s"}`, "", ""},
 		{"sns", "Subscribe", `{"topicArn":"arn:aws:sns:us-west-2:111122223333:t"}`, `{"subscriptionArn":"pending confirmation"}`, "response.subscriptionArn pending confirmation"},
 		{"sns", "Subscribe", `{"topicArn":"arn:aws:sns:us-west-2:111122223333:t"}`, `{"subscriptionArn":"arn:aws:sns:us-west-2:111122223333"}`, ""},
 		{"rds", "CreateGlobalCluster", `{"globalClusterIdentifier":"g","engine":"aurora-postgresql"}`, "", "request.engine"},

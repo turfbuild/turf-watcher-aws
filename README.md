@@ -144,7 +144,7 @@ the engine's sweep keeps reading it.
 | ACM | `aws_acm_certificate`, `aws_acm_certificate_validation` |
 | Route 53 | `aws_route53_record`, `aws_route53_vpc_association_authorization`, `aws_route53_zone`, `aws_route53_zone_association` |
 | CloudFront | `aws_cloudfront_distribution`, `aws_cloudfront_key_value_store`, `aws_cloudfront_realtime_log_config` |
-| Auto Scaling | `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
+| Auto Scaling and Application Auto Scaling | `aws_appautoscaling_policy`, `aws_appautoscaling_target`, `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
 | RDS | `aws_db_instance`, `aws_db_parameter_group`, `aws_db_subnet_group`, `aws_rds_certificate`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_integration`, `aws_rds_tenant_database` |
 | Elastic Load Balancing | `aws_alb`, `aws_alb_listener`, `aws_alb_listener_rule`, `aws_alb_target_group`, `aws_alb_target_group_attachment`, `aws_elb`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_lb_trust_store` |
 | API Gateway | `aws_api_gateway_deployment`, `aws_api_gateway_domain_name_access_association`, `aws_api_gateway_integration`, `aws_api_gateway_integration_response`, `aws_api_gateway_method`, `aws_api_gateway_method_response`, `aws_api_gateway_resource`, `aws_api_gateway_rest_api`, `aws_apigatewayv2_api`, `aws_apigatewayv2_integration`, `aws_apigatewayv2_route` |
