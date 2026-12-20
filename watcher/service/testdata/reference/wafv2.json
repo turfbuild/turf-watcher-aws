@@ -1,0 +1,32 @@
+{
+  "service": "wafv2",
+  "writes": [
+    "AssociateWebACL",
+    "CreateAPIKey",
+    "CreateIPSet",
+    "CreateRegexPatternSet",
+    "CreateRuleGroup",
+    "CreateWebACL",
+    "DeleteAPIKey",
+    "DeleteFirewallManagerRuleGroups",
+    "DeleteIPSet",
+    "DeleteLoggingConfiguration",
+    "DeletePermissionPolicy",
+    "DeleteRegexPatternSet",
+    "DeleteRuleGroup",
+    "DeleteWebACL",
+    "DisassociateFirewallManager",
+    "DisassociateWebACL",
+    "PutFirewallManagerRuleGroups",
+    "PutLoggingConfiguration",
+    "PutManagedRuleSetVersions",
+    "PutPermissionPolicy",
+    "TagResource",
+    "UntagResource",
+    "UpdateIPSet",
+    "UpdateManagedRuleSetVersionExpiryDate",
+    "UpdateRegexPatternSet",
+    "UpdateRuleGroup",
+    "UpdateWebACL"
+  ]
+}

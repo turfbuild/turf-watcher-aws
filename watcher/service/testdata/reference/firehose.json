@@ -1,0 +1,14 @@
+{
+  "service": "firehose",
+  "writes": [
+    "CreateDeliveryStream",
+    "DeleteDeliveryStream",
+    "PutRecord",
+    "PutRecordBatch",
+    "StartDeliveryStreamEncryption",
+    "StopDeliveryStreamEncryption",
+    "TagDeliveryStream",
+    "UntagDeliveryStream",
+    "UpdateDestination"
+  ]
+}

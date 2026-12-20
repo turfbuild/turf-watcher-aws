@@ -17,12 +17,17 @@ set -euo pipefail
 dir=$(cd "$(dirname "$0")/.." && pwd)/watcher/service/testdata/reference
 url=https://servicereference.us-east-1.amazonaws.com/v1
 
-# prefix is the IAM prefix of the service with this event source. One prefix
-# may stand for several APIs: apigateway has both versions of API Gateway, and
-# elasticloadbalancing both kinds of load balancer.
+# prefix is the IAM prefix of the service with this event source, or the
+# prefixes of the services that CloudTrail records under it. One prefix may
+# stand for several APIs: apigateway has both versions of API Gateway, and
+# elasticloadbalancing both kinds of load balancer. And one event source may
+# have several prefixes: CloudTrail records Application Auto Scaling's calls as
+# autoscaling.amazonaws.com, with "application-autoscaling" in their
+# additionalEventData.
 prefix() {
   case $1 in
   monitoring) echo cloudwatch ;;
+  autoscaling) echo autoscaling application-autoscaling ;;
   *) echo "$1" ;;
   esac
 }
@@ -59,8 +64,9 @@ fi
 
 status=0
 for source in "${sources[@]}"; do
-  p=$(prefix "$source")
-  new=$(curl -fsS --retry 3 "$url/$p/$p.json" | jq "$trim")
+  # The writes of each prefix, as one list.
+  new=$(for p in $(prefix "$source"); do curl -fsS --retry 3 "$url/$p/$p.json" | jq "$trim"; done |
+    jq -s '{service: (map(.service) | join(" ")), writes: (map(.writes[]) | unique)}')
   if $check; then
     if ! diff -u --label "$source.json, the copy" --label "$source.json, at AWS" "$dir/$source.json" - <<<"$new"; then
       echo "service-reference: $source has changed; run hack/service-reference.sh and map the new calls" >&2

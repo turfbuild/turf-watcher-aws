@@ -1,0 +1,28 @@
+{
+  "service": "ram",
+  "writes": [
+    "AcceptResourceShareInvitation",
+    "AssociateResourceShare",
+    "AssociateResourceSharePermission",
+    "CreatePermission",
+    "CreatePermissionVersion",
+    "CreateResourceShare",
+    "DeleteCustomerManagedPermissionPolicy",
+    "DeletePermission",
+    "DeletePermissionVersion",
+    "DeleteResourceShare",
+    "DisassociateResourceShare",
+    "DisassociateResourceSharePermission",
+    "EnableSharingWithAwsOrganization",
+    "PromotePermissionCreatedFromPolicy",
+    "PromoteResourceShareCreatedFromPolicy",
+    "PutCustomerManagedPermissionPolicy",
+    "RejectResourceShareInvitation",
+    "ReplacePermissionAssociations",
+    "SetDefaultPermissionVersion",
+    "TagResource",
+    "UntagResource",
+    "UpdatePermission",
+    "UpdateResourceShare"
+  ]
+}
