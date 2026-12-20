@@ -68,5 +68,8 @@ var batch = Service{
 
 // batchTagged are the objects that the tag calls take and that have no
 // identity.
-var batchTagged = kinds("request.resourceArn", "compute environments, scheduling policies and jobs have no identity",
-	"compute-environment/", "scheduling-policy/", "job/")
+var batchTagged = append(
+	kinds("request.resourceArn", "compute environments, scheduling policies and jobs have no identity",
+		"compute-environment/", "scheduling-policy/", "job/", "service-job/"),
+	kinds("request.resourceArn", "no resource type manages a consumable resource, a quota share or a service environment",
+		"consumable-resource/", "job-queue/*/quota-share/", "service-environment/")...)

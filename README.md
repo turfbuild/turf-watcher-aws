@@ -201,7 +201,7 @@ Not covered:
     that is deregistered by its stream and its name is not named.
   - Step Functions: deleting a state machine deletes its aliases, which it does not name.
   - MSK: tags of a channel are not matched, since its ARN does not have its cluster's.
-  - Organizations: deleting the resource policy names no policy.
+  - Organizations: tags of the resource policy are not matched.
   - Security Hub: tags of a hub are not matched.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.

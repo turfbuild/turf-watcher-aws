@@ -94,6 +94,9 @@ var backup = Service{
 }
 
 // backupTagged are the objects that the tag calls take and that have no
-// identity.
-var backupTagged = kinds("request.resourceArn", "frameworks, report plans, restore testing plans and legal holds have no identity",
-	"framework:*", "report-plan:*", "restore-testing-plan:*", "legal-hold:*")
+// identity, or that no resource type manages.
+var backupTagged = append(
+	kinds("request.resourceArn", "frameworks, report plans, restore testing plans and legal holds have no identity",
+		"framework:*", "report-plan:*", "restore-testing-plan:*", "legal-hold:*"),
+	kinds("request.resourceArn", "no resource type manages a recovery point, a tiering configuration or a backup access point",
+		"recovery-point:*", "tiering-configuration:*", "accesspoint/")...)

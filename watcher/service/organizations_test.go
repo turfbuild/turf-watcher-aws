@@ -18,7 +18,7 @@ func TestOrganizationsModel(t *testing.T) {
 		{"TagResource", `{"resourceId":"444455556666","tags":[{"key":"a","value":"b"}]}`, "", "organizations_account id=444455556666"},
 		{"TagResource", `{"resourceId":"ou-ab12-cd34","tags":[]}`, "", "organizations_organizational_unit id=ou-ab12-cd34"},
 		{"UntagResource", `{"resourceId":"p-0123abcd","tagKeys":["a"]}`, "", "organizations_policy id=p-0123abcd"},
-		{"UntagResource", `{"resourceId":"rp-0123abcd","tagKeys":["a"]}`, "", "organizations_resource_policy id=rp-0123abcd"},
+		{"UntagResource", `{"resourceId":"rp-0123abcd","tagKeys":["a"]}`, "", "unnamed"},
 		{"TagResource", `{"resourceId":"r-ab12"}`, "", "unnamed"},
 		// The organization of the account.
 		{"CreateOrganization", `{"featureSet":"ALL"}`, `{"organization":{"id":"o-0123456789"}}`, "organizations_organization"},
@@ -38,8 +38,9 @@ func TestOrganizationsModel(t *testing.T) {
 		{"UpdatePolicy", `{"policyId":"p-0123abcd","content":"{}"}`, "", "organizations_policy id=p-0123abcd"},
 		{"AttachPolicy", `{"policyId":"p-0123abcd","targetId":"ou-ab12-cd34"}`, "", "organizations_policy_attachment policy_id=p-0123abcd target_id=ou-ab12-cd34"},
 		{"DetachPolicy", `{"policyId":"p-0123abcd","targetId":"444455556666"}`, "", "organizations_policy_attachment policy_id=p-0123abcd target_id=444455556666"},
-		{"PutResourcePolicy", `{"content":"{}"}`, `{"resourcePolicy":{"resourcePolicySummary":{"id":"rp-0123abcd"}}}`, "organizations_resource_policy id=rp-0123abcd"},
-		{"DeleteResourcePolicy", "", "", "not_mapped"},
+		// The organization's one resource policy, as the provider deletes it.
+		{"PutResourcePolicy", `{"content":"{}"}`, `{"resourcePolicy":{"resourcePolicySummary":{"id":"rp-0123abcd"}}}`, "organizations_resource_policy"},
+		{"DeleteResourcePolicy", "", "", "organizations_resource_policy"},
 		{"InviteAccountToOrganization", `{"target":{"id":"444455556666","type":"ACCOUNT"}}`, "", "not_mapped"},
 	})
 }

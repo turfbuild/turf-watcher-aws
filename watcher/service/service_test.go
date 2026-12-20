@@ -254,8 +254,14 @@ func TestRulesAreWellFormed(t *testing.T) {
 			}
 			for _, f := range forms {
 				_, bad := path.Match(f.Resource, "")
-				if f.At == "" || f.Why == "" || f.Resource != "" && f.Value != "" || bad != nil {
-					t.Errorf("%s: %s: the form %+v needs a place, a reason, and one of a valid pattern and a value", s.name(), call, f)
+				given := 0
+				for _, v := range []string{f.Resource, f.Value, f.Prefix} {
+					if v != "" {
+						given++
+					}
+				}
+				if f.At == "" || f.Why == "" || given > 1 || bad != nil {
+					t.Errorf("%s: %s: the form %+v needs a place, a reason, and at most one of a valid pattern, a value and a prefix", s.name(), call, f)
 				}
 			}
 		}
@@ -310,6 +316,16 @@ func TestKnownNotToNameTheirObject(t *testing.T) {
 		{"lambda", "TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:code-signing-config:csc-1"}`, "", "request.resource code-signing-config:*"},
 		{"lambda", "TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:layer:l"}`, "", ""},
 		{"rds", "AddTagsToResource", `{"resourceName":"` + rds + `snapshot:s-1"}`, "", "request.resourceName snapshot:*"},
+		{"backup", "TagResource", `{"resourceArn":"arn:aws:backup:us-west-2:111122223333:recovery-point:rp-1"}`, "", "request.resourceArn recovery-point:*"},
+		{"backup", "TagResource", `{"resourceArn":"arn:aws:backup:us-west-2:111122223333:accesspoint/ap-1"}`, "", "request.resourceArn accesspoint/"},
+		{"batch", "TagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:job-queue/nightly/quota-share/q"}`, "", "request.resourceArn job-queue/*/quota-share/"},
+		{"batch", "UntagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:consumable-resource/licences"}`, "", "request.resourceArn consumable-resource/"},
+		{"batch", "TagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:service-environment/se"}`, "", "request.resourceArn service-environment/"},
+		// Or an ID of a kind that no rule reads, and no other.
+		{"organizations", "TagResource", `{"resourceId":"r-ab12"}`, "", "request.resourceId r-"},
+		{"organizations", "UntagResource", `{"resourceId":"rp-0123abcd"}`, "", "request.resourceId rp-"},
+		{"organizations", "TagResource", `{"resourceId":"r-"}`, "", ""},
+		{"organizations", "TagResource", `{"resourceId":"x-ab12"}`, "", ""},
 		{"rds", "RemoveTagsFromResource", `{"resourceName":"` + rds + `widget:w-1"}`, "", ""},
 		{"s3", "TagResource", `{"resourceArn":"arn:aws:s3:us-west-2:111122223333:access-grants/default/grant/g-1"}`, "", "request.resourceArn access-grants/"},
 		// A rule has it, and here the event is cut short.

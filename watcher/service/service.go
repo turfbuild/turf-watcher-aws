@@ -62,9 +62,9 @@ type Service struct {
 
 	// Unnamed are the forms of a rule's calls in which nothing names the
 	// object as a rule can read it, such as the ARN of a kind that no rule
-	// reads, by call. Resolve answers Unnamed for such a call, and Known gives
-	// the reason only if the event has one of these forms: any other is a miss
-	// of the rules.
+	// reads or an ID of a kind that none does, by call. Resolve answers
+	// Unnamed for such a call, and Known gives the reason only if the event
+	// has one of these forms: any other is a miss of the rules.
 	Unnamed map[string][]Form
 
 	// Without are the types that have an identity and no rule, with the
@@ -85,8 +85,10 @@ type Form struct {
 	// resource, what follows its account, as path.Match takes it. A pattern
 	// that ends in / matches the start of the resource, so that capability/
 	// is every ARN of a capability and what it has. Value is instead the
-	// value that the place has. Without either, any value there will do.
-	Resource, Value string
+	// value that the place has, and Prefix the start of one that has more
+	// after it: an ID of a kind, as r- of an Organizations root. Without any
+	// of them, any value there will do.
+	Resource, Value, Prefix string
 	// Why is the reason.
 	Why string
 }
@@ -106,6 +108,8 @@ func (f Form) has(v string) bool {
 	switch {
 	case f.Value != "":
 		return v == f.Value
+	case f.Prefix != "":
+		return len(v) > len(f.Prefix) && strings.HasPrefix(v, f.Prefix)
 	case f.Resource == "":
 		return true
 	}
@@ -128,7 +132,7 @@ func (f Form) has(v string) bool {
 
 // String spells a form for the log and to tell it from the others.
 func (f Form) String() string {
-	return strings.TrimSpace(f.At + " " + f.Resource + f.Value)
+	return strings.TrimSpace(f.At + " " + f.Resource + f.Value + f.Prefix)
 }
 
 // Rule says which calls write an object of one type, and how they name it. A

@@ -385,13 +385,12 @@ const (
 	AOSSCollectionGroupOfARN Format = "AOSSCollectionGroupOfARN"
 	AOSSSecurityConfigType   Format = "AOSSSecurityConfigType"
 	AOSSSecurityConfigName   Format = "AOSSSecurityConfigName"
-	// OrganizationsAccount, OrganizationsUnit, OrganizationsPolicy and
-	// OrganizationsResourcePolicy are an ID, if it is one of that kind in
-	// Organizations: an account's twelve digits, ou-…, p-… and rp-….
-	OrganizationsAccount        Format = "OrganizationsAccount"
-	OrganizationsUnit           Format = "OrganizationsUnit"
-	OrganizationsPolicy         Format = "OrganizationsPolicy"
-	OrganizationsResourcePolicy Format = "OrganizationsResourcePolicy"
+	// OrganizationsAccount, OrganizationsUnit and OrganizationsPolicy are an
+	// ID, if it is one of that kind in Organizations: an account's twelve
+	// digits, ou-… and p-….
+	OrganizationsAccount Format = "OrganizationsAccount"
+	OrganizationsUnit    Format = "OrganizationsUnit"
+	OrganizationsPolicy  Format = "OrganizationsPolicy"
 	// SSOApplicationARN and SSOTrustedTokenIssuerARN are an ARN, if it is an
 	// IAM Identity Center application's, application/instance/id, or a
 	// trusted token issuer's, trustedTokenIssuer/instance/id.
@@ -432,11 +431,10 @@ var formats = map[Format]func(string) string{
 		}
 		return ""
 	},
-	OrganizationsUnit:           func(s string) string { return prefixed(s, "ou-") },
-	OrganizationsPolicy:         func(s string) string { return prefixed(s, "p-") },
-	OrganizationsResourcePolicy: func(s string) string { return prefixed(s, "rp-") },
-	AOSSCollectionOfARN:         func(s string) string { return whole(ofARN(s, "aoss", "collection/")) },
-	AOSSCollectionGroupOfARN:    func(s string) string { return whole(ofARN(s, "aoss", "collection-group/")) },
+	OrganizationsUnit:        func(s string) string { return prefixed(s, "ou-") },
+	OrganizationsPolicy:      func(s string) string { return prefixed(s, "p-") },
+	AOSSCollectionOfARN:      func(s string) string { return whole(ofARN(s, "aoss", "collection/")) },
+	AOSSCollectionGroupOfARN: func(s string) string { return whole(ofARN(s, "aoss", "collection-group/")) },
 	AOSSSecurityConfigType: func(s string) string {
 		if p := strings.Split(s, "/"); len(p) == 3 && !slices.Contains(p, "") {
 			return p[0]

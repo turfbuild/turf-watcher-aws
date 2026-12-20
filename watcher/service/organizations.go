@@ -3,9 +3,11 @@ package service
 // Organizations records its calls in us-east-1, and its identities name no
 // region. It names an account by its ID, an organizational unit by ou-…, a
 // policy by p-… and the resource policy by rp-…; the tag calls take any of
-// them by that ID, and roots too, which no resource type manages. An account is in one organization at a time,
-// and a call on the organization names none, so an organization's identity
-// is compared by its account alone. Removing an account from the
+// them by that ID, and roots too, which no resource type manages. An account
+// is in one organization at a time, which has one resource policy, and the
+// calls on either name neither: their identities are compared by their
+// account alone, and the resource policy's tags are not matched. Removing an
+// account from the
 // organization, or deleting an organizational unit, detaches its policies.
 // A new account is made after the call that asks for it, which names it
 // only once it is done.
@@ -99,25 +101,22 @@ var organizations = Service{
 		},
 		{
 			Type:     "aws_organizations_resource_policy",
-			Identity: Fields{"id": {{"response.resourcePolicy.resourcePolicySummary.id", ""}}},
-			Calls:    []string{"PutResourcePolicy"},
-		},
-		{
-			Type:     "aws_organizations_resource_policy",
-			Identity: Fields{"id": {{"request.resourceId", OrganizationsResourcePolicy}}},
-			Calls:    []string{"TagResource", "UntagResource"},
+			Identity: Fields{},
+			Calls:    []string{"DeleteResourcePolicy", "PutResourcePolicy"},
 		},
 	},
 	Identities: map[string]Fields{
-		"aws_organizations_organization": {},
+		"aws_organizations_organization":    {},
+		"aws_organizations_resource_policy": {},
 	},
 	Unnamed: map[string][]Form{
 		"CreateAccount":         organizationsCreating,
 		"CreateGovCloudAccount": organizationsCreating,
+		"TagResource":           organizationsTagged,
+		"UntagResource":         organizationsTagged,
 	},
 
 	NotMapped: map[string][]string{
-		"it names no resource policy, and an organization's identity has its ID": {"DeleteResourcePolicy"},
 		"no resource type manages a handshake or a responsibility transfer": {
 			"AcceptHandshake", "CancelHandshake", "DeclineHandshake", "InviteAccountToOrganization",
 			"InviteOrganizationToTransferResponsibility", "TerminateResponsibilityTransfer", "UpdateResponsibilityTransfer",
@@ -129,5 +128,13 @@ var organizations = Service{
 	},
 }
 
-// organizationsCreating is a new account that is not made yet.
-var organizationsCreating = []Form{{At: "response.createAccountStatus.state", Value: "IN_PROGRESS", Why: "the account is made after the call"}}
+var (
+	// organizationsCreating is a new account that is not made yet.
+	organizationsCreating = []Form{{At: "response.createAccountStatus.state", Value: "IN_PROGRESS", Why: "the account is made after the call"}}
+	// organizationsTagged are the objects that the tag calls take and that no
+	// rule reads.
+	organizationsTagged = []Form{
+		{At: "request.resourceId", Prefix: "r-", Why: "no resource type manages a root"},
+		{At: "request.resourceId", Prefix: "rp-", Why: "the resource policy's identity is compared by its account alone"},
+	}
+)
