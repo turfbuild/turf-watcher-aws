@@ -193,11 +193,7 @@ var unmapped = map[string][]string{
 	},
 	"pricingplanmanager": {"aws_pricingplanmanager_subscription"},
 	"quicksight":         {"aws_quicksight_account_custom_permission"},
-	"ram": {
-		"aws_ram_permission", "aws_ram_principal_association", "aws_ram_resource_association",
-		"aws_ram_resource_share_associations_exclusive",
-	},
-	"redshift": {"aws_redshift_integration", "aws_redshift_namespace_registration"},
+	"redshift":           {"aws_redshift_integration", "aws_redshift_namespace_registration"},
 	"rekognition": {
 		"aws_rekognition_collection", "aws_rekognition_project", "aws_rekognition_stream_processor",
 	},
@@ -303,6 +299,7 @@ var packages = map[string]string{
 	"codebuild":      "codebuild.amazonaws.com",
 	"efs":            "elasticfilesystem.amazonaws.com",
 	"backup":         "backup.amazonaws.com",
+	"ram":            "ram.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -381,7 +378,6 @@ var unmappedSources = map[string]string{
 	"pinpointsmsvoicev2":      "sms-voice.amazonaws.com",            // signing name
 	"pricingplanmanager":      "pricingplanmanager.amazonaws.com",
 	"quicksight":              "quicksight.amazonaws.com",
-	"ram":                     "ram.amazonaws.com",
 	"redshift":                "redshift.amazonaws.com",
 	"rekognition":             "rekognition.amazonaws.com",
 	"resiliencehubv2":         "resiliencehub.amazonaws.com",

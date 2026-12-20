@@ -259,6 +259,7 @@ func All() []Service {
 		codebuild,
 		elasticfilesystem,
 		backup,
+		ram,
 	}
 }
 

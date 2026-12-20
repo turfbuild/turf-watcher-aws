@@ -342,12 +342,20 @@ const (
 	// ARN, backup-plan:id, and the name in a vault's, backup-vault:name.
 	BackupPlanOfARN  Format = "BackupPlanOfARN"
 	BackupVaultOfARN Format = "BackupVaultOfARN"
+	// RAMPermissionARN is an ARN, if it is a RAM permission's, permission/name.
+	RAMPermissionARN Format = "RAMPermissionARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	RAMPermissionARN: func(s string) string {
+		if whole(ofARN(s, "ram", "permission/")) == "" {
+			return ""
+		}
+		return s
+	},
 	BackupPlanOfARN:  func(s string) string { return single(ofARN(s, "backup", "backup-plan:")) },
 	BackupVaultOfARN: func(s string) string { return single(ofARN(s, "backup", "backup-vault:")) },
 	EFSFileSystem: func(s string) string {
