@@ -371,24 +371,31 @@ const (
 	// cluster's, cluster/name/uuid, or a replicator's, replicator/name/uuid.
 	KafkaClusterARN    Format = "KafkaClusterARN"
 	KafkaReplicatorARN Format = "KafkaReplicatorARN"
+	// GlobalAcceleratorARN and GlobalAcceleratorAttachmentARN are an ARN, if
+	// it is a Global Accelerator accelerator's, accelerator/id, or a
+	// cross-account attachment's, attachment/id.
+	GlobalAcceleratorARN           Format = "GlobalAcceleratorARN"
+	GlobalAcceleratorAttachmentARN Format = "GlobalAcceleratorAttachmentARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
-	KafkaClusterARN:       func(s string) string { return arnOfParts(s, "kafka", "cluster/", 2, 0, "") },
-	KafkaReplicatorARN:    func(s string) string { return arnOfParts(s, "kafka", "replicator/", 2, 0, "") },
-	WAFv2IPSetIDOfARN:     func(s string) string { _, _, id := waf(s, "ipset"); return id },
-	WAFv2IPSetNameOfARN:   func(s string) string { _, name, _ := waf(s, "ipset"); return name },
-	WAFv2IPSetScopeOfARN:  func(s string) string { scope, _, _ := waf(s, "ipset"); return scope },
-	WAFv2WebACLIDOfARN:    func(s string) string { _, _, id := waf(s, "webacl"); return id },
-	WAFv2WebACLNameOfARN:  func(s string) string { _, name, _ := waf(s, "webacl"); return name },
-	WAFv2WebACLScopeOfARN: func(s string) string { scope, _, _ := waf(s, "webacl"); return scope },
-	GlueName:              strings.ToLower,
-	GlueCatalogOfARN:      func(s string) string { return whole(ofARN(s, "glue", "catalog/")) },
-	GlueJobOfARN:          func(s string) string { return whole(ofARN(s, "glue", "job/")) },
-	GlueRegistryOfARN:     func(s string) string { return whole(ofARN(s, "glue", "registry/")) },
+	GlobalAcceleratorARN:           func(s string) string { return arnOfParts(s, "globalaccelerator", "accelerator/", 1, 0, "") },
+	GlobalAcceleratorAttachmentARN: func(s string) string { return arnOfParts(s, "globalaccelerator", "attachment/", 1, 0, "") },
+	KafkaClusterARN:                func(s string) string { return arnOfParts(s, "kafka", "cluster/", 2, 0, "") },
+	KafkaReplicatorARN:             func(s string) string { return arnOfParts(s, "kafka", "replicator/", 2, 0, "") },
+	WAFv2IPSetIDOfARN:              func(s string) string { _, _, id := waf(s, "ipset"); return id },
+	WAFv2IPSetNameOfARN:            func(s string) string { _, name, _ := waf(s, "ipset"); return name },
+	WAFv2IPSetScopeOfARN:           func(s string) string { scope, _, _ := waf(s, "ipset"); return scope },
+	WAFv2WebACLIDOfARN:             func(s string) string { _, _, id := waf(s, "webacl"); return id },
+	WAFv2WebACLNameOfARN:           func(s string) string { _, name, _ := waf(s, "webacl"); return name },
+	WAFv2WebACLScopeOfARN:          func(s string) string { scope, _, _ := waf(s, "webacl"); return scope },
+	GlueName:                       strings.ToLower,
+	GlueCatalogOfARN:               func(s string) string { return whole(ofARN(s, "glue", "catalog/")) },
+	GlueJobOfARN:                   func(s string) string { return whole(ofARN(s, "glue", "job/")) },
+	GlueRegistryOfARN:              func(s string) string { return whole(ofARN(s, "glue", "registry/")) },
 	GlueSchemaRegistryOfARN: func(s string) string {
 		if p := strings.Split(ofARN(s, "glue", "schema/"), "/"); len(p) == 2 && p[1] != "" {
 			return p[0]

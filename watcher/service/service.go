@@ -263,6 +263,7 @@ func All() []Service {
 		glue,
 		wafv2,
 		kafka,
+		globalaccelerator,
 	}
 }
 

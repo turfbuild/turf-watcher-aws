@@ -162,6 +162,7 @@ the engine's sweep keeps reading it.
 | Glue | `aws_glue_catalog`, `aws_glue_catalog_table`, `aws_glue_job`, `aws_glue_registry`, `aws_glue_resource_policy`, `aws_glue_schema` |
 | WAF | `aws_wafv2_ip_set`, `aws_wafv2_web_acl_rule` |
 | MSK | `aws_msk_channel`, `aws_msk_cluster`, `aws_msk_replicator`, `aws_msk_serverless_cluster`, `aws_msk_topic` |
+| Global Accelerator | `aws_globalaccelerator_accelerator`, `aws_globalaccelerator_cross_account_attachment`, `aws_globalaccelerator_custom_routing_accelerator`, `aws_globalaccelerator_custom_routing_endpoint_group`, `aws_globalaccelerator_custom_routing_listener`, `aws_globalaccelerator_endpoint_group`, `aws_globalaccelerator_listener` |
 
 Not covered:
 
