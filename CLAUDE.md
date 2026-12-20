@@ -45,10 +45,11 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
 
 1. Find the identity's attributes in the provider's documentation, and the calls that write the
    resource in AWS's API reference and in the provider's source.
-2. Add a `Rule` to the service's file. It is plain data. Say in `Seen` which of its calls a real event
-   in `testdata/<service>.json` names an object of the rule's type with, where the rule looks; an event
-   of the call that names something else does not count. The rest are drawn from the API's model, and
-   belong in the modelled cases of the test.
+2. Add a `Rule` to the service's file. It is plain data. Say in `Seen` which of its calls have a real
+   event in `testdata/<service>.json` that did not fail and from which the rule built an object. An
+   event of the call that the rule builds nothing from does not count; one that it does build from
+   counts, though the object is of a kind with the same ARN (both kinds of Global Accelerator). The
+   rest are drawn from the API's model, and belong in the modelled cases of the test.
 3. A value with a spelling of its own (a name, an ARN, `name:version`) takes a `Format`. Add one only
    for a form that AWS documents, and say where it is used.
    What is true of a whole service is a field of `Service`: `Global`, `RecordedIn` (a region of its
