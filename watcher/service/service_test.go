@@ -210,7 +210,7 @@ func TestRulesAreWellFormed(t *testing.T) {
 			}
 		}
 		for _, r := range s.Rules {
-			check(r.Type, r.Identity, "request", "response", "resources[]")
+			check(r.Type, r.Identity, "request", "response", "resources[]", "account")
 			for _, calls := range [][]string{r.Calls, r.GoesWith, r.Seen} {
 				if !slices.IsSorted(calls) || len(slices.Compact(slices.Clone(calls))) != len(calls) {
 					t.Errorf("%s: calls out of order or repeated: %v", r.Type, calls)

@@ -177,8 +177,10 @@ type Fields map[string][]From
 // From is one place to find an attribute. Of several, the first that has it
 // counts.
 type From struct {
-	// Path starts with request, response or resources[], or in Service.Identities with the
-	// name of an attribute. Its steps are separated by dots, and [] takes each
+	// Path starts with request, response or resources[], or is account: the
+	// account that the call was recorded in, which some APIs take when an
+	// argument is left out, as Glue does a catalog. In Service.Identities it
+	// starts with the name of an attribute. Its steps are separated by dots, and [] takes each
 	// element of a list: request.names[]. Letter case does not matter, since
 	// CloudTrail's is not always the API's.
 	Path string
@@ -391,6 +393,7 @@ func (s *Service) root(e trail.Event) map[string]any {
 		"request":   s.body(e, e.Request, "Request"),
 		"response":  s.body(e, e.Response, "Response"),
 		"resources": e.Resources.Value(),
+		"account":   e.Account,
 	}
 }
 

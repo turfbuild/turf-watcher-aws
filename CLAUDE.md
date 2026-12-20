@@ -56,7 +56,9 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    `Internal` (events of what a service does by itself, which name their objects only in
    `resources[]`). The shape of an event is not always the API's, so prefer a recorded one to the model.
    An argument that a call may leave out, and that AWS then takes as a named object (ECS's cluster
-   `default`, EventBridge's bus `default`), goes into the rule's `Defaults`. Attributes of one
+   `default`, EventBridge's bus `default`), goes into the rule's `Defaults`. One that AWS takes as the
+   account's (Glue's catalog) is read from `account`, the account of the event, after the call's own
+   place. Attributes of one
    identity that come from the elements of one list are read element by element. An identity whose
    attributes have several spellings, or are not what calls name (a secret's ARN with its suffix, a
    queue's URL), is read through `Service.Identities` with the same formats as the rules.

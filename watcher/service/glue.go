@@ -2,9 +2,9 @@ package service
 
 // Glue names a catalog by its name, a job by its name, and a table by its
 // catalog's ID, its database and its own name; Glue keeps the names of
-// databases and tables in lower case. A call on a table that leaves the
-// catalog out means the caller's account's, which no rule can say: it is
-// unnamed. Deleting a database deletes its tables. A registry is named by its
+// databases and tables in lower case. A call on a table or a database that
+// leaves the catalog out means the one whose ID is the account's. Deleting a
+// database deletes its tables. A registry is named by its
 // name or its ARN, registry/name, and a schema by its registry and name or its
 // ARN, schema/registry/name; deleting a registry deletes its schemas. The
 // resource policy is the Data Catalog's, which a call without a resource's
@@ -31,7 +31,7 @@ var glue = Service{
 		{
 			Type: "aws_glue_catalog_table",
 			Identity: Fields{
-				"catalog_id":    {{"request.catalogId", ""}},
+				"catalog_id":    {{"request.catalogId", ""}, {"account", ""}},
 				"database_name": {{"request.databaseName", GlueName}},
 				"name":          {{"request.tableInput.name", GlueName}, {"request.name", GlueName}},
 			},
@@ -41,7 +41,7 @@ var glue = Service{
 			// The name that it has, and not one that it is given.
 			Type: "aws_glue_catalog_table",
 			Identity: Fields{
-				"catalog_id":    {{"request.catalogId", ""}},
+				"catalog_id":    {{"request.catalogId", ""}, {"account", ""}},
 				"database_name": {{"request.databaseName", GlueName}},
 				"name":          {{"request.name", GlueName}, {"request.tableInput.name", GlueName}},
 			},
@@ -50,7 +50,7 @@ var glue = Service{
 		{
 			Type: "aws_glue_catalog_table",
 			Identity: Fields{
-				"catalog_id":    {{"request.catalogId", ""}},
+				"catalog_id":    {{"request.catalogId", ""}, {"account", ""}},
 				"database_name": {{"request.databaseName", GlueName}},
 				"name":          {{"request.tablesToDelete[]", GlueName}},
 			},
@@ -59,7 +59,7 @@ var glue = Service{
 		{
 			Type: "aws_glue_catalog_table",
 			Identity: Fields{
-				"catalog_id":    {{"request.catalogId", ""}},
+				"catalog_id":    {{"request.catalogId", ""}, {"account", ""}},
 				"database_name": {{"request.name", GlueName}},
 			},
 			GoesWith: []string{"DeleteDatabase"},

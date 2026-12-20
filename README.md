@@ -200,8 +200,6 @@ Not covered:
   - Kinesis Data Streams: deleting a stream with its consumers does not name them, and a consumer
     that is deregistered by its stream and its name is not named.
   - Step Functions: deleting a state machine deletes its aliases, which it does not name.
-  - Glue: a call on a table that leaves out the catalog, which then is the caller's account's, is
-    not matched.
   - MSK: tags of a channel are not matched, since its ARN does not have its cluster's.
   - Organizations: deleting the resource policy names no policy.
   - Security Hub: tags of a hub are not matched.

@@ -192,5 +192,8 @@ What the review changed:
   Fields read from a create's response were often moved to its request, where a name is.
 - **Lists:** every leftover write was sorted by hand. Writes that are permissions and not calls are
   many here: 39 of Glue's 209.
-- **Not expressible yet:** a Glue table's catalog that a call leaves out is the caller's account,
-  and no `Default` can say "the account". Such a call is unnamed, and logged.
+- **New in the rules:** a path can read `account`, the account of the event. A Glue call that leaves
+  out its catalog means the account's, so a table's `catalog_id` is the call's, else the account.
+  No other rule of batch A or B has an argument that AWS documents as defaulting to the account.
+- **Policy:** a call that changes a setting of an object that the provider does not manage
+  (Kinesis's record distribution, CloudTrail's federation) is still matched to the object.

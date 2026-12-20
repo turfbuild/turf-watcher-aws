@@ -360,3 +360,25 @@ func TestRecordedIn(t *testing.T) {
 		t.Errorf("in us-east-1: matched %v", got)
 	}
 }
+
+// A Glue call that leaves out the catalog means the account's, and matches
+// the tables of that catalog alone.
+func TestCatalogOfTheAccount(t *testing.T) {
+	ix := match.NewIndex(service.Default, []match.Item{
+		item(`{"account_id":"111122223333","region":"us-west-2","catalog_id":"111122223333","database_name":"sales","name":"orders"}`, "aws_glue_catalog_table"),
+		item(`{"account_id":"111122223333","region":"us-west-2","catalog_id":"444455556666","database_name":"sales","name":"orders"}`, "aws_glue_catalog_table"),
+	}, match.Scope{})
+	for _, tt := range []struct {
+		call, request string
+		want          []int
+	}{
+		{"DeleteTable", `{"databaseName":"sales","name":"orders"}`, []int{0}},
+		{"DeleteTable", `{"catalogId":"444455556666","databaseName":"sales","name":"orders"}`, []int{1}},
+		{"DeleteDatabase", `{"name":"sales"}`, []int{0}},
+		{"DeleteDatabase", `{"catalogId":"444455556666","name":"sales"}`, []int{1}},
+	} {
+		if got := matches(ix, wrote(t, "glue", tt.call, west, tt.request)); !slices.Equal(got, tt.want) {
+			t.Errorf("%s %s: matched %v, want %v", tt.call, tt.request, got, tt.want)
+		}
+	}
+}

@@ -21,10 +21,15 @@ func TestGlueModel(t *testing.T) {
 		{"BatchDeleteTable", `{"catalogId":"111122223333","databaseName":"sales","tablesToDelete":["orders","returns"]}`, "", lines(
 			table, "glue_catalog_table catalog_id=111122223333 database_name=sales name=returns",
 		)},
-		// A call that leaves the catalog out names the caller's.
-		{"DeleteTable", `{"databaseName":"sales","name":"orders"}`, "", "unnamed"},
-		// Deleting a database deletes its tables.
+		// A call that leaves the catalog out means the account's.
+		{"DeleteTable", `{"databaseName":"sales","name":"orders"}`, "", table},
+		{"CreateTable", `{"databaseName":"sales","tableInput":{"name":"orders"}}`, "", table},
+		{"UpdateTable", `{"catalogId":"444455556666","databaseName":"sales","tableInput":{"name":"orders"}}`, "",
+			"glue_catalog_table catalog_id=444455556666 database_name=sales name=orders"},
+		// Deleting a database deletes its tables, in the catalog that it names
+		// or the account's.
 		{"DeleteDatabase", `{"catalogId":"111122223333","name":"sales"}`, "", "+glue_catalog_table catalog_id=111122223333 database_name=sales"},
+		{"DeleteDatabase", `{"name":"sales"}`, "", "+glue_catalog_table catalog_id=111122223333 database_name=sales"},
 		{"CreateDatabase", `{"catalogId":"111122223333","databaseInput":{"name":"sales"}}`, "", "not_mapped"},
 		{"CreateJob", `{"name":"etl","role":"r","command":{}}`, `{"name":"etl"}`, "glue_job name=etl"},
 		{"UpdateJob", `{"jobName":"etl","jobUpdate":{}}`, "", "glue_job name=etl"},

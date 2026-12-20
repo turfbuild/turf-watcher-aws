@@ -98,7 +98,7 @@ var traps = map[string][]string{
 		"with application-autoscaling in additionalEventData, whatever this model says: merge this draft into that service, and tell " +
 		"the two apart by the fields that they name (serviceNamespace, autoScalingGroupName)."},
 	"glue.amazonaws.com": {"Glue keeps the names of databases and tables in lower case, and a call that leaves out catalogId means " +
-		"the caller's account, which no rule can say."},
+		"the account's catalog: read the account after it."},
 	"monitoring.amazonaws.com": {"the IAM prefix cloudwatch has the calls of CloudWatch's other APIs, which this model does not: " +
 		"list them as not this API's."},
 }
