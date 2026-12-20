@@ -7,7 +7,8 @@ package service
 // call that names a consumer by its stream and its name names no identity.
 // Deleting a stream with its consumers takes them along by nothing that a rule
 // can read. A resource policy's identity is the ARN of its stream or consumer
-// as the configuration gives it.
+// as the configuration gives it, and the policy goes with what it is on: a
+// call that deletes a stream or a consumer by its ARN names its policy too.
 var kinesis = Service{
 	Source: "kinesis.amazonaws.com",
 
@@ -22,6 +23,17 @@ var kinesis = Service{
 			Identity: Fields{"resource_arn": {{"request.resourceARN", ""}}},
 			Calls:    []string{"DeleteResourcePolicy", "PutResourcePolicy"},
 			Seen:     []string{"DeleteResourcePolicy", "PutResourcePolicy"},
+		},
+		{
+			Type:     "aws_kinesis_resource_policy",
+			Identity: Fields{"resource_arn": {{"request.streamARN", KinesisStreamARN}}},
+			Calls:    []string{"DeleteStream"},
+		},
+		{
+			Type:     "aws_kinesis_resource_policy",
+			Identity: Fields{"resource_arn": {{"request.consumerARN", KinesisConsumerARN}}},
+			Calls:    []string{"DeregisterStreamConsumer"},
+			Seen:     []string{"DeregisterStreamConsumer"},
 		},
 		{
 			Type:     "aws_kinesis_stream",

@@ -291,10 +291,11 @@ const (
 	// may have a % of its own. A value that is not encoded reads as it is, and
 	// one that is not a valid encoding as nothing.
 	PathEscaped Format = "PathEscaped"
-	// KinesisStreamOfARN is the name in a Kinesis stream's ARN, stream/name.
-	// KinesisConsumerARN is an ARN, if it is a stream consumer's:
-	// stream/name/consumer/name:time.
+	// KinesisStreamOfARN is the name in a Kinesis stream's ARN, stream/name,
+	// and KinesisStreamARN the ARN, if it is a stream's. KinesisConsumerARN is
+	// an ARN, if it is a stream consumer's: stream/name/consumer/name:time.
 	KinesisStreamOfARN Format = "KinesisStreamOfARN"
+	KinesisStreamARN   Format = "KinesisStreamARN"
 	KinesisConsumerARN Format = "KinesisConsumerARN"
 	// FirehoseStreamOfARN is the name in a Firehose delivery stream's ARN,
 	// deliverystream/name.
@@ -539,6 +540,7 @@ var formats = map[Format]func(string) string{
 		return ""
 	},
 	KinesisStreamOfARN:  func(s string) string { return whole(ofARN(s, "kinesis", "stream/")) },
+	KinesisStreamARN:    func(s string) string { return arnOfParts(s, "kinesis", "stream/", 1, 0, "") },
 	FirehoseStreamOfARN: func(s string) string { return whole(ofARN(s, "firehose", "deliverystream/")) },
 	KinesisConsumerARN:  func(s string) string { return arnOfParts(s, "kinesis", "stream/", 3, 1, "consumer") },
 	ARNRegion: func(s string) string {
