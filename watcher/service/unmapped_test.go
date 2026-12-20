@@ -157,12 +157,7 @@ var unmapped = map[string][]string{
 		"aws_observabilityadmin_telemetry_evaluation_for_organization", "aws_observabilityadmin_telemetry_pipeline",
 		"aws_observabilityadmin_telemetry_rule", "aws_observabilityadmin_telemetry_rule_for_organization",
 	},
-	"odb": {"aws_odb_autonomous_database", "aws_odb_autonomous_database_secrets_manager_integration"},
-	"organizations": {
-		"aws_organizations_account", "aws_organizations_aws_service_access", "aws_organizations_delegated_administrator",
-		"aws_organizations_organization", "aws_organizations_organizational_unit", "aws_organizations_policy",
-		"aws_organizations_policy_attachment", "aws_organizations_resource_policy",
-	},
+	"odb":                 {"aws_odb_autonomous_database", "aws_odb_autonomous_database_secrets_manager_integration"},
 	"osis":                {"aws_osis_pipeline", "aws_osis_pipeline_endpoint", "aws_osis_resource_policy"},
 	"outposts":            {"aws_outposts_capacity_task"},
 	"paymentcryptography": {"aws_paymentcryptography_key"},
@@ -285,6 +280,7 @@ var packages = map[string]string{
 	"kafka":                "kafka.amazonaws.com",
 	"globalaccelerator":    "globalaccelerator.amazonaws.com",
 	"opensearchserverless": "aoss.amazonaws.com",
+	"organizations":        "organizations.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -352,7 +348,6 @@ var unmappedSources = map[string]string{
 	"networksecuritymanager":  "network-security-manager.amazonaws.com",
 	"observabilityadmin":      "observabilityadmin.amazonaws.com", // signing name
 	"odb":                     "odb.amazonaws.com",                // signing name
-	"organizations":           "organizations.amazonaws.com",
 	"osis":                    "osis.amazonaws.com",
 	"outposts":                "outposts.amazonaws.com",
 	"paymentcryptography":     "payment-cryptography.amazonaws.com", // signing name

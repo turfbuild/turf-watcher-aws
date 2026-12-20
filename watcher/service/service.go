@@ -265,6 +265,7 @@ func All() []Service {
 		kafka,
 		globalaccelerator,
 		aoss,
+		organizations,
 	}
 }
 

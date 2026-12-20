@@ -385,14 +385,30 @@ const (
 	AOSSCollectionGroupOfARN Format = "AOSSCollectionGroupOfARN"
 	AOSSSecurityConfigType   Format = "AOSSSecurityConfigType"
 	AOSSSecurityConfigName   Format = "AOSSSecurityConfigName"
+	// OrganizationsAccount, OrganizationsUnit, OrganizationsPolicy and
+	// OrganizationsResourcePolicy are an ID, if it is one of that kind in
+	// Organizations: an account's twelve digits, ou-…, p-… and rp-….
+	OrganizationsAccount        Format = "OrganizationsAccount"
+	OrganizationsUnit           Format = "OrganizationsUnit"
+	OrganizationsPolicy         Format = "OrganizationsPolicy"
+	OrganizationsResourcePolicy Format = "OrganizationsResourcePolicy"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
-	AOSSCollectionOfARN:      func(s string) string { return whole(ofARN(s, "aoss", "collection/")) },
-	AOSSCollectionGroupOfARN: func(s string) string { return whole(ofARN(s, "aoss", "collection-group/")) },
+	OrganizationsAccount: func(s string) string {
+		if len(s) == 12 && digits(s) {
+			return s
+		}
+		return ""
+	},
+	OrganizationsUnit:           func(s string) string { return prefixed(s, "ou-") },
+	OrganizationsPolicy:         func(s string) string { return prefixed(s, "p-") },
+	OrganizationsResourcePolicy: func(s string) string { return prefixed(s, "rp-") },
+	AOSSCollectionOfARN:         func(s string) string { return whole(ofARN(s, "aoss", "collection/")) },
+	AOSSCollectionGroupOfARN:    func(s string) string { return whole(ofARN(s, "aoss", "collection-group/")) },
 	AOSSSecurityConfigType: func(s string) string {
 		if p := strings.Split(s, "/"); len(p) == 3 && !slices.Contains(p, "") {
 			return p[0]
