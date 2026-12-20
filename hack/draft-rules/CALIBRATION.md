@@ -195,5 +195,10 @@ What the review changed:
 - **New in the rules:** a path can read `account`, the account of the event. A Glue call that leaves
   out its catalog means the account's, so a table's `catalog_id` is the call's, else the account.
   No other rule of batch A or B has an argument that AWS documents as defaulting to the account.
+- **A second review** found what the first had missed: Organizations, Route 53 and CloudFront are
+  recorded in cn-northwest-1 in the China partition (`RecordedIn` now comes before `Global`), EFS
+  calls take ARNs where they take IDs, Organizations' resource policy is deleted by a call that names
+  nothing, a replication changes its destination's protection, and some tagged kinds had no
+  `Unnamed` form; a `Form` can now be an ID's prefix.
 - **Policy:** a call that changes a setting of an object that the provider does not manage
   (Kinesis's record distribution, CloudTrail's federation) is still matched to the object.

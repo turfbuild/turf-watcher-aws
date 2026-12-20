@@ -63,8 +63,8 @@ cluster; its kubeconfig is `.e2e/kubeconfig`.
    attributes have several spellings, or are not what calls name (a secret's ARN with its suffix, a
    queue's URL), is read through `Service.Identities` with the same formats as the rules.
    A call that in one of its forms names nothing a rule can read (an ARN of a kind that no rule
-   reads, say) goes into `Unnamed` as a `Form`: the place in the event, the kind of ARN or the value
-   that it has there, and the reason. The log asks nobody to report an event of that form, and still
+   reads, say) goes into `Unnamed` as a `Form`: the place in the event, the kind of ARN, the value or
+   the prefix of an ID (r- of an Organizations root) that it has there, and the reason. The log asks nobody to report an event of that form, and still
    asks for any other form of the call. If a covered type is missed that way, the README's list of
    changes through something else says so.
 4. A new service also goes into `All`, gets its copy of AWS's list of calls with
