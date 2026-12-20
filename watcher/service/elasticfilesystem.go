@@ -4,8 +4,8 @@ package service
 // fs-, fsap- and fsmt-. A file system's policy, its backup policy and its
 // replication configuration are named by the file system's ID too, and go
 // when it does: a file system that has mount targets or a replication
-// configuration cannot be deleted. The tag calls take a file system or an
-// access point, by its ID or its ARN.
+// configuration cannot be deleted. A call takes a file system or an access
+// point by its ID or its ARN.
 var elasticfilesystem = Service{
 	Source: "elasticfilesystem.amazonaws.com",
 
@@ -17,7 +17,7 @@ var elasticfilesystem = Service{
 		},
 		{
 			Type:     "aws_efs_access_point",
-			Identity: Fields{"id": {{"request.accessPointId", ""}}},
+			Identity: Fields{"id": {{"request.accessPointId", EFSAccessPoint}}},
 			Calls:    []string{"DeleteAccessPoint"},
 		},
 		{
@@ -27,7 +27,7 @@ var elasticfilesystem = Service{
 		},
 		{
 			Type:     "aws_efs_backup_policy",
-			Identity: Fields{"id": {{"request.fileSystemId", ""}}},
+			Identity: Fields{"id": {{"request.fileSystemId", EFSFileSystem}}},
 			Calls:    []string{"DeleteFileSystem", "PutBackupPolicy"},
 		},
 		{
@@ -37,7 +37,7 @@ var elasticfilesystem = Service{
 		},
 		{
 			Type:     "aws_efs_file_system",
-			Identity: Fields{"id": {{"request.fileSystemId", ""}}},
+			Identity: Fields{"id": {{"request.fileSystemId", EFSFileSystem}}},
 			Calls: []string{
 				"CreateTags", "DeleteFileSystem", "DeleteTags", "PutLifecycleConfiguration", "UpdateFileSystem",
 				"UpdateFileSystemProtection",
@@ -50,7 +50,7 @@ var elasticfilesystem = Service{
 		},
 		{
 			Type:     "aws_efs_file_system_policy",
-			Identity: Fields{"id": {{"request.fileSystemId", ""}}},
+			Identity: Fields{"id": {{"request.fileSystemId", EFSFileSystem}}},
 			Calls:    []string{"DeleteFileSystem", "DeleteFileSystemPolicy", "PutFileSystemPolicy"},
 		},
 		{
@@ -65,7 +65,7 @@ var elasticfilesystem = Service{
 		},
 		{
 			Type:     "aws_efs_replication_configuration",
-			Identity: Fields{"id": {{"request.sourceFileSystemId", ""}}},
+			Identity: Fields{"id": {{"request.sourceFileSystemId", EFSFileSystem}}},
 			Calls:    []string{"CreateReplicationConfiguration", "DeleteReplicationConfiguration"},
 		},
 	},

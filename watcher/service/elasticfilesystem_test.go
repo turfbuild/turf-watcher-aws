@@ -14,7 +14,14 @@ func TestEFSModel(t *testing.T) {
 		{"DeleteFileSystem", `{"fileSystemId":"fs-0123"}`, "", lines(
 			"efs_backup_policy id=fs-0123", "efs_file_system id=fs-0123", "efs_file_system_policy id=fs-0123",
 		)},
-		// The tag calls take a file system or an access point, by its ID or ARN.
+		// A call takes a file system or an access point by its ID or its ARN.
+		{"DeleteFileSystem", `{"fileSystemId":"` + arn + `file-system/fs-0123"}`, "", lines(
+			"efs_backup_policy id=fs-0123", "efs_file_system id=fs-0123", "efs_file_system_policy id=fs-0123",
+		)},
+		{"PutFileSystemPolicy", `{"fileSystemId":"` + arn + `file-system/fs-0123","policy":"{}"}`, "", "efs_file_system_policy id=fs-0123"},
+		{"DeleteAccessPoint", `{"accessPointId":"` + arn + `access-point/fsap-0456"}`, "", "efs_access_point id=fsap-0456"},
+		{"DeleteReplicationConfiguration", `{"sourceFileSystemId":"` + arn + `file-system/fs-0123"}`, "", "efs_replication_configuration id=fs-0123"},
+		{"UpdateFileSystem", `{"fileSystemId":"` + arn + `access-point/fsap-0456"}`, "", "unnamed"},
 		{"TagResource", `{"resourceId":"fs-0123","tags":[]}`, "", "efs_file_system id=fs-0123"},
 		{"TagResource", `{"resourceId":"` + arn + `file-system/fs-0123","tags":[]}`, "", "efs_file_system id=fs-0123"},
 		{"UntagResource", `{"resourceId":"fsap-0456","tagKeys":["a"]}`, "", "efs_access_point id=fsap-0456"},
