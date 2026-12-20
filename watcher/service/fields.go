@@ -299,12 +299,38 @@ const (
 	// FirehoseStreamOfARN is the name in a Firehose delivery stream's ARN,
 	// deliverystream/name.
 	FirehoseStreamOfARN Format = "FirehoseStreamOfARN"
+	// SFNStateMachineARN and SFNActivityARN are an ARN, if it is a Step
+	// Functions state machine's, stateMachine:name, or an activity's,
+	// activity:name. SFNStateMachineOfVersionARN is the state machine's ARN in
+	// a version's, stateMachine:name:number.
+	SFNStateMachineARN          Format = "SFNStateMachineARN"
+	SFNActivityARN              Format = "SFNActivityARN"
+	SFNStateMachineOfVersionARN Format = "SFNStateMachineOfVersionARN"
+
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	SFNStateMachineARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "states", "stateMachine:"), ":"); len(p) == 1 && p[0] != "" {
+			return s
+		}
+		return ""
+	},
+	SFNActivityARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "states", "activity:"), ":"); len(p) == 1 && p[0] != "" {
+			return s
+		}
+		return ""
+	},
+	SFNStateMachineOfVersionARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "states", "stateMachine:"), ":"); len(p) == 2 && p[0] != "" && digits(p[1]) {
+			return s[:strings.LastIndexByte(s, ':')]
+		}
+		return ""
+	},
 	KinesisStreamOfARN:  func(s string) string { return whole(ofARN(s, "kinesis", "stream/")) },
 	FirehoseStreamOfARN: func(s string) string { return whole(ofARN(s, "firehose", "deliverystream/")) },
 	KinesisConsumerARN:  func(s string) string { return arnOfParts(s, "kinesis", "stream/", 3, 1, "consumer") },

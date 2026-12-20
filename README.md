@@ -150,6 +150,7 @@ the engine's sweep keeps reading it.
 | API Gateway | `aws_api_gateway_deployment`, `aws_api_gateway_domain_name_access_association`, `aws_api_gateway_integration`, `aws_api_gateway_integration_response`, `aws_api_gateway_method`, `aws_api_gateway_method_response`, `aws_api_gateway_resource`, `aws_api_gateway_rest_api`, `aws_apigatewayv2_api`, `aws_apigatewayv2_integration`, `aws_apigatewayv2_route` |
 | Kinesis Data Streams | `aws_kinesis_account_settings`, `aws_kinesis_resource_policy`, `aws_kinesis_stream`, `aws_kinesis_stream_consumer` |
 | Data Firehose | `aws_kinesis_firehose_delivery_stream` |
+| Step Functions | `aws_sfn_activity`, `aws_sfn_alias`, `aws_sfn_state_machine` |
 
 Not covered:
 

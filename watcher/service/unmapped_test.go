@@ -250,7 +250,6 @@ var unmapped = map[string][]string{
 	},
 	"securitylake":  {"aws_securitylake_data_lake"},
 	"servicequotas": {"aws_servicequotas_auto_management"},
-	"sfn":           {"aws_sfn_activity", "aws_sfn_alias", "aws_sfn_state_machine"},
 	"shield":        {"aws_shield_application_layer_automatic_response"},
 	"ssmcontacts":   {"aws_ssmcontacts_contact", "aws_ssmcontacts_contact_channel", "aws_ssmcontacts_rotation"},
 	"ssoadmin": {
@@ -311,6 +310,7 @@ var packages = map[string]string{
 	"ssm":            "ssm.amazonaws.com",
 	"kinesis":        "kinesis.amazonaws.com",
 	"firehose":       "firehose.amazonaws.com",
+	"sfn":            "states.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -409,7 +409,6 @@ var unmappedSources = map[string]string{
 	"securityhub":             "securityhub.amazonaws.com",
 	"securitylake":            "securitylake.amazonaws.com",
 	"servicequotas":           "servicequotas.amazonaws.com",
-	"sfn":                     "states.amazonaws.com",
 	"shield":                  "shield.amazonaws.com",
 	"ssmcontacts":             "ssmcontacts.amazonaws.com",
 	"ssoadmin":                "sso.amazonaws.com",
