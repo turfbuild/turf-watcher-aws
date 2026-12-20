@@ -7,6 +7,9 @@ package service
 // identity, and neither does the acceptance of an invitation to one.
 var ram = Service{
 	Source: "ram.amazonaws.com",
+	// RAM makes a share of its own for a resource policy that another service
+	// sets, such as CodeBuild's PutResourcePolicy.
+	Internal: []string{"CreateResourceShareFromPolicy"},
 
 	Rules: []Rule{
 		{
@@ -68,7 +71,8 @@ var ram = Service{
 	NotMapped: map[string][]string{
 		"aws_ram_resource_share has no identity": {
 			"AssociateResourceSharePermission", "CreateResourceShare", "DisassociateResourceSharePermission",
-			"PromoteResourceShareCreatedFromPolicy", "ReplacePermissionAssociations", "UpdateResourceShare",
+			"CreateResourceShareFromPolicy", "PromoteResourceShareCreatedFromPolicy", "ReplacePermissionAssociations",
+			"UpdateResourceShare",
 		},
 		"aws_ram_resource_share_accepter has no identity":   {"AcceptResourceShareInvitation", "RejectResourceShareInvitation"},
 		"aws_ram_sharing_with_organization has no identity": {"EnableSharingWithAwsOrganization"},

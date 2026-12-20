@@ -11,6 +11,9 @@ package service
 // ARN sets.
 var glue = Service{
 	Source: "glue.amazonaws.com",
+	// Glue records the lineage of the tables and jobs that calls write by
+	// events of its own, CreateLineageNode and UpdateLineageNode.
+	Internal: []string{"CreateLineageNode", "UpdateLineageNode"},
 
 	Rules: []Rule{
 		{
@@ -187,6 +190,7 @@ var glue = Service{
 			"UpdateAsset", "UpdateGlossary", "UpdateGlossaryTerm",
 		},
 		"it imports Athena's catalog, and names none of the tables that it writes": {"ImportCatalogToGlue"},
+		"no resource type manages a lineage node":                                  {"CreateLineageNode", "UpdateLineageNode"},
 	},
 	Ignored: map[string][]string{
 		"it runs, stops or tests jobs, crawlers, workflows, blueprints, tasks or sessions, and configures nothing": {

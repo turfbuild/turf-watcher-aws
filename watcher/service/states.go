@@ -46,9 +46,14 @@ var states = Service{
 			Calls:    []string{"DeleteStateMachine", "PublishStateMachineVersion", "UpdateStateMachine"},
 		},
 		{
-			Type:     "aws_sfn_state_machine",
-			Identity: Fields{"arn": {{"request.stateMachineVersionArn", SFNStateMachineOfVersionARN}}},
-			Calls:    []string{"DeleteStateMachineVersion"},
+			// Step Functions deletes the versions of a state machine that is
+			// deleted by events of this name, which have the version only in
+			// their resources.
+			Type: "aws_sfn_state_machine",
+			Identity: Fields{"arn": {
+				{"request.stateMachineVersionArn", SFNStateMachineOfVersionARN}, {"resources[].ARN", SFNStateMachineOfVersionARN},
+			}},
+			Calls: []string{"DeleteStateMachineVersion"},
 		},
 		{
 			Type:     "aws_sfn_state_machine",
