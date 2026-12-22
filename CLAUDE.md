@@ -88,7 +88,8 @@ So coverage grows in two ways: map an unmapped service, or verify an unseen one 
 
 ## Verifying a service with real events
 
-A rule is verified once a real event builds its object. To get real events:
+A rule is verified once a real event builds its object. `hack/capture/` holds the scripts and configs
+for these steps, and its README shows how to run them. To get real events:
 
 1. **Make them in a test account**, never one that holds anything else.
    - Write one small Terraform config for each service, and tag every resource with one common tag.

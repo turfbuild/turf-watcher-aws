@@ -9,3 +9,7 @@
 .terraform.lock.hcl
 # The drafter built with go build in hack/draft-rules.
 /hack/draft-rules/draft-rules
+# A capture's work directory: raw events, states and logs of a real account (hack/capture/README.md).
+/hack/capture/run/
+# Python bytecode of the capture scripts; it carries the local path.
+/hack/capture/__pycache__/
