@@ -87,6 +87,15 @@ func NewIndex(rules *service.Registry, items []Item, scope Scope) *Index {
 		}
 		x.account = id.account
 		region := id.region
+		// A region where the service records its calls in this partition
+		// comes before the partition's global one.
+		if region == "" {
+			p := partition
+			if p == "" {
+				p = "aws"
+			}
+			region = rules.RecordedIn(it.Type, p)
+		}
 		if region == "" && rules.Global(it.Type) {
 			region = globalRegion(partition)
 		}

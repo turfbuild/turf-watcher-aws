@@ -28,6 +28,14 @@ type Service struct {
 	// Global: the service's calls are recorded in the partition's global
 	// region, and its identities name no region.
 	Global bool
+	// RecordedIn is where each partition records the service's calls, by
+	// partition, for a service whose identities name no region and whose
+	// calls are not recorded in the partition's global region: Global
+	// Accelerator's are in us-west-2, and Organizations' in aws-cn are in
+	// cn-northwest-1, where IAM's are in cn-north-1. In a partition that is
+	// not here, a global service's objects are in the global region, and any
+	// other's have no region.
+	RecordedIn map[string]string
 	// DatedNames: the service adds a date to the names of its events, as in
 	// UpdateFunctionCode20150331v2. The date is dropped.
 	DatedNames bool
@@ -54,9 +62,9 @@ type Service struct {
 
 	// Unnamed are the forms of a rule's calls in which nothing names the
 	// object as a rule can read it, such as the ARN of a kind that no rule
-	// reads, by call. Resolve answers Unnamed for such a call, and Known gives
-	// the reason only if the event has one of these forms: any other is a miss
-	// of the rules.
+	// reads or an ID of a kind that none does, by call. Resolve answers
+	// Unnamed for such a call, and Known gives the reason only if the event
+	// has one of these forms: any other is a miss of the rules.
 	Unnamed map[string][]Form
 
 	// Without are the types that have an identity and no rule, with the
@@ -77,8 +85,10 @@ type Form struct {
 	// resource, what follows its account, as path.Match takes it. A pattern
 	// that ends in / matches the start of the resource, so that capability/
 	// is every ARN of a capability and what it has. Value is instead the
-	// value that the place has. Without either, any value there will do.
-	Resource, Value string
+	// value that the place has, and Prefix the start of one that has more
+	// after it: an ID of a kind, as r- of an Organizations root. Without any
+	// of them, any value there will do.
+	Resource, Value, Prefix string
 	// Why is the reason.
 	Why string
 }
@@ -98,6 +108,8 @@ func (f Form) has(v string) bool {
 	switch {
 	case f.Value != "":
 		return v == f.Value
+	case f.Prefix != "":
+		return len(v) > len(f.Prefix) && strings.HasPrefix(v, f.Prefix)
 	case f.Resource == "":
 		return true
 	}
@@ -120,7 +132,7 @@ func (f Form) has(v string) bool {
 
 // String spells a form for the log and to tell it from the others.
 func (f Form) String() string {
-	return strings.TrimSpace(f.At + " " + f.Resource + f.Value)
+	return strings.TrimSpace(f.At + " " + f.Resource + f.Value + f.Prefix)
 }
 
 // Rule says which calls write an object of one type, and how they name it. A
@@ -171,8 +183,11 @@ type Fields map[string][]From
 // From is one place to find an attribute. Of several, the first that has it
 // counts.
 type From struct {
-	// Path starts with request, response or resources[], or in Service.Identities with the
-	// name of an attribute. Its steps are separated by dots, and [] takes each
+	// Path starts with request, response, resources[] or additional, the
+	// event's additionalEventData, or is account: the account that the call
+	// was recorded in, which some APIs take when an argument is left out, as
+	// Glue does a catalog. In Service.Identities it
+	// starts with the name of an attribute. Its steps are separated by dots, and [] takes each
 	// element of a list: request.names[]. Letter case does not matter, since
 	// CloudTrail's is not always the API's.
 	Path string
@@ -249,6 +264,25 @@ func All() []Service {
 		route53,
 		acm,
 		events,
+		kinesis,
+		firehose,
+		states,
+		scheduler,
+		cloudtrail,
+		batch,
+		codepipeline,
+		codebuild,
+		elasticfilesystem,
+		backup,
+		ram,
+		glue,
+		wafv2,
+		kafka,
+		globalaccelerator,
+		aoss,
+		organizations,
+		sso,
+		securityhub,
 	}
 }
 
@@ -326,7 +360,9 @@ func (r *Registry) Resolve(e trail.Event) ([]Object, Outcome) {
 	// A call whose rules found their places and built nothing from them has a
 	// value of another kind there, such as the ARN of an object that no rule
 	// covers: it is unnamed too, so that it is logged and Known can say why.
-	if len(out) == 0 && (found || !other) {
+	// So is a call that built nothing and has one of its Unnamed forms, though
+	// a rule did not apply to it.
+	if len(out) == 0 && (found || !other || s.unnamedForm(name, root) != nil) {
 		return nil, Unnamed
 	}
 	for i := range out {
@@ -348,24 +384,31 @@ func (r *Registry) Known(e trail.Event) (why, form string) {
 		return "", ""
 	}
 	name := s.call(e.Name)
-	if forms := s.Unnamed[name]; len(forms) > 0 {
-		root := s.root(e)
-		for _, f := range forms {
-			found, _ := at(root, f.At)
-			if slices.ContainsFunc(found, f.has) {
-				return f.Why, f.String()
-			}
-		}
+	if f := s.unnamedForm(name, s.root(e)); f != nil {
+		return f.Why, f.String()
 	}
 	return s.notMapped[name], ""
+}
+
+// unnamedForm is the form of the call's Unnamed that the event has, or nil.
+func (s *Service) unnamedForm(name string, root map[string]any) *Form {
+	for i, f := range s.Unnamed[name] {
+		found, _ := at(root, f.At)
+		if slices.ContainsFunc(found, f.has) {
+			return &s.Unnamed[name][i]
+		}
+	}
+	return nil
 }
 
 // root is what the paths of a call's rules start in.
 func (s *Service) root(e trail.Event) map[string]any {
 	return map[string]any{
-		"request":   s.body(e, e.Request, "Request"),
-		"response":  s.body(e, e.Response, "Response"),
-		"resources": e.Resources.Value(),
+		"request":    s.body(e, e.Request, "Request"),
+		"response":   s.body(e, e.Response, "Response"),
+		"resources":  e.Resources.Value(),
+		"additional": e.Additional.Value(),
+		"account":    e.Account,
 	}
 }
 
@@ -587,6 +630,15 @@ func (r *Registry) Partial(typ string) bool { return r.takenBy[typ] }
 // Global reports whether a type's calls are recorded in the partition's global
 // region.
 func (r *Registry) Global(typ string) bool { return r.types[typ] != nil && r.types[typ].Global }
+
+// RecordedIn answers the region where a partition records the calls that
+// write a type, if its service says, and "" otherwise.
+func (r *Registry) RecordedIn(typ, partition string) string {
+	if s := r.types[typ]; s != nil {
+		return s.RecordedIn[partition]
+	}
+	return ""
+}
 
 // Identity reads the attributes of an identity in the form in which Resolve
 // answers them. Attributes that are null or empty are left out.

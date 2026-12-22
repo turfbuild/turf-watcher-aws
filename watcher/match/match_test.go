@@ -336,3 +336,67 @@ func TestQueueURLSpellings(t *testing.T) {
 		}
 	}
 }
+
+// Global Accelerator's calls are recorded in us-west-2, and its ARNs name no
+// region: its objects are matched there, and not in the global region. In a
+// partition without it they have no region.
+func TestRecordedIn(t *testing.T) {
+	const accelerator = "arn:aws:globalaccelerator::111122223333:accelerator/0b1c2d3e"
+	ix := match.NewIndex(service.Default, []match.Item{item(`{"arn":"`+accelerator+`"}`, "aws_globalaccelerator_accelerator")}, match.Scope{})
+	if got := ix.Regions(); !slices.Equal(got, []string{west}) {
+		t.Errorf("regions %v", got)
+	}
+	gov := match.NewIndex(service.Default, []match.Item{
+		item(`{"arn":"arn:aws-us-gov:globalaccelerator::111122223333:accelerator/0b1c2d3e"}`, "aws_globalaccelerator_accelerator"),
+	}, match.Scope{})
+	if got := gov.Uncovered(0); got != match.ReasonNoRegion {
+		t.Errorf("another partition: %q", got)
+	}
+	call := `{"acceleratorArn":"` + accelerator + `","enabled":false}`
+	if got := matches(ix, wrote(t, "globalaccelerator", "UpdateAccelerator", west, call)); !slices.Equal(got, []int{0}) {
+		t.Errorf("in us-west-2: matched %v", got)
+	}
+	if got := matches(ix, wrote(t, "globalaccelerator", "UpdateAccelerator", east, call)); got != nil {
+		t.Errorf("in us-east-1: matched %v", got)
+	}
+}
+
+// A Glue call that leaves out the catalog means the account's, and matches
+// the tables of that catalog alone.
+func TestCatalogOfTheAccount(t *testing.T) {
+	ix := match.NewIndex(service.Default, []match.Item{
+		item(`{"account_id":"111122223333","region":"us-west-2","catalog_id":"111122223333","database_name":"sales","name":"orders"}`, "aws_glue_catalog_table"),
+		item(`{"account_id":"111122223333","region":"us-west-2","catalog_id":"444455556666","database_name":"sales","name":"orders"}`, "aws_glue_catalog_table"),
+	}, match.Scope{})
+	for _, tt := range []struct {
+		call, request string
+		want          []int
+	}{
+		{"DeleteTable", `{"databaseName":"sales","name":"orders"}`, []int{0}},
+		{"DeleteTable", `{"catalogId":"444455556666","databaseName":"sales","name":"orders"}`, []int{1}},
+		{"DeleteDatabase", `{"name":"sales"}`, []int{0}},
+		{"DeleteDatabase", `{"catalogId":"444455556666","name":"sales"}`, []int{1}},
+	} {
+		if got := matches(ix, wrote(t, "glue", tt.call, west, tt.request)); !slices.Equal(got, tt.want) {
+			t.Errorf("%s %s: matched %v, want %v", tt.call, tt.request, got, tt.want)
+		}
+	}
+}
+
+// In the China partition the calls of Organizations, Route 53 and CloudFront
+// are recorded in cn-northwest-1, and IAM's in its global region,
+// cn-north-1. Elsewhere they are all in the global region.
+func TestRecordedInBeforeGlobal(t *testing.T) {
+	for _, tt := range []struct{ partition, typ, identity, want string }{
+		{"aws-cn", "aws_organizations_organizational_unit", `{"account_id":"111122223333","id":"ou-ab12-cd34"}`, "cn-northwest-1"},
+		{"aws-cn", "aws_route53_zone", `{"account_id":"111122223333","zone_id":"Z1"}`, "cn-northwest-1"},
+		{"aws-cn", "aws_iam_role", `{"account_id":"111122223333","name":"deployer"}`, "cn-north-1"},
+		{"aws", "aws_organizations_organizational_unit", `{"account_id":"111122223333","id":"ou-ab12-cd34"}`, east},
+		{"aws-us-gov", "aws_route53_zone", `{"account_id":"111122223333","zone_id":"Z1"}`, "us-gov-west-1"},
+	} {
+		ix := match.NewIndex(service.Default, []match.Item{item(tt.identity, tt.typ)}, match.Scope{Partition: tt.partition})
+		if got := ix.Region(0); got != tt.want {
+			t.Errorf("%s in %s: %q, want %q", tt.typ, tt.partition, got, tt.want)
+		}
+	}
+}

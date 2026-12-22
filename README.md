@@ -144,10 +144,29 @@ the engine's sweep keeps reading it.
 | ACM | `aws_acm_certificate`, `aws_acm_certificate_validation` |
 | Route 53 | `aws_route53_record`, `aws_route53_vpc_association_authorization`, `aws_route53_zone`, `aws_route53_zone_association` |
 | CloudFront | `aws_cloudfront_distribution`, `aws_cloudfront_key_value_store`, `aws_cloudfront_realtime_log_config` |
-| Auto Scaling | `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
+| Auto Scaling and Application Auto Scaling | `aws_appautoscaling_policy`, `aws_appautoscaling_target`, `aws_autoscaling_group`, `aws_autoscaling_lifecycle_hook`, `aws_autoscaling_policy`, `aws_autoscaling_schedule`, `aws_launch_configuration` |
 | RDS | `aws_db_instance`, `aws_db_parameter_group`, `aws_db_subnet_group`, `aws_rds_certificate`, `aws_rds_cluster`, `aws_rds_cluster_instance`, `aws_rds_integration`, `aws_rds_tenant_database` |
 | Elastic Load Balancing | `aws_alb`, `aws_alb_listener`, `aws_alb_listener_rule`, `aws_alb_target_group`, `aws_alb_target_group_attachment`, `aws_elb`, `aws_lb`, `aws_lb_listener`, `aws_lb_listener_rule`, `aws_lb_target_group`, `aws_lb_target_group_attachment`, `aws_lb_trust_store` |
 | API Gateway | `aws_api_gateway_deployment`, `aws_api_gateway_domain_name_access_association`, `aws_api_gateway_integration`, `aws_api_gateway_integration_response`, `aws_api_gateway_method`, `aws_api_gateway_method_response`, `aws_api_gateway_resource`, `aws_api_gateway_rest_api`, `aws_apigatewayv2_api`, `aws_apigatewayv2_integration`, `aws_apigatewayv2_route` |
+| Kinesis Data Streams | `aws_kinesis_account_settings`, `aws_kinesis_resource_policy`, `aws_kinesis_stream`, `aws_kinesis_stream_consumer` |
+| Data Firehose | `aws_kinesis_firehose_delivery_stream` |
+| Step Functions | `aws_sfn_activity`, `aws_sfn_alias`, `aws_sfn_state_machine` |
+| EventBridge Scheduler | `aws_scheduler_schedule` |
+| CloudTrail | `aws_cloudtrail`, `aws_cloudtrail_event_data_store` |
+| Batch | `aws_batch_job_definition`, `aws_batch_job_queue` |
+| CodePipeline | `aws_codepipeline`, `aws_codepipeline_webhook` |
+| CodeBuild | `aws_codebuild_fleet`, `aws_codebuild_project`, `aws_codebuild_report_group`, `aws_codebuild_resource_policy`, `aws_codebuild_source_credential` |
+| EFS | `aws_efs_access_point`, `aws_efs_backup_policy`, `aws_efs_file_system`, `aws_efs_file_system_policy`, `aws_efs_mount_target`, `aws_efs_replication_configuration` |
+| Backup | `aws_backup_plan`, `aws_backup_region_settings`, `aws_backup_selection`, `aws_backup_vault` |
+| RAM | `aws_ram_permission`, `aws_ram_principal_association`, `aws_ram_resource_association`, `aws_ram_resource_share_associations_exclusive` |
+| Glue | `aws_glue_catalog`, `aws_glue_catalog_table`, `aws_glue_job`, `aws_glue_registry`, `aws_glue_resource_policy`, `aws_glue_schema` |
+| WAF | `aws_wafv2_ip_set`, `aws_wafv2_web_acl_rule` |
+| MSK | `aws_msk_channel`, `aws_msk_cluster`, `aws_msk_replicator`, `aws_msk_serverless_cluster`, `aws_msk_topic` |
+| Global Accelerator | `aws_globalaccelerator_accelerator`, `aws_globalaccelerator_cross_account_attachment`, `aws_globalaccelerator_custom_routing_accelerator`, `aws_globalaccelerator_custom_routing_endpoint_group`, `aws_globalaccelerator_custom_routing_listener`, `aws_globalaccelerator_endpoint_group`, `aws_globalaccelerator_listener` |
+| OpenSearch Serverless | `aws_opensearchserverless_access_policy`, `aws_opensearchserverless_collection`, `aws_opensearchserverless_collection_group`, `aws_opensearchserverless_lifecycle_policy`, `aws_opensearchserverless_security_config`, `aws_opensearchserverless_security_policy`, `aws_opensearchserverless_vpc_endpoint` |
+| Organizations | `aws_organizations_account`, `aws_organizations_aws_service_access`, `aws_organizations_delegated_administrator`, `aws_organizations_organization`, `aws_organizations_organizational_unit`, `aws_organizations_policy`, `aws_organizations_policy_attachment`, `aws_organizations_resource_policy` |
+| IAM Identity Center | `aws_ssoadmin_account_assignment`, `aws_ssoadmin_application`, `aws_ssoadmin_application_assignment_configuration`, `aws_ssoadmin_customer_managed_policy_attachments_exclusive`, `aws_ssoadmin_managed_policy_attachment`, `aws_ssoadmin_managed_policy_attachments_exclusive`, `aws_ssoadmin_region`, `aws_ssoadmin_trusted_token_issuer` |
+| Security Hub | `aws_securityhub_account_v2`, `aws_securityhub_action_target`, `aws_securityhub_aggregator_v2`, `aws_securityhub_automation_rule`, `aws_securityhub_automation_rule_v2`, `aws_securityhub_configuration_policy`, `aws_securityhub_configuration_policy_association`, `aws_securityhub_connector_v2`, `aws_securityhub_feature_v2`, `aws_securityhub_finding_aggregator`, `aws_securityhub_insight`, `aws_securityhub_member`, `aws_securityhub_organization_admin_account`, `aws_securityhub_product_subscription`, `aws_securityhub_standards_control`, `aws_securityhub_standards_control_association`, `aws_securityhub_standards_subscription` |
 
 Not covered:
 
@@ -177,9 +196,24 @@ Not covered:
   - API Gateway: deleting a resource deletes the resources under it, which it does not name.
   - Secrets Manager: a version that the service deletes once no staging label is on it is not
     named.
+  - Application Auto Scaling: tags of a scalable target go by an ID that its identity does not have,
+    and CloudTrail records them as reads.
+  - EFS: deleting a replication names only its source, and not the destination whose protection it
+    changes.
+  - Kinesis Data Streams: deleting a stream with its consumers does not name them, and a consumer
+    that is deregistered by its stream and its name is not named.
+  - Step Functions: deleting a state machine deletes its aliases, which it does not name.
+  - MSK: tags of a channel are not matched, since its ARN does not have its cluster's.
+  - RAM: of the associations that RAM records by events of its own, as when the shared resource is
+    deleted, one that adds a principal is matched only as one of the share's associations.
+  - Organizations: tags of the resource policy are not matched.
+  - Security Hub: tags of a hub are not matched.
 - **Data events.** Event history has management events only. Writes to S3 objects
   (`aws_s3_object`) and DynamoDB items are not in it.
-- **Other services**, which have no rules yet. Of the 594 types with an identity, 204 have rules
+- **Global Accelerator outside the aws partition.** Its calls are recorded in us-west-2, which the
+  watcher reads for its objects, and it has no API in the other partitions: there its objects are
+  uncovered.
+- **Other services**, which have no rules yet. Of the 594 types with an identity, 300 have rules
   and 16 more a stated reason for having none; the others are listed by service in
   [`unmapped_test.go`](watcher/service/unmapped_test.go).
 - **Changes that AWS makes without a call**, such as an automatic version upgrade, unless

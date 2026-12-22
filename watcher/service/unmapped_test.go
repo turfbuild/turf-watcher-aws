@@ -22,9 +22,8 @@ var unmapped = map[string][]string{
 		"aws_prometheus_anomaly_detector", "aws_prometheus_rule_group_namespace", "aws_prometheus_scraper",
 		"aws_prometheus_scraper_logging_configuration",
 	},
-	"appautoscaling": {"aws_appautoscaling_policy", "aws_appautoscaling_target"},
-	"appfabric":      {"aws_appfabric_app_bundle"},
-	"appflow":        {"aws_appflow_connector_profile", "aws_appflow_flow"},
+	"appfabric": {"aws_appfabric_app_bundle"},
+	"appflow":   {"aws_appflow_connector_profile", "aws_appflow_flow"},
 	"apprunner": {
 		"aws_apprunner_auto_scaling_configuration_version", "aws_apprunner_observability_configuration",
 		"aws_apprunner_service", "aws_apprunner_vpc_connector", "aws_apprunner_vpc_ingress_connection",
@@ -37,10 +36,6 @@ var unmapped = map[string][]string{
 		"aws_auditmanager_account_registration", "aws_auditmanager_assessment", "aws_auditmanager_control",
 		"aws_auditmanager_framework", "aws_auditmanager_framework_share",
 	},
-	"backup": {
-		"aws_backup_plan", "aws_backup_region_settings", "aws_backup_selection", "aws_backup_vault",
-	},
-	"batch":          {"aws_batch_job_definition", "aws_batch_job_queue"},
 	"bcmdataexports": {"aws_bcmdataexports_export"},
 	"bedrock": {
 		"aws_bedrock_custom_model", "aws_bedrock_enforced_guardrail_configuration", "aws_bedrock_evaluation_job",
@@ -65,7 +60,6 @@ var unmapped = map[string][]string{
 		"aws_cleanrooms_collaboration", "aws_cleanrooms_configured_table", "aws_cleanrooms_membership",
 	},
 	"cloudfrontkeyvaluestore": {"aws_cloudfrontkeyvaluestore_key"},
-	"cloudtrail":              {"aws_cloudtrail", "aws_cloudtrail_event_data_store"},
 	"cloudwatchomni": {
 		"aws_cloudwatchomni_access_grant", "aws_cloudwatchomni_access_profile", "aws_cloudwatchomni_alert",
 		"aws_cloudwatchomni_dashboard", "aws_cloudwatchomni_domain", "aws_cloudwatchomni_organization_access_grant",
@@ -75,13 +69,8 @@ var unmapped = map[string][]string{
 		"aws_codeartifact_domain", "aws_codeartifact_domain_permissions_policy", "aws_codeartifact_repository",
 		"aws_codeartifact_repository_permissions_policy",
 	},
-	"codebuild": {
-		"aws_codebuild_fleet", "aws_codebuild_project", "aws_codebuild_report_group", "aws_codebuild_resource_policy",
-		"aws_codebuild_source_credential",
-	},
 	"codeconnections":       {"aws_codeconnections_connection", "aws_codeconnections_host"},
 	"codegurureviewer":      {"aws_codegurureviewer_repository_association"},
-	"codepipeline":          {"aws_codepipeline", "aws_codepipeline_webhook"},
 	"codestarconnections":   {"aws_codestarconnections_connection", "aws_codestarconnections_host"},
 	"codestarnotifications": {"aws_codestarnotifications_notification_rule"},
 	"cognitoidp":            {"aws_cognito_log_delivery_configuration"},
@@ -123,23 +112,8 @@ var unmapped = map[string][]string{
 		"aws_directory_service_directory_setting", "aws_directory_service_ip_route",
 		"aws_directory_service_ip_routes_exclusive",
 	},
-	"dsql": {"aws_dsql_cluster", "aws_dsql_cluster_policy", "aws_dsql_stream"},
-	"efs": {
-		"aws_efs_access_point", "aws_efs_backup_policy", "aws_efs_file_system", "aws_efs_file_system_policy",
-		"aws_efs_mount_target", "aws_efs_replication_configuration",
-	},
-	"firehose": {"aws_kinesis_firehose_delivery_stream"},
-	"fis":      {"aws_fis_safety_lever_state"},
-	"globalaccelerator": {
-		"aws_globalaccelerator_accelerator", "aws_globalaccelerator_cross_account_attachment",
-		"aws_globalaccelerator_custom_routing_accelerator", "aws_globalaccelerator_custom_routing_endpoint_group",
-		"aws_globalaccelerator_custom_routing_listener", "aws_globalaccelerator_endpoint_group",
-		"aws_globalaccelerator_listener",
-	},
-	"glue": {
-		"aws_glue_catalog", "aws_glue_catalog_table", "aws_glue_job", "aws_glue_registry", "aws_glue_resource_policy",
-		"aws_glue_schema",
-	},
+	"dsql":          {"aws_dsql_cluster", "aws_dsql_cluster_policy", "aws_dsql_stream"},
+	"fis":           {"aws_fis_safety_lever_state"},
 	"identitystore": {"aws_identitystore_group_membership"},
 	"imagebuilder": {
 		"aws_imagebuilder_container_recipe", "aws_imagebuilder_distribution_configuration", "aws_imagebuilder_image",
@@ -154,14 +128,8 @@ var unmapped = map[string][]string{
 	"iot": {
 		"aws_iot_event_configurations", "aws_iot_indexing_configuration", "aws_iot_logging_options",
 	},
-	"ivs":     {"aws_ivs_channel", "aws_ivs_playback_key_pair", "aws_ivs_recording_configuration"},
-	"ivschat": {"aws_ivschat_logging_configuration", "aws_ivschat_room"},
-	"kafka": {
-		"aws_msk_channel", "aws_msk_cluster", "aws_msk_replicator", "aws_msk_serverless_cluster", "aws_msk_topic",
-	},
-	"kinesis": {
-		"aws_kinesis_account_settings", "aws_kinesis_resource_policy", "aws_kinesis_stream", "aws_kinesis_stream_consumer",
-	},
+	"ivs":           {"aws_ivs_channel", "aws_ivs_playback_key_pair", "aws_ivs_recording_configuration"},
+	"ivschat":       {"aws_ivschat_logging_configuration", "aws_ivschat_room"},
 	"lakeformation": {"aws_lakeformation_identity_center_configuration"},
 	"macie2":        {"aws_macie2_classification_export_configuration"},
 	"mailmanager": {
@@ -188,18 +156,7 @@ var unmapped = map[string][]string{
 		"aws_observabilityadmin_telemetry_evaluation_for_organization", "aws_observabilityadmin_telemetry_pipeline",
 		"aws_observabilityadmin_telemetry_rule", "aws_observabilityadmin_telemetry_rule_for_organization",
 	},
-	"odb": {"aws_odb_autonomous_database", "aws_odb_autonomous_database_secrets_manager_integration"},
-	"opensearchserverless": {
-		"aws_opensearchserverless_access_policy", "aws_opensearchserverless_collection",
-		"aws_opensearchserverless_collection_group", "aws_opensearchserverless_lifecycle_policy",
-		"aws_opensearchserverless_security_config", "aws_opensearchserverless_security_policy",
-		"aws_opensearchserverless_vpc_endpoint",
-	},
-	"organizations": {
-		"aws_organizations_account", "aws_organizations_aws_service_access", "aws_organizations_delegated_administrator",
-		"aws_organizations_organization", "aws_organizations_organizational_unit", "aws_organizations_policy",
-		"aws_organizations_policy_attachment", "aws_organizations_resource_policy",
-	},
+	"odb":                 {"aws_odb_autonomous_database", "aws_odb_autonomous_database_secrets_manager_integration"},
 	"osis":                {"aws_osis_pipeline", "aws_osis_pipeline_endpoint", "aws_osis_resource_policy"},
 	"outposts":            {"aws_outposts_capacity_task"},
 	"paymentcryptography": {"aws_paymentcryptography_key"},
@@ -211,11 +168,7 @@ var unmapped = map[string][]string{
 	},
 	"pricingplanmanager": {"aws_pricingplanmanager_subscription"},
 	"quicksight":         {"aws_quicksight_account_custom_permission"},
-	"ram": {
-		"aws_ram_permission", "aws_ram_principal_association", "aws_ram_resource_association",
-		"aws_ram_resource_share_associations_exclusive",
-	},
-	"redshift": {"aws_redshift_integration", "aws_redshift_namespace_registration"},
+	"redshift":           {"aws_redshift_integration", "aws_redshift_namespace_registration"},
 	"rekognition": {
 		"aws_rekognition_collection", "aws_rekognition_project", "aws_rekognition_stream_processor",
 	},
@@ -242,31 +195,14 @@ var unmapped = map[string][]string{
 		"aws_sagemaker_hyper_parameter_tuning_job", "aws_sagemaker_inference_component", "aws_sagemaker_mlflow_app",
 		"aws_sagemaker_servicecatalog_portfolio_status", "aws_sagemaker_training_job", "aws_sagemaker_user_profile",
 	},
-	"scheduler": {"aws_scheduler_schedule"},
-	"securityhub": {
-		"aws_securityhub_account_v2", "aws_securityhub_action_target", "aws_securityhub_aggregator_v2",
-		"aws_securityhub_automation_rule", "aws_securityhub_automation_rule_v2", "aws_securityhub_configuration_policy",
-		"aws_securityhub_configuration_policy_association", "aws_securityhub_connector_v2", "aws_securityhub_feature_v2",
-		"aws_securityhub_finding_aggregator", "aws_securityhub_insight", "aws_securityhub_member",
-		"aws_securityhub_organization_admin_account", "aws_securityhub_product_subscription",
-		"aws_securityhub_standards_control", "aws_securityhub_standards_control_association",
-		"aws_securityhub_standards_subscription",
-	},
 	"securitylake":  {"aws_securitylake_data_lake"},
 	"servicequotas": {"aws_servicequotas_auto_management"},
-	"sfn":           {"aws_sfn_activity", "aws_sfn_alias", "aws_sfn_state_machine"},
 	"shield":        {"aws_shield_application_layer_automatic_response"},
 	"ssmcontacts":   {"aws_ssmcontacts_contact", "aws_ssmcontacts_contact_channel", "aws_ssmcontacts_rotation"},
-	"ssoadmin": {
-		"aws_ssoadmin_account_assignment", "aws_ssoadmin_application", "aws_ssoadmin_application_assignment_configuration",
-		"aws_ssoadmin_customer_managed_policy_attachments_exclusive", "aws_ssoadmin_managed_policy_attachment",
-		"aws_ssoadmin_managed_policy_attachments_exclusive", "aws_ssoadmin_region", "aws_ssoadmin_trusted_token_issuer",
-	},
 	"timestreaminfluxdb": {
 		"aws_timestreaminfluxdb_db_backup", "aws_timestreaminfluxdb_db_cluster", "aws_timestreaminfluxdb_db_instance",
 	},
-	"uxc":   {"aws_uxc_account_customizations"},
-	"wafv2": {"aws_wafv2_ip_set", "aws_wafv2_web_acl_rule"},
+	"uxc": {"aws_uxc_account_customizations"},
 	"workmail": {
 		"aws_workmail_default_domain", "aws_workmail_domain", "aws_workmail_group", "aws_workmail_organization",
 		"aws_workmail_user",
@@ -283,36 +219,58 @@ var unmapped = map[string][]string{
 // unmapped, so that a type that the provider adds to it needs a rule or a
 // reason in Without.
 var packages = map[string]string{
-	"acm":                  "acm.amazonaws.com",
-	"apigateway":           "apigateway.amazonaws.com",
-	"apigatewayv2":         "apigateway.amazonaws.com",
+	"acm":          "acm.amazonaws.com",
+	"apigateway":   "apigateway.amazonaws.com",
+	"apigatewayv2": "apigateway.amazonaws.com",
+	// Application Auto Scaling: CloudTrail records its calls under EC2 Auto
+	// Scaling's source, with application-autoscaling in additionalEventData.
+	"appautoscaling":       "autoscaling.amazonaws.com",
 	"autoscaling":          "autoscaling.amazonaws.com",
+	"backup":               "backup.amazonaws.com",
+	"batch":                "batch.amazonaws.com",
 	"cloudfront":           "cloudfront.amazonaws.com",
+	"cloudtrail":           "cloudtrail.amazonaws.com",
 	"cloudwatch":           "monitoring.amazonaws.com",
+	"codebuild":            "codebuild.amazonaws.com",
+	"codepipeline":         "codepipeline.amazonaws.com",
 	"dynamodb":             "dynamodb.amazonaws.com",
 	"ec2":                  "ec2.amazonaws.com",
 	"ecr":                  "ecr.amazonaws.com",
 	"ecs":                  "ecs.amazonaws.com",
+	"efs":                  "elasticfilesystem.amazonaws.com",
 	"eks":                  "eks.amazonaws.com",
 	"elasticloadbalancing": "elasticloadbalancing.amazonaws.com",
 	"elb":                  "elasticloadbalancing.amazonaws.com",
 	"elbv2":                "elasticloadbalancing.amazonaws.com",
-	"events":               "events.amazonaws.com",
 	// EventBridge's second API: its model names no event source, and its
 	// signing name is events. See events' Without.
-	"eventbridgev2":  "events.amazonaws.com",
-	"iam":            "iam.amazonaws.com",
-	"kms":            "kms.amazonaws.com",
-	"lambda":         "lambda.amazonaws.com",
-	"logs":           "logs.amazonaws.com",
-	"rds":            "rds.amazonaws.com",
-	"route53":        "route53.amazonaws.com",
-	"s3":             "s3.amazonaws.com",
-	"s3control":      "s3.amazonaws.com",
-	"secretsmanager": "secretsmanager.amazonaws.com",
-	"sns":            "sns.amazonaws.com",
-	"sqs":            "sqs.amazonaws.com",
-	"ssm":            "ssm.amazonaws.com",
+	"eventbridgev2":        "events.amazonaws.com",
+	"events":               "events.amazonaws.com",
+	"firehose":             "firehose.amazonaws.com",
+	"globalaccelerator":    "globalaccelerator.amazonaws.com",
+	"glue":                 "glue.amazonaws.com",
+	"iam":                  "iam.amazonaws.com",
+	"kafka":                "kafka.amazonaws.com",
+	"kinesis":              "kinesis.amazonaws.com",
+	"kms":                  "kms.amazonaws.com",
+	"lambda":               "lambda.amazonaws.com",
+	"logs":                 "logs.amazonaws.com",
+	"opensearchserverless": "aoss.amazonaws.com", // signing name; AWS's documentation has it too
+	"organizations":        "organizations.amazonaws.com",
+	"ram":                  "ram.amazonaws.com",
+	"rds":                  "rds.amazonaws.com",
+	"route53":              "route53.amazonaws.com",
+	"s3":                   "s3.amazonaws.com",
+	"s3control":            "s3.amazonaws.com",
+	"scheduler":            "scheduler.amazonaws.com", // signing name
+	"secretsmanager":       "secretsmanager.amazonaws.com",
+	"securityhub":          "securityhub.amazonaws.com",
+	"sfn":                  "states.amazonaws.com",
+	"sns":                  "sns.amazonaws.com",
+	"sqs":                  "sqs.amazonaws.com",
+	"ssm":                  "ssm.amazonaws.com",
+	"ssoadmin":             "sso.amazonaws.com",
+	"wafv2":                "wafv2.amazonaws.com",
 }
 
 // unmappedSources are the event sources of the packages in unmapped, from the
@@ -323,15 +281,12 @@ var unmappedSources = map[string]string{
 	"acmpca":                  "acm-pca.amazonaws.com",
 	"agentregistry":           "agent-registry.amazonaws.com",
 	"amp":                     "aps.amazonaws.com",
-	"appautoscaling":          "applicationautoscaling.amazonaws.com",
 	"appfabric":               "appfabric.amazonaws.com", // signing name
 	"appflow":                 "appflow.amazonaws.com",
 	"apprunner":               "apprunner.amazonaws.com",
 	"arcregionswitch":         "arc-region-switch.amazonaws.com", // signing name
 	"arczonalshift":           "arc-zonal-shift.amazonaws.com",   // signing name
 	"auditmanager":            "auditmanager.amazonaws.com",
-	"backup":                  "backup.amazonaws.com",
-	"batch":                   "batch.amazonaws.com",
 	"bcmdataexports":          "bcm-data-exports.amazonaws.com",
 	"bedrock":                 "bedrock.amazonaws.com", // signing name
 	"bedrockagentcore":        "bedrock-agentcore.amazonaws.com",
@@ -340,13 +295,10 @@ var unmappedSources = map[string]string{
 	"chimesdkmediapipelines":  "chimesdkmediapipelines.amazonaws.com",
 	"cleanrooms":              "cleanrooms.amazonaws.com",
 	"cloudfrontkeyvaluestore": "cloudfront-keyvaluestore.amazonaws.com", // signing name
-	"cloudtrail":              "cloudtrail.amazonaws.com",
-	"cloudwatchomni":          "cloudwatch.amazonaws.com", // signing name
+	"cloudwatchomni":          "cloudwatch.amazonaws.com",               // signing name
 	"codeartifact":            "codeartifact.amazonaws.com",
-	"codebuild":               "codebuild.amazonaws.com",
 	"codeconnections":         "codeconnections.amazonaws.com",
 	"codegurureviewer":        "codeguru-reviewer.amazonaws.com",
-	"codepipeline":            "codepipeline.amazonaws.com",
 	"codestarconnections":     "codestarconnections.amazonaws.com",
 	"codestarnotifications":   "codestarnotifications.amazonaws.com",
 	"cognitoidp":              "cognito-idp.amazonaws.com",
@@ -366,11 +318,7 @@ var unmappedSources = map[string]string{
 	"docdbelastic":            "docdb-elastic.amazonaws.com",
 	"ds":                      "ds.amazonaws.com",
 	"dsql":                    "dsql.amazonaws.com",
-	"efs":                     "elasticfilesystem.amazonaws.com",
-	"firehose":                "firehose.amazonaws.com",
 	"fis":                     "fis.amazonaws.com",
-	"globalaccelerator":       "globalaccelerator.amazonaws.com",
-	"glue":                    "glue.amazonaws.com",
 	"identitystore":           "identitystore.amazonaws.com",
 	"imagebuilder":            "imagebuilder.amazonaws.com",
 	"inspector":               "inspector.amazonaws.com",
@@ -379,8 +327,6 @@ var unmappedSources = map[string]string{
 	"iot":                     "iot.amazonaws.com",
 	"ivs":                     "ivs.amazonaws.com",
 	"ivschat":                 "ivschat.amazonaws.com",
-	"kafka":                   "kafka.amazonaws.com",
-	"kinesis":                 "kinesis.amazonaws.com",
 	"lakeformation":           "lakeformation.amazonaws.com",
 	"macie2":                  "macie2.amazonaws.com",
 	"mailmanager":             "ses.amazonaws.com", // signing name
@@ -391,15 +337,12 @@ var unmappedSources = map[string]string{
 	"networksecuritymanager":  "network-security-manager.amazonaws.com",
 	"observabilityadmin":      "observabilityadmin.amazonaws.com", // signing name
 	"odb":                     "odb.amazonaws.com",                // signing name
-	"opensearchserverless":    "aoss.amazonaws.com",               // signing name
-	"organizations":           "organizations.amazonaws.com",
 	"osis":                    "osis.amazonaws.com",
 	"outposts":                "outposts.amazonaws.com",
 	"paymentcryptography":     "payment-cryptography.amazonaws.com", // signing name
 	"pinpointsmsvoicev2":      "sms-voice.amazonaws.com",            // signing name
 	"pricingplanmanager":      "pricingplanmanager.amazonaws.com",
 	"quicksight":              "quicksight.amazonaws.com",
-	"ram":                     "ram.amazonaws.com",
 	"redshift":                "redshift.amazonaws.com",
 	"rekognition":             "rekognition.amazonaws.com",
 	"resiliencehubv2":         "resiliencehub.amazonaws.com",
@@ -409,17 +352,12 @@ var unmappedSources = map[string]string{
 	"s3tables":                "s3tables.amazonaws.com",
 	"s3vectors":               "s3vectors.amazonaws.com", // signing name
 	"sagemaker":               "sagemaker.amazonaws.com",
-	"scheduler":               "scheduler.amazonaws.com", // signing name
-	"securityhub":             "securityhub.amazonaws.com",
 	"securitylake":            "securitylake.amazonaws.com",
 	"servicequotas":           "servicequotas.amazonaws.com",
-	"sfn":                     "states.amazonaws.com",
 	"shield":                  "shield.amazonaws.com",
 	"ssmcontacts":             "ssmcontacts.amazonaws.com",
-	"ssoadmin":                "sso.amazonaws.com",
 	"timestreaminfluxdb":      "timestream-influxdb.amazonaws.com", // signing name
 	"uxc":                     "uxc.amazonaws.com",                 // signing name
-	"wafv2":                   "wafv2.amazonaws.com",
 	"workmail":                "workmail.amazonaws.com",
 	"workspaces":              "workspaces.amazonaws.com",
 	"xray":                    "xray.amazonaws.com",

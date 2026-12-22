@@ -1,0 +1,12 @@
+{
+  "service": "scheduler",
+  "writes": [
+    "CreateSchedule",
+    "CreateScheduleGroup",
+    "DeleteSchedule",
+    "DeleteScheduleGroup",
+    "TagResource",
+    "UntagResource",
+    "UpdateSchedule"
+  ]
+}

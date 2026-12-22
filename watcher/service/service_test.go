@@ -51,7 +51,7 @@ func TestEveryWriteIsAccountedFor(t *testing.T) {
 	for _, s := range All() {
 		var reference struct{ Writes []string }
 		readJSON(t, "testdata/reference/"+s.name()+".json", &reference)
-		if len(reference.Writes) < 10 {
+		if len(reference.Writes) == 0 {
 			t.Fatalf("%s: the reference has %d writes", s.name(), len(reference.Writes))
 		}
 		inRule := map[string]bool{}
@@ -122,6 +122,11 @@ func TestEveryIdentityIsAccountedFor(t *testing.T) {
 			located := !slices.Contains(attrs, "account_id")
 			if s.Global && slices.Contains(attrs, "region") || !s.Global && !located && !slices.Contains(attrs, "region") {
 				t.Errorf("%s: the service is global %v, and the identity has %v", r.Type, s.Global, attrs)
+			}
+			// A service whose calls are recorded in a region of its own has
+			// identities that say no region of theirs.
+			if len(s.RecordedIn) > 0 && slices.Contains(attrs, "region") {
+				t.Errorf("%s: recorded in %v, and the identity has %v", r.Type, s.RecordedIn, attrs)
 			}
 			want := s.Identities[r.Type]
 			if want == nil {
@@ -205,7 +210,7 @@ func TestRulesAreWellFormed(t *testing.T) {
 			}
 		}
 		for _, r := range s.Rules {
-			check(r.Type, r.Identity, "request", "response", "resources[]")
+			check(r.Type, r.Identity, "request", "response", "resources[]", "additional", "account")
 			for _, calls := range [][]string{r.Calls, r.GoesWith, r.Seen} {
 				if !slices.IsSorted(calls) || len(slices.Compact(slices.Clone(calls))) != len(calls) {
 					t.Errorf("%s: calls out of order or repeated: %v", r.Type, calls)
@@ -249,8 +254,14 @@ func TestRulesAreWellFormed(t *testing.T) {
 			}
 			for _, f := range forms {
 				_, bad := path.Match(f.Resource, "")
-				if f.At == "" || f.Why == "" || f.Resource != "" && f.Value != "" || bad != nil {
-					t.Errorf("%s: %s: the form %+v needs a place, a reason, and one of a valid pattern and a value", s.name(), call, f)
+				given := 0
+				for _, v := range []string{f.Resource, f.Value, f.Prefix} {
+					if v != "" {
+						given++
+					}
+				}
+				if f.At == "" || f.Why == "" || given > 1 || bad != nil {
+					t.Errorf("%s: %s: the form %+v needs a place, a reason, and at most one of a valid pattern, a value and a prefix", s.name(), call, f)
 				}
 			}
 		}
@@ -275,6 +286,8 @@ func TestKnownNotToNameTheirObject(t *testing.T) {
 		{"ec2", "DeleteKeyPair", `{"keyPairId":"key-1"}`, "", "request.keyPairId"},
 		{"ssm", "DeleteAssociation", `{"name":"patch","instanceId":"i-1"}`, "", "request.instanceId"},
 		{"autoscaling", "TerminateInstanceInAutoScalingGroup", `{"instanceId":"i-1"}`, "", "request.instanceId"},
+		{"autoscaling", "DeleteScheduledAction", `{"serviceNamespace":"ecs","scheduledActionName":"s","resourceId":"service/c/s","scalableDimension":"ecs:service:DesiredCount"}`, "", "request.serviceNamespace"},
+		{"autoscaling", "DeleteScheduledAction", `{"scheduledActionName":"s"}`, "", ""},
 		{"sns", "Subscribe", `{"topicArn":"arn:aws:sns:us-west-2:111122223333:t"}`, `{"subscriptionArn":"pending confirmation"}`, "response.subscriptionArn pending confirmation"},
 		{"sns", "Subscribe", `{"topicArn":"arn:aws:sns:us-west-2:111122223333:t"}`, `{"subscriptionArn":"arn:aws:sns:us-west-2:111122223333"}`, ""},
 		{"rds", "CreateGlobalCluster", `{"globalClusterIdentifier":"g","engine":"aurora-postgresql"}`, "", "request.engine"},
@@ -303,6 +316,17 @@ func TestKnownNotToNameTheirObject(t *testing.T) {
 		{"lambda", "TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:code-signing-config:csc-1"}`, "", "request.resource code-signing-config:*"},
 		{"lambda", "TagResource20170331v2", `{"resource":"arn:aws:lambda:us-west-2:111122223333:layer:l"}`, "", ""},
 		{"rds", "AddTagsToResource", `{"resourceName":"` + rds + `snapshot:s-1"}`, "", "request.resourceName snapshot:*"},
+		{"backup", "TagResource", `{"resourceArn":"arn:aws:backup:us-west-2:111122223333:recovery-point:rp-1"}`, "", "request.resourceArn recovery-point:*"},
+		{"backup", "TagResource", `{"resourceArn":"arn:aws:backup:us-west-2:111122223333:accesspoint/ap-1"}`, "", "request.resourceArn accesspoint/"},
+		{"batch", "TagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:job-queue/nightly/quota-share/q"}`, "", "request.resourceArn job-queue/*/quota-share/"},
+		{"batch", "UntagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:consumable-resource/licences"}`, "", "request.resourceArn consumable-resource/"},
+		{"batch", "TagResource", `{"resourceArn":"arn:aws:batch:us-west-2:111122223333:service-environment/se"}`, "", "request.resourceArn service-environment/"},
+		{"batch", "TagResource", `{"resource-arn":"arn:aws:batch:us-west-2:111122223333:compute-environment/ce"}`, "", "request.resource-arn compute-environment/"},
+		// Or an ID of a kind that no rule reads, and no other.
+		{"organizations", "TagResource", `{"resourceId":"r-ab12"}`, "", "request.resourceId r-"},
+		{"organizations", "UntagResource", `{"resourceId":"rp-0123abcd"}`, "", "request.resourceId rp-"},
+		{"organizations", "TagResource", `{"resourceId":"r-"}`, "", ""},
+		{"organizations", "TagResource", `{"resourceId":"x-ab12"}`, "", ""},
 		{"rds", "RemoveTagsFromResource", `{"resourceName":"` + rds + `widget:w-1"}`, "", ""},
 		{"s3", "TagResource", `{"resourceArn":"arn:aws:s3:us-west-2:111122223333:access-grants/default/grant/g-1"}`, "", "request.resourceArn access-grants/"},
 		// A rule has it, and here the event is cut short.

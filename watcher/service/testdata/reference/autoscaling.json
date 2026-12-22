@@ -1,5 +1,5 @@
 {
-  "service": "autoscaling",
+  "service": "autoscaling application-autoscaling",
   "writes": [
     "AttachInstances",
     "AttachLoadBalancerTargetGroups",
@@ -17,9 +17,11 @@
     "DeleteLifecycleHook",
     "DeleteNotificationConfiguration",
     "DeletePolicy",
+    "DeleteScalingPolicy",
     "DeleteScheduledAction",
     "DeleteTags",
     "DeleteWarmPool",
+    "DeregisterScalableTarget",
     "DetachInstances",
     "DetachLoadBalancerTargetGroups",
     "DetachLoadBalancers",
@@ -34,9 +36,11 @@
     "PutLifecycleHook",
     "PutNotificationConfiguration",
     "PutScalingPolicy",
+    "PutScheduledAction",
     "PutScheduledUpdateGroupAction",
     "PutWarmPool",
     "RecordLifecycleActionHeartbeat",
+    "RegisterScalableTarget",
     "ResumeProcesses",
     "RollbackInstanceRefresh",
     "SetDesiredCapacity",
@@ -44,7 +48,9 @@
     "SetInstanceProtection",
     "StartInstanceRefresh",
     "SuspendProcesses",
+    "TagResource",
     "TerminateInstanceInAutoScalingGroup",
+    "UntagResource",
     "UpdateAutoScalingGroup"
   ]
 }

@@ -88,12 +88,17 @@ var traps = map[string][]string{
 		"needs a format that drops the suffix, or reads the name."},
 	"events.amazonaws.com": {"EventBridge leaves out the bus when it is the default one: a rule that reads eventBusName must make it optional, " +
 		"and the identity's spelling of the default bus must agree."},
-	"globalaccelerator.amazonaws.com": {"Global Accelerator is said to record its calls in us-west-2: check the region of a real event before Global is set."},
+	"globalaccelerator.amazonaws.com": {"Global Accelerator records its calls in us-west-2, and only in the aws partition: set RecordedIn, not Global."},
 	"lambda.amazonaws.com":            {"Lambda adds a date to the names of its events (UpdateFunctionCode20150331v2): set DatedNames."},
 	"apigatewayv2.amazonaws.com": {"API Gateway records the calls of both its APIs as apigateway.amazonaws.com, whatever this model says: " +
 		"merge this draft into that service, and tell the two apart by the fields that they name (apiId, restApiId)."},
 	"elasticloadbalancing.amazonaws.com": {"both APIs of Elastic Load Balancing have calls of one name (CreateLoadBalancer, AddTags): " +
 		"merge the two drafts, and tell them apart by the fields that they name (loadBalancerName, loadBalancerArn)."},
+	"applicationautoscaling.amazonaws.com": {"CloudTrail records Application Auto Scaling's calls as autoscaling.amazonaws.com, " +
+		"with application-autoscaling in additionalEventData, whatever this model says: merge this draft into that service, and tell " +
+		"the two apart by the fields that they name (serviceNamespace, autoScalingGroupName)."},
+	"glue.amazonaws.com": {"Glue keeps the names of databases and tables in lower case, and a call that leaves out catalogId means " +
+		"the account's catalog: read the account after it."},
 	"monitoring.amazonaws.com": {"the IAM prefix cloudwatch has the calls of CloudWatch's other APIs, which this model does not: " +
 		"list them as not this API's."},
 }

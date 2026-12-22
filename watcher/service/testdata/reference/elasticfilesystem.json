@@ -1,0 +1,30 @@
+{
+  "service": "elasticfilesystem",
+  "writes": [
+    "Backup",
+    "ClientRootAccess",
+    "ClientWrite",
+    "CreateAccessPoint",
+    "CreateFileSystem",
+    "CreateMountTarget",
+    "CreateReplicationConfiguration",
+    "CreateTags",
+    "DeleteAccessPoint",
+    "DeleteFileSystem",
+    "DeleteFileSystemPolicy",
+    "DeleteMountTarget",
+    "DeleteReplicationConfiguration",
+    "DeleteTags",
+    "ModifyMountTargetSecurityGroups",
+    "PutAccountPreferences",
+    "PutBackupPolicy",
+    "PutFileSystemPolicy",
+    "PutLifecycleConfiguration",
+    "ReplicationWrite",
+    "Restore",
+    "TagResource",
+    "UntagResource",
+    "UpdateFileSystem",
+    "UpdateFileSystemProtection"
+  ]
+}

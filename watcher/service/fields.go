@@ -291,12 +291,258 @@ const (
 	// may have a % of its own. A value that is not encoded reads as it is, and
 	// one that is not a valid encoding as nothing.
 	PathEscaped Format = "PathEscaped"
+	// KinesisStreamOfARN is the name in a Kinesis stream's ARN, stream/name,
+	// and KinesisStreamARN the ARN, if it is a stream's. KinesisConsumerARN is
+	// an ARN, if it is a stream consumer's: stream/name/consumer/name:time.
+	KinesisStreamOfARN Format = "KinesisStreamOfARN"
+	KinesisStreamARN   Format = "KinesisStreamARN"
+	KinesisConsumerARN Format = "KinesisConsumerARN"
+	// FirehoseStreamOfARN is the name in a Firehose delivery stream's ARN,
+	// deliverystream/name.
+	FirehoseStreamOfARN Format = "FirehoseStreamOfARN"
+	// SFNStateMachineARN and SFNActivityARN are an ARN, if it is a Step
+	// Functions state machine's, stateMachine:name, or an activity's,
+	// activity:name. SFNStateMachineOfVersionARN is the state machine's ARN in
+	// a version's, stateMachine:name:number.
+	SFNStateMachineARN          Format = "SFNStateMachineARN"
+	SFNActivityARN              Format = "SFNActivityARN"
+	SFNStateMachineOfVersionARN Format = "SFNStateMachineOfVersionARN"
+
+	// CloudTrailTrail is a trail's name, from the name or the ARN, trail/name.
+	// CloudTrailTrailOfARN is the name in the ARN alone.
+	// CloudTrailEventDataStore is an event data store's ID, from the ID or the
+	// ARN, eventdatastore/id, and CloudTrailEventDataStoreOfARN the ID in the
+	// ARN alone.
+	CloudTrailTrail               Format = "CloudTrailTrail"
+	CloudTrailTrailOfARN          Format = "CloudTrailTrailOfARN"
+	CloudTrailEventDataStore      Format = "CloudTrailEventDataStore"
+	CloudTrailEventDataStoreOfARN Format = "CloudTrailEventDataStoreOfARN"
+	// BatchJobQueue is a Batch job queue's name, from the name or the ARN,
+	// job-queue/name, and BatchJobQueueOfARN the name in the ARN alone.
+	// BatchJobDefinition is a job definition's name:revision, from itself or
+	// from the ARN, job-definition/name:revision, and BatchJobDefinitionOfARN
+	// the same from the ARN alone.
+	BatchJobQueue           Format = "BatchJobQueue"
+	BatchJobQueueOfARN      Format = "BatchJobQueueOfARN"
+	BatchJobDefinition      Format = "BatchJobDefinition"
+	BatchJobDefinitionOfARN Format = "BatchJobDefinitionOfARN"
+	// CodePipelineOfARN is the name in a CodePipeline pipeline's ARN, which
+	// is the whole of its resource: arn:aws:codepipeline:us-west-2:111122223333:name.
+	// CodePipelineWebhookOfARN is the name in a webhook's, webhook:name.
+	CodePipelineOfARN        Format = "CodePipelineOfARN"
+	CodePipelineWebhookOfARN Format = "CodePipelineWebhookOfARN"
+	// CodeBuildProject is a CodeBuild project's name, from the name or the
+	// ARN, project/name, and CodeBuildProjectOfARN the name in the ARN alone.
+	CodeBuildProject      Format = "CodeBuildProject"
+	CodeBuildProjectOfARN Format = "CodeBuildProjectOfARN"
+	// EFSFileSystem and EFSAccessPoint are an EFS file system's ID, fs-, and
+	// an access point's, fsap-, from the ID or the ARN: file-system/fs-… and
+	// access-point/fsap-….
+	EFSFileSystem  Format = "EFSFileSystem"
+	EFSAccessPoint Format = "EFSAccessPoint"
+	// BackupPlanOfARN and BackupVaultOfARN are the ID in an AWS Backup plan's
+	// ARN, backup-plan:id, and the name in a vault's, backup-vault:name.
+	BackupPlanOfARN  Format = "BackupPlanOfARN"
+	BackupVaultOfARN Format = "BackupVaultOfARN"
+	// RAMPermissionARN is an ARN, if it is a RAM permission's, permission/name,
+	// and RAMShareARN if it is a resource share's, resource-share/id.
+	RAMPermissionARN Format = "RAMPermissionARN"
+	RAMShareARN      Format = "RAMShareARN"
+	// GlueName is a Glue database's or table's name, which Glue keeps in
+	// lower case. GlueCatalogOfARN, GlueJobOfARN and GlueRegistryOfARN are the
+	// name in a catalog's ARN, catalog/name, a job's, job/name, and a
+	// registry's, registry/name. GlueSchemaRegistryOfARN and
+	// GlueSchemaNameOfARN are the registry and the name in a schema's,
+	// schema/registry/name.
+	GlueName                Format = "GlueName"
+	GlueCatalogOfARN        Format = "GlueCatalogOfARN"
+	GlueJobOfARN            Format = "GlueJobOfARN"
+	GlueRegistryOfARN       Format = "GlueRegistryOfARN"
+	GlueSchemaRegistryOfARN Format = "GlueSchemaRegistryOfARN"
+	GlueSchemaNameOfARN     Format = "GlueSchemaNameOfARN"
+	// WAFv2IPSetIDOfARN, WAFv2IPSetNameOfARN and WAFv2IPSetScopeOfARN are the
+	// ID, the name and the scope in a WAF IP set's ARN, regional/ipset/name/id,
+	// or global/ipset/name/id for CloudFront: REGIONAL or CLOUDFRONT, as the
+	// API spells the scope. WAFv2WebACLIDOfARN and so on are the same in a web
+	// ACL's ARN, regional/webacl/name/id.
+	WAFv2IPSetIDOfARN     Format = "WAFv2IPSetIDOfARN"
+	WAFv2IPSetNameOfARN   Format = "WAFv2IPSetNameOfARN"
+	WAFv2IPSetScopeOfARN  Format = "WAFv2IPSetScopeOfARN"
+	WAFv2WebACLIDOfARN    Format = "WAFv2WebACLIDOfARN"
+	WAFv2WebACLNameOfARN  Format = "WAFv2WebACLNameOfARN"
+	WAFv2WebACLScopeOfARN Format = "WAFv2WebACLScopeOfARN"
+	// KafkaClusterARN and KafkaReplicatorARN are an ARN, if it is an MSK
+	// cluster's, cluster/name/uuid, or a replicator's, replicator/name/uuid.
+	KafkaClusterARN    Format = "KafkaClusterARN"
+	KafkaReplicatorARN Format = "KafkaReplicatorARN"
+	// GlobalAcceleratorARN and GlobalAcceleratorAttachmentARN are an ARN, if
+	// it is a Global Accelerator accelerator's, accelerator/id, or a
+	// cross-account attachment's, attachment/id.
+	GlobalAcceleratorARN           Format = "GlobalAcceleratorARN"
+	GlobalAcceleratorAttachmentARN Format = "GlobalAcceleratorAttachmentARN"
+	// AOSSCollectionOfARN and AOSSCollectionGroupOfARN are the ID in an
+	// OpenSearch Serverless collection's ARN, collection/id, and in a
+	// collection group's, collection-group/id. AOSSSecurityConfigType and
+	// AOSSSecurityConfigName are the type and the name in a security
+	// configuration's ID, type/account/name.
+	AOSSCollectionOfARN      Format = "AOSSCollectionOfARN"
+	AOSSCollectionGroupOfARN Format = "AOSSCollectionGroupOfARN"
+	AOSSSecurityConfigType   Format = "AOSSSecurityConfigType"
+	AOSSSecurityConfigName   Format = "AOSSSecurityConfigName"
+	// OrganizationsAccount, OrganizationsUnit and OrganizationsPolicy are an
+	// ID, if it is one of that kind in Organizations: an account's twelve
+	// digits, ou-… and p-….
+	OrganizationsAccount Format = "OrganizationsAccount"
+	OrganizationsUnit    Format = "OrganizationsUnit"
+	OrganizationsPolicy  Format = "OrganizationsPolicy"
+	// SSOApplicationARN and SSOTrustedTokenIssuerARN are an ARN, if it is an
+	// IAM Identity Center application's, application/instance/id, or a
+	// trusted token issuer's, trustedTokenIssuer/instance/id.
+	SSOApplicationARN        Format = "SSOApplicationARN"
+	SSOTrustedTokenIssuerARN Format = "SSOTrustedTokenIssuerARN"
+	// SecurityHubAggregatorV2ARN, SecurityHubAutomationRuleARN and
+	// SecurityHubAutomationRuleV2ARN are an ARN, if it is a Security Hub
+	// object of that kind: aggregatorv2/id, automation-rule/id,
+	// automation-rulev2/id. SecurityHubConfigurationPolicy is a configuration
+	// policy's ID, from the ID or the ARN, configuration-policy/id, and
+	// SecurityHubConfigurationPolicyOfARN the ID in the ARN alone.
+	// SecurityHubConnectorV2OfARN is the ID in a connector's, connectorv2/id.
+	SecurityHubAggregatorV2ARN          Format = "SecurityHubAggregatorV2ARN"
+	SecurityHubAutomationRuleARN        Format = "SecurityHubAutomationRuleARN"
+	SecurityHubAutomationRuleV2ARN      Format = "SecurityHubAutomationRuleV2ARN"
+	SecurityHubConfigurationPolicy      Format = "SecurityHubConfigurationPolicy"
+	SecurityHubConfigurationPolicyOfARN Format = "SecurityHubConfigurationPolicyOfARN"
+	SecurityHubConnectorV2OfARN         Format = "SecurityHubConnectorV2OfARN"
 	// ARNRegion is the region in an ARN, arn:aws:rds:us-east-1:…, and nothing
 	// for an ARN without one or a value that is not an ARN.
 	ARNRegion Format = "ARNRegion"
 )
 
 var formats = map[Format]func(string) string{
+	SecurityHubAggregatorV2ARN:     func(s string) string { return arnOfParts(s, "securityhub", "aggregatorv2/", 1, 0, "") },
+	SecurityHubAutomationRuleARN:   func(s string) string { return arnOfParts(s, "securityhub", "automation-rule/", 1, 0, "") },
+	SecurityHubAutomationRuleV2ARN: func(s string) string { return arnOfParts(s, "securityhub", "automation-rulev2/", 1, 0, "") },
+	SecurityHubConfigurationPolicy: func(s string) string {
+		return whole(nameOrARN(s, "securityhub", "configuration-policy/"))
+	},
+	SecurityHubConfigurationPolicyOfARN: func(s string) string { return whole(ofARN(s, "securityhub", "configuration-policy/")) },
+	SecurityHubConnectorV2OfARN:         func(s string) string { return whole(ofARN(s, "securityhub", "connectorv2/")) },
+	SSOApplicationARN:                   func(s string) string { return arnOfParts(s, "sso", "application/", 2, 0, "") },
+	SSOTrustedTokenIssuerARN:            func(s string) string { return arnOfParts(s, "sso", "trustedTokenIssuer/", 2, 0, "") },
+	OrganizationsAccount: func(s string) string {
+		if len(s) == 12 && digits(s) {
+			return s
+		}
+		return ""
+	},
+	OrganizationsUnit:        func(s string) string { return prefixed(s, "ou-") },
+	OrganizationsPolicy:      func(s string) string { return prefixed(s, "p-") },
+	AOSSCollectionOfARN:      func(s string) string { return whole(ofARN(s, "aoss", "collection/")) },
+	AOSSCollectionGroupOfARN: func(s string) string { return whole(ofARN(s, "aoss", "collection-group/")) },
+	AOSSSecurityConfigType: func(s string) string {
+		if p := strings.Split(s, "/"); len(p) == 3 && !slices.Contains(p, "") {
+			return p[0]
+		}
+		return ""
+	},
+	AOSSSecurityConfigName: func(s string) string {
+		if p := strings.Split(s, "/"); len(p) == 3 && !slices.Contains(p, "") {
+			return p[2]
+		}
+		return ""
+	},
+	GlobalAcceleratorARN:           func(s string) string { return arnOfParts(s, "globalaccelerator", "accelerator/", 1, 0, "") },
+	GlobalAcceleratorAttachmentARN: func(s string) string { return arnOfParts(s, "globalaccelerator", "attachment/", 1, 0, "") },
+	KafkaClusterARN:                func(s string) string { return arnOfParts(s, "kafka", "cluster/", 2, 0, "") },
+	KafkaReplicatorARN:             func(s string) string { return arnOfParts(s, "kafka", "replicator/", 2, 0, "") },
+	WAFv2IPSetIDOfARN:              func(s string) string { _, _, id := waf(s, "ipset"); return id },
+	WAFv2IPSetNameOfARN:            func(s string) string { _, name, _ := waf(s, "ipset"); return name },
+	WAFv2IPSetScopeOfARN:           func(s string) string { scope, _, _ := waf(s, "ipset"); return scope },
+	WAFv2WebACLIDOfARN:             func(s string) string { _, _, id := waf(s, "webacl"); return id },
+	WAFv2WebACLNameOfARN:           func(s string) string { _, name, _ := waf(s, "webacl"); return name },
+	WAFv2WebACLScopeOfARN:          func(s string) string { scope, _, _ := waf(s, "webacl"); return scope },
+	GlueName:                       strings.ToLower,
+	GlueCatalogOfARN:               func(s string) string { return whole(ofARN(s, "glue", "catalog/")) },
+	GlueJobOfARN:                   func(s string) string { return whole(ofARN(s, "glue", "job/")) },
+	GlueRegistryOfARN:              func(s string) string { return whole(ofARN(s, "glue", "registry/")) },
+	GlueSchemaRegistryOfARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "glue", "schema/"), "/"); len(p) == 2 && p[1] != "" {
+			return p[0]
+		}
+		return ""
+	},
+	GlueSchemaNameOfARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "glue", "schema/"), "/"); len(p) == 2 && p[0] != "" {
+			return p[1]
+		}
+		return ""
+	},
+	RAMPermissionARN: func(s string) string {
+		if whole(ofARN(s, "ram", "permission/")) == "" {
+			return ""
+		}
+		return s
+	},
+	RAMShareARN: func(s string) string {
+		if whole(ofARN(s, "ram", "resource-share/")) == "" {
+			return ""
+		}
+		return s
+	},
+	BackupPlanOfARN:  func(s string) string { return single(ofARN(s, "backup", "backup-plan:")) },
+	BackupVaultOfARN: func(s string) string { return single(ofARN(s, "backup", "backup-vault:")) },
+	EFSFileSystem: func(s string) string {
+		return prefixed(whole(nameOrARN(s, "elasticfilesystem", "file-system/")), "fs-")
+	},
+	EFSAccessPoint: func(s string) string {
+		return prefixed(whole(nameOrARN(s, "elasticfilesystem", "access-point/")), "fsap-")
+	},
+	CodeBuildProject:      func(s string) string { return whole(nameOrARN(s, "codebuild", "project/")) },
+	CodeBuildProjectOfARN: func(s string) string { return whole(ofARN(s, "codebuild", "project/")) },
+	CodePipelineOfARN: func(s string) string {
+		if name := ofARN(s, "codepipeline", ""); !strings.ContainsAny(name, ":/") {
+			return name
+		}
+		return ""
+	},
+	CodePipelineWebhookOfARN: func(s string) string {
+		if name := ofARN(s, "codepipeline", "webhook:"); !strings.ContainsAny(name, ":/") {
+			return name
+		}
+		return ""
+	},
+	BatchJobQueue:      func(s string) string { return whole(nameOrARN(s, "batch", "job-queue/")) },
+	BatchJobQueueOfARN: func(s string) string { return whole(ofARN(s, "batch", "job-queue/")) },
+	BatchJobDefinition: func(s string) string {
+		return revisioned(whole(nameOrARN(s, "batch", "job-definition/")))
+	},
+	BatchJobDefinitionOfARN:       func(s string) string { return revisioned(whole(ofARN(s, "batch", "job-definition/"))) },
+	CloudTrailTrail:               func(s string) string { return whole(nameOrARN(s, "cloudtrail", "trail/")) },
+	CloudTrailTrailOfARN:          func(s string) string { return whole(ofARN(s, "cloudtrail", "trail/")) },
+	CloudTrailEventDataStore:      func(s string) string { return whole(nameOrARN(s, "cloudtrail", "eventdatastore/")) },
+	CloudTrailEventDataStoreOfARN: func(s string) string { return whole(ofARN(s, "cloudtrail", "eventdatastore/")) },
+	SFNStateMachineARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "states", "stateMachine:"), ":"); len(p) == 1 && p[0] != "" {
+			return s
+		}
+		return ""
+	},
+	SFNActivityARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "states", "activity:"), ":"); len(p) == 1 && p[0] != "" {
+			return s
+		}
+		return ""
+	},
+	SFNStateMachineOfVersionARN: func(s string) string {
+		if p := strings.Split(ofARN(s, "states", "stateMachine:"), ":"); len(p) == 2 && p[0] != "" && digits(p[1]) {
+			return s[:strings.LastIndexByte(s, ':')]
+		}
+		return ""
+	},
+	KinesisStreamOfARN:  func(s string) string { return whole(ofARN(s, "kinesis", "stream/")) },
+	KinesisStreamARN:    func(s string) string { return arnOfParts(s, "kinesis", "stream/", 1, 0, "") },
+	FirehoseStreamOfARN: func(s string) string { return whole(ofARN(s, "firehose", "deliverystream/")) },
+	KinesisConsumerARN:  func(s string) string { return arnOfParts(s, "kinesis", "stream/", 3, 1, "consumer") },
 	ARNRegion: func(s string) string {
 		if p := strings.SplitN(s, ":", 6); len(p) == 6 && p[0] == "arn" {
 			return p[3]
@@ -595,6 +841,60 @@ func whole(id string) string {
 		return ""
 	}
 	return id
+}
+
+// waf reads a WAF ARN of a kind, regional/kind/name/id or global/kind/name/id,
+// into its scope as the API spells it, its name and its ID.
+func waf(s, kind string) (scope, name, id string) {
+	p := strings.Split(ofARN(s, "wafv2", ""), "/")
+	if len(p) != 4 || p[1] != kind || slices.Contains(p, "") {
+		return "", "", ""
+	}
+	switch p[0] {
+	case "regional":
+		return "REGIONAL", p[2], p[3]
+	case "global":
+		return "CLOUDFRONT", p[2], p[3]
+	}
+	return "", "", ""
+}
+
+// single is a name or an ID that is the whole of what follows its prefix in an
+// ARN whose resource is kind:name, with no : or / of its own.
+func single(id string) string {
+	if strings.ContainsAny(id, ":/") {
+		return ""
+	}
+	return id
+}
+
+// prefixed is an ID, if it has this prefix and something after it. Else "".
+func prefixed(id, prefix string) string {
+	if len(id) <= len(prefix) || !strings.HasPrefix(id, prefix) {
+		return ""
+	}
+	return id
+}
+
+// revisioned is name:revision, if it is that: a name, and a revision that is a
+// number. Else "".
+func revisioned(s string) string {
+	name, revision, _ := strings.Cut(s, ":")
+	if name == "" || !digits(revision) {
+		return ""
+	}
+	return s
+}
+
+// arnOfParts answers an ARN if what follows prefix in its resource has n parts
+// separated by /, none empty, and the part at index i is kind: stream/s/consumer/c
+// has three after stream/, and consumer at 1. Else "".
+func arnOfParts(s, service, prefix string, n, i int, kind string) string {
+	p := strings.Split(ofARN(s, service, prefix), "/")
+	if len(p) != n || slices.Contains(p, "") || kind != "" && p[i] != kind {
+		return ""
+	}
+	return s
 }
 
 func alphanumeric(s string) bool {
