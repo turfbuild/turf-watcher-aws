@@ -14,11 +14,11 @@ import (
 
 // TestCaptureOutcomes prints, for each raw event of a capture, its outcome and the objects it builds:
 //
-//	CAPTURE_EVENTS=$PWD/hack/capture/run/raw-us-west-2.json CAPTURE_OUT=$PWD/hack/capture/run/outcomes.tsv \
-//	  go test ./watcher/service -run TestCaptureOutcomes -count=1
+//	CAPTURE_EVENTS=$CAPTURE_DIR/raw-us-west-2.json \
+//	  go test ./watcher/service -run TestCaptureOutcomes -count=1 -v > $CAPTURE_DIR/outcomes.tsv
 //
-// CAPTURE_EVENTS holds the raw events (collect.sh's output), and so does what it prints: keep CAPTURE_OUT
-// in the capture's directory, which git ignores. Without CAPTURE_OUT it prints only with -v.
+// CAPTURE_EVENTS holds the raw events (collect.sh's output), and so does what it prints: keep it in the
+// capture's directory, which git ignores.
 // One line an event: time, source, call, error code, outcome, objects ("+" marks a partial one, "@" its
 // region), event ID.
 func TestCaptureOutcomes(t *testing.T) {
@@ -28,14 +28,6 @@ func TestCaptureOutcomes(t *testing.T) {
 	}
 	var raws []string
 	readJSON(t, f, &raws)
-	out := os.Stdout
-	if p := os.Getenv("CAPTURE_OUT"); p != "" {
-		var err error
-		if out, err = os.Create(p); err != nil {
-			t.Fatal(err)
-		}
-		defer out.Close()
-	}
 	for _, raw := range raws {
 		var r struct {
 			EventID, EventSource, EventName, ErrorCode, EventTime string
@@ -44,7 +36,7 @@ func TestCaptureOutcomes(t *testing.T) {
 		src := strings.TrimSuffix(r.EventSource, ".amazonaws.com")
 		e, err := trail.Decode(raw)
 		if err != nil {
-			fmt.Fprintf(out, "%s\t%s\t%s\t%s\tDECODE %v\n", r.EventTime, src, r.EventName, r.ErrorCode, err)
+			fmt.Printf("%s\t%s\t%s\t%s\tDECODE %v\n", r.EventTime, src, r.EventName, r.ErrorCode, err)
 			continue
 		}
 		found, outcome := Default.Resolve(e)
@@ -61,7 +53,7 @@ func TestCaptureOutcomes(t *testing.T) {
 			}
 			objs = append(objs, s)
 		}
-		fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.EventTime, src, r.EventName, r.ErrorCode, outcome, strings.Join(objs, " | "), r.EventID)
+		fmt.Printf("%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.EventTime, src, r.EventName, r.ErrorCode, outcome, strings.Join(objs, " | "), r.EventID)
 	}
 }
 

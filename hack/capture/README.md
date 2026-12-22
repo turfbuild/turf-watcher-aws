@@ -67,8 +67,8 @@ Run everything from the repo's root, with the capture's directory exported, such
 
 5. **See what the rules make of it** before writing any testdata:
 
-       CAPTURE_EVENTS=$CAPTURE_DIR/raw-us-west-2.json CAPTURE_OUT=$CAPTURE_DIR/outcomes.tsv \
-         go test ./watcher/service -run TestCaptureOutcomes -count=1
+       CAPTURE_EVENTS=$CAPTURE_DIR/raw-us-west-2.json \
+         go test ./watcher/service -run TestCaptureOutcomes -count=1 -v > $CAPTURE_DIR/outcomes.tsv
 
    A `no_rule` line, or an object that is wrong, is a rule to fix. Where the real shape differs from
    the model, the real one wins.
