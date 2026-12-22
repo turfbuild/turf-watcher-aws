@@ -1,0 +1,21 @@
+terraform {
+  required_version = ">= 1.12"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "@PROVIDER@"
+    }
+  }
+}
+
+provider "aws" {
+  region = "@REGION@"
+  default_tags {
+    tags = { "twa-capture" = "@TAG@" }
+  }
+}
+
+variable "phase" {
+  type    = number
+  default = 1
+}
